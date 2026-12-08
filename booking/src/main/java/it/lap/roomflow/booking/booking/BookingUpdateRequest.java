@@ -11,11 +11,11 @@ import java.util.UUID;
 
 /**
  * Body of {@code PUT /bookings/{id}} (docs/services/booking.md#api). With {@code status = CANCELLED} every other
- * field is ignored and not validated, so the controller validates this record itself instead of using
- * {@code @Valid}.
+ * field is ignored and not validated, so the service validates this record itself instead of the controller using
+ * {@code @Valid}. Every value must still be readable: binding happens before {@code status} is looked at.
  */
 @Schema(description = "All writable fields of a booking. With status CANCELLED, the booking is cancelled and every "
-        + "other field is ignored.")
+        + "other field may be missing or invalid, but must still be readable (no malformed UUID, time or number).")
 public record BookingUpdateRequest(
         @Schema(description = "Must equal the booking's roomId; to move a booking, cancel it and create a new one",
                 example = "00000000-0000-4000-a000-000000000101")

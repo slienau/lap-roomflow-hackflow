@@ -86,7 +86,8 @@ class BookingController {
     @PutMapping("/{id}")
     @Operation(summary = "Change or cancel a booking",
             description = "Replaces the writable fields of a CONFIRMED booking. roomId cannot change. "
-                    + "With status CANCELLED, the booking is cancelled like DELETE and every other field is ignored.")
+                    + "With status CANCELLED, the booking is cancelled like DELETE; every other field may be missing "
+                    + "or invalid, but must still be readable.")
     @ApiResponse(responseCode = "200", description = "The changed or cancelled booking")
     @ApiResponse(responseCode = "400",
             description = "Invalid fields, errors lists each (a changed roomId too); code UNKNOWN_ROOM if the room "
