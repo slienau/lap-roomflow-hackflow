@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 ---
 
 # The sensor simulator learns rooms and bookings from events

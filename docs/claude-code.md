@@ -24,10 +24,10 @@ How the five of us use Claude Code so that five parallel sessions produce one co
 
 ## The session loop
 
-**One task = one branch = one session.** Use a separate worktree per session (the desktop app does this automatically; on the CLI use `claude --worktree`), so parallel sessions never edit the same checkout.
+**One task = one issue = one branch = one session.** Branches are named `<service>/<issue#>-<topic>` ([PLAN.md](./PLAN.md#working-agreement)). Use a separate worktree per session (the desktop app does this automatically; on the CLI use `claude --worktree`), so parallel sessions never edit the same checkout.
 
-1. **Start with the work package.** Example prompt:
-   > Read `docs/services/booking.md` and `docs/events.md`. Implement the overlap and capacity rules for `POST /bookings`. Plan first.
+1. **Start with the issue and its work package.** Example prompt:
+   > Read issue #14, `docs/services/booking.md` and `docs/events.md`. Implement the overlap and capacity rules for `POST /bookings`. Plan first.
 2. **Plan mode** (Shift+Tab). Check the plan against the acceptance criteria before accepting. For bigger features, `/feature-dev` runs a guided explore → architect → implement → review flow.
 3. **Test first for business rules.** The `tdd` skill works well for the booking rules and consumer idempotency.
 4. **Verify in Docker**, not just with `mvn test`: `docker compose up --build <service>` and call it through the gateway.
@@ -43,7 +43,7 @@ Shared skills in `.claude/skills/` make every session reproduce the same pattern
 | `kafka-consumer` | Listener + `processed_event` dedup in one transaction, error handler with 3 attempts and DLT, contract test against `contracts/events/` | P2 | booking's `catalog.rooms` consumer |
 | `outbox-producer` | Outbox table, relay, key = `roomId`, envelope fields | P1 | catalog's room events |
 | `rest-endpoint` | Controller + Bean Validation + Problem Details advice + springdoc annotations | P1 | catalog's room endpoints |
-| `spring-service` | Dockerfile, healthcheck, env-based config, Flyway, compose entry | P5 | first scaffolded service |
+| `spring-service` | Dockerfile, healthcheck, env-based config, Flyway, compose entry | P5 | the walking skeleton |
 
 ## Other useful skills
 

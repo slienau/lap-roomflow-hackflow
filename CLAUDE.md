@@ -8,9 +8,15 @@ Hackathon project: a Spring Boot + Kafka microservice system for booking campus 
 - Services communicate only through Kafka events. The gateway is the single synchronous entry point for the dashboard and API clients.
 - Consumers are idempotent (`processed_event` table, same transaction), keyed by `roomId`, durable (fixed consumer group), and dead-letter after 3 attempts.
 - All configuration comes from environment variables; times are UTC instants; IDs are UUIDs.
+- Every service runs as exactly one instance.
+
+## Stack
+
+Java 21, Spring Boot 4, Maven; one standalone Maven project per service, base package `it.lap.roomflow.<service>`. Spring Boot 4 changed many APIs (Jackson 3, Spring Kafka 4, starter names): check Boot, Spring Kafka and Spring Cloud Gateway through Context7 before writing code against them. Integration tests use Testcontainers, never H2 or embedded Kafka.
 
 ## Where to look
 
+- What to work on → the GitHub issue; it links to its work-package section and lists the acceptance criteria it closes. If issue and docs disagree, the docs win.
 - Implementing anything in a service → its work package in `docs/services/<service>.md` (scope, API, rules, acceptance criteria).
 - Producing or consuming events → `docs/events.md` and the examples in `contracts/events/`.
 - Adding or changing an endpoint or error response → `docs/api.md`.

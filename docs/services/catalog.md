@@ -1,6 +1,6 @@
 # Work package: catalog-service
 
-**Owner:** Person 1 (also owns [gateway + auth](./gateway-auth.md)) · **Folder:** `./catalog` · **Database:** `catalog-db`
+**Owner:** Person 1 (also owns [gateway](./gateway.md)) · **Folder:** `./catalog` · **Database:** `catalog-db`
 
 ## Responsibility
 
@@ -31,7 +31,7 @@ Conventions: [`api.md`](../api.md).
 - `room(id, building_id → building, name, capacity, type, equipment text[])`
 - `outbox(...)`: see [ADR 0004](../adr/0004-transactional-outbox.md)
 
-Schema managed by Flyway.
+Persistence: Spring Data JPA, schema managed by Flyway.
 
 ## Events
 

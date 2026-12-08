@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 ---
 
 # Check-in and no-show are decided by the Booking service

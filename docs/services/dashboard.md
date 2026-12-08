@@ -8,7 +8,7 @@ The dashboard is 20 % of the grade, and the demo script is the hand-in's proof t
 
 A single-page app, built in a multi-stage Dockerfile and served by Nginx on port 8080.
 
-- **Stack (proposal):** Vite + plain TypeScript + Chart.js. No framework needed for five widgets and one filter.
+- **Stack:** Vite + plain TypeScript + Chart.js. No framework needed for five widgets and one filter. Multi-stage Dockerfile: Node build stage, Nginx runtime stage.
 - **Same-origin API:** Nginx proxies `/api/` to `http://gateway:8080` (the gateway's container port; the host sees it as 8000, see [container ports](../architecture.md#containers)), so the SPA calls relative `/api/...` URLs and needs no CORS.
 - **Refresh:** polls all endpoints every 5 s (configurable at build/runtime via env). Show a "last updated" time and a non-blocking error banner when a poll fails.
 - **Building filter:** a dropdown filled from `GET /api/buildings` ("All buildings" + each building). The selected `buildingId` is passed to every analytics call and kept in the URL query.
@@ -25,14 +25,15 @@ Response shapes: [analytics](./analytics.md#api). Until analytics is ready, deve
 
 Optional: a small "recent bookings" list (`GET /api/bookings?from=…`) showing status badges, which makes `CHECKED_IN`/`NO_SHOW` transitions visible during the demo.
 
-If auth is enabled, all `GET` endpoints stay public, so the dashboard needs no login ([ADR 0007](../adr/0007-auth-at-the-gateway.md)).
+When the [Keycloak extension](./keycloak.md) is enabled, all `GET` endpoints stay public, so the dashboard needs no login ([ADR 0007](../adr/0007-auth-at-the-gateway.md)).
 
 ## Demo script
 
 `demo/demo.sh`: a bash script using `curl` and `jq` that walks the 6 spec steps, pausing for Enter between steps and printing what to look at on the dashboard. Requirements:
 
 - Works against a fresh `docker compose up --build` with only `.env` defaults (and `CHECKIN_WINDOW=PT1M`).
-- Fetches a token from Keycloak first when `AUTH_ENABLED=true`.
+- Step 2 retries `POST /api/bookings` while it answers `400 UNKNOWN_ROOM`, for up to 5 s: a new room reaches Booking's replica asynchronously. The README explains this as eventual consistency, a deliberate consequence of the spec's rule 2.
+- Once the [Keycloak extension](./keycloak.md) is done: fetches a token from Keycloak first when `AUTH_ENABLED=true`.
 - Step 3 prints the 409 Problem Details body.
 - Step 4 creates one `[attend]` and one `[no-show]` booking starting ~30 s from now, then polls until both are resolved.
 - Step 5 runs `docker compose stop analytics-service`, creates bookings, then `docker compose start analytics-service`.

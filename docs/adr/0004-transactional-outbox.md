@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 ---
 
 # Producers publish through a transactional outbox

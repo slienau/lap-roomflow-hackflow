@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 ---
 
 # DELETE on a booking cancels it instead of removing it

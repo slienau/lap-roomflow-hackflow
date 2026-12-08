@@ -8,8 +8,8 @@ Changing anything in this file or in `contracts/` is a **contract change**: one 
 
 | Topic | Key | Producer | Consumers (consumer group) | Event types |
 |---|---|---|---|---|
-| `catalog.rooms` | `roomId` | catalog-service | `booking-service`, `analytics-service`, `sensor-simulator`, `notification-service` (optional, room names) | `ROOM_CREATED`, `ROOM_UPDATED`, `ROOM_DELETED` |
-| `bookings.events` | `roomId` | booking-service | `analytics-service`, `notification-service`, `sensor-simulator` | `BOOKING_CREATED`, `BOOKING_UPDATED`, `BOOKING_CANCELLED`, `BOOKING_CHECKED_IN`, `BOOKING_NO_SHOW` |
+| `catalog.rooms` | `roomId` | catalog-service | `booking-service`, `analytics-service`, `sensor-simulator`, `notification-service` (extension, optional, room names) | `ROOM_CREATED`, `ROOM_UPDATED`, `ROOM_DELETED` |
+| `bookings.events` | `roomId` | booking-service | `analytics-service`, `sensor-simulator`, `notification-service` (extension) | `BOOKING_CREATED`, `BOOKING_UPDATED`, `BOOKING_CANCELLED`, `BOOKING_CHECKED_IN`, `BOOKING_NO_SHOW` |
 | `sensors.occupancy` | `roomId` | sensor-simulator | `booking-service`, `analytics-service` | `SENSOR_READING` |
 | `<topic>.DLT` | same as source | Spring Kafka dead-letter recoverer | — (inspected by humans) | failed records, unchanged |
 
@@ -28,6 +28,10 @@ Every event is a JSON object with these top-level fields, plus the type-specific
 | `timestamp` | ISO-8601 UTC instant | When the change happened in the producer (not when it was published). |
 
 Unknown fields must be ignored by consumers (`FAIL_ON_UNKNOWN_PROPERTIES = false`), so producers can add fields without breaking anyone. Removing or renaming a field is a contract change.
+
+## Wire format
+
+Keys and values are UTF-8 strings: the key is the `roomId`, the value is the event's JSON text. Producers use `StringSerializer`, consumers use `StringDeserializer` and parse the JSON into their own DTOs. No Spring type headers (`__TypeId__`) are sent or read, because services share no classes ([ADR 0009](./adr/0009-events-as-json-strings.md)).
 
 ## Event bodies
 
@@ -82,13 +86,13 @@ Every consumer in every service follows the same pattern. Write it once as a pro
 1. **Idempotency.** Each consuming service has a `processed_event(event_id PRIMARY KEY, processed_at)` table. Inserting the `eventId` and applying the change happen in **one database transaction**; if the insert hits the primary key, the event is skipped. Only the simulator, which has no database, is exempt: it rebuilds its in-memory state from the topics on every start ([ADR 0006](./adr/0006-simulator-consumes-events.md)).
 2. **Ordering.** All topics are keyed by `roomId`, so events about one room land in one partition and are processed in order. Consumers process records of a partition sequentially (no async hand-off).
 3. **Durability.** Each service uses a fixed consumer group id (its service name). Offsets are committed after successful processing (Spring Kafka's default `AckMode.BATCH` after the listener returns). A restarted consumer resumes where it stopped. Every consumer group sets `auto.offset.reset=earliest`: the Kafka default `latest` would make a group that joins for the first time skip everything already on the topic, e.g. the seed `ROOM_CREATED` events that catalog publishes before analytics has started. The setting only applies while a group has no committed offset.
-4. **Retries and dead letters.** A record that throws is retried, then published to `<topic>.DLT` after the **3rd failed attempt** and logged at `ERROR` with `eventId`, topic, partition, and offset. Use Spring Kafka's `DefaultErrorHandler` with a `DeadLetterPublishingRecoverer` and a back-off of 2 retries (1 initial attempt + 2 retries = 3 attempts). Deserialization errors (e.g. invalid JSON, via `ErrorHandlingDeserializer`) are not retried and go straight to the DLT after the first attempt.
+4. **Retries and dead letters.** A record that throws is retried, then published to `<topic>.DLT` after the **3rd failed attempt** and logged at `ERROR` with `eventId`, topic, partition, and offset. Use Spring Kafka's `DefaultErrorHandler` with a `DeadLetterPublishingRecoverer` and a back-off of 2 retries (1 initial attempt + 2 retries = 3 attempts). Invalid JSON is not retried: the listener's JSON parse exception is registered as not retryable on the `DefaultErrorHandler`, so the record goes straight to the DLT after the first attempt.
 5. **Stale updates.** Snapshots carry full state, so a consumer applies the latest snapshot it sees for an entity. Because of per-room ordering, the last processed snapshot is the newest.
 6. **No order across topics.** A `BOOKING_CREATED` can be processed before the `ROOM_CREATED` of its room, and a reading can arrive for a room that is not known yet. Read models therefore use no foreign keys between entities from different topics, and consumers tolerate unknown references (store or ignore, never throw, because throwing would dead-letter a valid event). Values that combine data from two topics (e.g. occupancy inside a booking) are computed at query time from stored facts, never fixed at processing time, because the other topic's event may not have arrived yet.
 
 ## Producer rules
 
-1. Catalog and Booking publish through a **transactional outbox** ([ADR 0004](./adr/0004-transactional-outbox.md)): the state change and the outbox row commit together; a relay publishes and marks the row as sent. A crash between commit and publish can only cause a duplicate, which idempotent consumers absorb.
-2. The Kafka key is always the `roomId` as a string.
+1. Catalog and Booking publish through a **transactional outbox** ([ADR 0004](./adr/0004-transactional-outbox.md)): the state change and the outbox row commit together; a relay publishes and marks the row as sent. A crash between commit and publish can only cause a duplicate, which idempotent consumers absorb. The relay publishes unsent rows one at a time in insertion order and waits for the broker's acknowledgement before marking a row sent, so per-room order is kept; this relies on [one instance per service](./architecture.md#cross-cutting-conventions).
+2. The Kafka key is always the `roomId` as a string; the value is the event's JSON text ([wire format](#wire-format)).
 3. Producers set `acks=all` and `enable.idempotence=true` (Kafka defaults in current clients).
 4. Seed data is published through the same outbox, so consumers learn about seed rooms exactly like any other room.

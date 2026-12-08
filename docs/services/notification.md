@@ -1,6 +1,8 @@
 # Work package: notification-service (extension)
 
-**Owner:** Person 5 · **Folder:** `./notification` · **Database:** `notification-db` · **Mail UI:** MailHog at http://localhost:8025
+**Owner:** _tbd_ · **Folder:** `./notification` · **Database:** `notification-db` · **Mail UI:** MailHog at http://localhost:8025 · **Starts:** after M2, once every required acceptance criterion is green ([PLAN.md](../PLAN.md))
+
+`notification-service`, `notification-db` and `mailhog` are added to `docker-compose.yml` when this package starts.
 
 ## Responsibility
 

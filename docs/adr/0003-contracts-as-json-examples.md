@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 ---
 
 # Event contracts are JSON examples, not a shared library

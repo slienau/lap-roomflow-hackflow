@@ -15,7 +15,7 @@ Source of truth for Bookings. Enforces overlap and capacity rules against a loca
 | `GET` | `/bookings?roomId=&from=&to=` | Filters optional. `from`/`to` select bookings that **overlap** `[from, to)`. |
 | `POST` | `/bookings` | Body: `roomId`, `organizer`, `title`, `start`, `end`, `expectedAttendees`. Created as `CONFIRMED`. |
 | `GET` | `/bookings/{id}` | |
-| `PUT` | `/bookings/{id}` | Changes writable fields; rules re-checked against all other active bookings. Only `CONFIRMED` bookings can be changed. `status` may only be set to `CANCELLED`: that cancels the booking exactly like `DELETE` (`BOOKING_CANCELLED` with `reason = USER`) and ignores every other field in the body. Any other change publishes `BOOKING_UPDATED`. |
+| `PUT` | `/bookings/{id}` | Changes writable fields; rules re-checked against all other active bookings. `roomId` is immutable: a different `roomId` → 400 with a field error (to move a booking, cancel it and create a new one; events are keyed by `roomId`, so a move would split one booking's events across two partitions). Only `CONFIRMED` bookings can be changed. `status` may only be set to `CANCELLED`: that cancels the booking exactly like `DELETE` (`BOOKING_CANCELLED` with `reason = USER`) and ignores every other field in the body. Any other change publishes `BOOKING_UPDATED`. |
 | `DELETE` | `/bookings/{id}` | **Cancels** the booking (status `CANCELLED`, `reason = USER`), returns 204. The record stays for analytics ([ADR 0008](../adr/0008-delete-booking-means-cancel.md)). |
 
 Validation (400): `organizer` is an e-mail address; `title` non-blank (≤ 200 chars); `start < end`; `start` not more than 1 minute in the past (on `PUT` only checked when `start` changes, so an ongoing booking can still be edited or cancelled); `expectedAttendees ≥ 1`; `roomId` exists and is not deleted in the replica (`UNKNOWN_ROOM`).
@@ -35,6 +35,8 @@ Business rules (409, see [`api.md`](../api.md) for codes):
 - `room_last_reading(room_id, reading_at)`: timestamp of the latest processed reading per room, written only by the `sensors.occupancy` consumer. No foreign key to `room_replica` (no order across topics).
 - `processed_event(event_id, processed_at)` and `outbox(...)`: see [`events.md`](../events.md).
 
+Persistence: Spring Data JPA, schema by Flyway. Status changes and the overlap lock use explicit queries (`@Modifying` conditional `UPDATE`, `SELECT … FOR UPDATE`).
+
 ## Events
 
 Produces on `bookings.events`: `BOOKING_CREATED`, `BOOKING_UPDATED`, `BOOKING_CANCELLED` (with `reason`), `BOOKING_CHECKED_IN`, `BOOKING_NO_SHOW`.
@@ -44,7 +46,7 @@ Consumes:
 | Topic | Reaction |
 |---|---|
 | `catalog.rooms` | Upsert the replica. On `ROOM_DELETED`: set `deleted = true` and cancel every `CONFIRMED` booking of that room with `end > event timestamp` (`reason = ROOM_DELETED`), all in one transaction. This covers upcoming bookings and ongoing ones that have not checked in yet; otherwise the latter would turn `NO_SHOW` because a deleted room gets no readings. `CHECKED_IN` bookings are left alone. The cut-off is the event timestamp, not the processing time, so a late consumer cancels the same bookings. |
-| `sensors.occupancy` | Record the reading's timestamp as the room's latest reading (`room_last_reading`, also for rooms not yet in the replica). If `peopleCount ≥ 1` and the timestamp lies in the **check-in window** `[start, min(start + CHECKIN_WINDOW, end))` of a `CONFIRMED` booking of that room, set it `CHECKED_IN`. The window never extends past the booking's end, so people arriving for a back-to-back booking cannot check in the previous one. |
+| `sensors.occupancy` | Record the reading's timestamp as the room's latest reading (`room_last_reading`, also for rooms not yet in the replica). If `peopleCount ≥ 1` and the timestamp lies in the **check-in window** `[start, min(start + CHECKIN_WINDOW, end))` of a `CONFIRMED` booking of that room, set it `CHECKED_IN`. The window never extends past the booking's end, so people arriving for a back-to-back booking cannot check in the previous one. Readings before `start` never count (the team's reading of the spec's "within 15 minutes of the start"). |
 
 Capacity changes (`ROOM_UPDATED`) do not touch existing bookings; they only affect new requests.
 
@@ -67,6 +69,7 @@ Decided here because Booking owns the status ([ADR 0005](../adr/0005-check-in-ev
 - [ ] A booking for a room created a moment ago in Catalog is accepted without any HTTP call to Catalog.
 - [ ] Overlapping booking → 409 `BOOKING_OVERLAP`; back-to-back → 201.
 - [ ] Too many attendees → 409 `CAPACITY_EXCEEDED`.
+- [ ] `PUT` with a different `roomId` → 400.
 - [ ] Two concurrent identical requests: exactly one 201, one 409 (integration test).
 - [ ] Deleting a room cancels its bookings that have not ended and are not checked in, and publishes one `BOOKING_CANCELLED` each.
 - [ ] With the simulator running, one booking ends `CHECKED_IN` and another `NO_SHOW` (demo step 4).
@@ -75,6 +78,3 @@ Decided here because Booking owns the status ([ADR 0005](../adr/0005-check-in-ev
 - [ ] A reading and the no-show sweep hitting the same booking at once publish exactly one status event (integration test).
 - [ ] A no-show booking followed back-to-back by an attended one stays `NO_SHOW`.
 
-## Open questions
-
-- Should `PUT` allow moving a booking to another room? Proposal: yes, same rules apply.

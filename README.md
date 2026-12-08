@@ -14,8 +14,8 @@ docker compose up --build
 |---|---|
 | http://localhost:8080 | Dashboard |
 | http://localhost:8000/api | API gateway |
-| http://localhost:8025 | MailHog (e-mails) |
-| http://localhost:8180 | Keycloak |
+| http://localhost:8025 | MailHog (e-mails, extension after M2) |
+| http://localhost:8180 | Keycloak (extension after M2) |
 
 ## Documentation
 

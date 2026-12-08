@@ -1,15 +1,34 @@
 # Work package: infrastructure and integration
 
-**Owner:** Person 5 (also owns [simulator](./simulator.md) and [notification](./notification.md)) · **Files:** `docker-compose.yml`, `.env.example`, `kafka/`, `openapi/`, CI
+**Owner:** Person 5 (also owns [simulator](./simulator.md)) · **Files:** `docker-compose.yml`, `.env.example`, `kafka/`, root `pom.xml`, `openapi/`, `.github/workflows/`
 
-Deployment is 20 % of the grade and everybody's integration point. On day 1 this is the critical path: nobody can integrate before the walking skeleton is up.
+Deployment is 20 % of the grade and everybody's integration point. The walking skeleton is built by all five together on day 1 ([PLAN.md](../PLAN.md#timeline)); afterwards P5 owns compose and CI.
+
+## Walking skeleton
+
+Built together on one screen with one Claude Code session, on branch `infra/<issue#>-walking-skeleton`. Deliberately minimal: no domain code, no outbox, no idempotency pattern (those are built by their owners and then turned into project skills).
+
+- `docker-compose.yml` with `broker`, `kafka-init`, `catalog-db`, `booking-db`, `analytics-db`, `catalog-service`, `booking-service`, `analytics-service`, `sensor-simulator`, `gateway`, `dashboard`, and the optional `kafka-ui`. Keycloak, MailHog and notification join with the extensions package.
+- Every Spring service: an empty Spring Boot 4 app with actuator health, a Flyway baseline (services with a database), a multi-stage Dockerfile with healthcheck, env-based config, and a short per-service `CLAUDE.md`.
+- Every consuming service (booking, analytics, simulator): one logging `@KafkaListener` on its topics with its fixed consumer group id.
+- Gateway routes with `/api` prefix stripping ([gateway](./gateway.md)).
+- Dashboard: Vite project with a placeholder page, served by Nginx with the `/api` proxy.
+- Root aggregator `pom.xml` and the CI workflow.
+
+**M0:** `docker compose up --build` brings every container to healthy; a message produced with `kafka-console-producer.sh` appears in the log of every consumer; CI is green.
+
+## Build layout
+
+- Each service folder is a **standalone Maven project** with its own Maven wrapper; it is its own Docker build context, and nothing is shared across folders ([ADR 0003](../adr/0003-contracts-as-json-examples.md)).
+- `groupId` `it.lap.roomflow`, `artifactId` = service name (`catalog`, `booking`, `analytics`, `simulator`, `gateway`), base package `it.lap.roomflow.<service>` ([ADR 0002](../adr/0002-spring-boot-for-all-services.md)).
+- A root `pom.xml` with `packaging pom` lists the services as modules, so `./mvnw verify` at the root (or in CI) builds and tests everything. It is an aggregator only: no shared parent, no shared dependencies.
 
 ## docker-compose.yml
 
 - One service per container listed in [`architecture.md`](../architecture.md#containers), with named volumes for every database.
 - **Healthchecks everywhere.** Spring services expose `/actuator/health`; databases use `pg_isready`; Kafka uses a broker API call from its own CLI tools.
 - `depends_on` with `condition: service_healthy` for broker and databases, and `condition: service_completed_successfully` for `kafka-init`.
-- Only dashboard (8080), gateway (8000), Keycloak (8180), MailHog UI (8025) and optional Kafka UI (8090) get host ports. Spring services listen on `8080` inside their container, so the gateway is mapped `8000:8080` ([container ports](../architecture.md#containers)).
+- Only dashboard (8080), gateway (8000) and optional Kafka UI (8090) get host ports; Keycloak (8180) and MailHog UI (8025) join with the extensions package. Spring services listen on `8080` inside their container, so the gateway is mapped `8000:8080` ([container ports](../architecture.md#containers)).
 - `restart: unless-stopped` for services, so a service that starts before Kafka is fully ready recovers by itself.
 
 ## Kafka
@@ -21,21 +40,31 @@ Deployment is 20 % of the grade and everybody's integration point. On day 1 this
 ## Configuration
 
 - `.env.example` is committed and documents every variable; `.env` is git-ignored. Compose reads `.env` automatically, and every variable has a working default in `docker-compose.yml` (`${VAR:-default}`), so a clean clone starts without creating `.env`.
-- Shared variables: [`architecture.md`](../architecture.md#shared-configuration-variables). Credentials (DB passwords, Keycloak admin, demo users) are test values.
+- Shared variables: [`architecture.md`](../architecture.md#shared-configuration-variables). Credentials (DB passwords, later Keycloak admin and demo users) are test values.
 
 ## Dockerfiles (convention for all Spring services)
 
-- Multi-stage: Maven + JDK build stage (dependency layer cached via `mvn dependency:go-offline` before copying `src`), then a slim JRE runtime stage running as a non-root user.
+- Multi-stage: Maven + JDK 21 build stage (dependency layer cached via `./mvnw dependency:go-offline` before copying `src`), then a slim JRE 21 runtime stage running as a non-root user.
 - The runtime image must contain whatever the healthcheck calls (`curl` or `wget`); slim JRE images often ship without them.
-- Each service folder is its own build context; nothing is shared across folders ([ADR 0003](../adr/0003-contracts-as-json-examples.md)).
+- Docker builds skip tests (`-DskipTests`); tests run in CI and locally.
+
+## Tests
+
+Integration tests use **Testcontainers** (PostgreSQL, Kafka) so they behave like production; H2 and embedded Kafka are not used. Pure business rules get plain unit tests.
+
+## CI
+
+Part of the walking skeleton. A GitHub Actions workflow runs on every PR and on `main`:
+
+- `./mvnw verify` through the root aggregator (Testcontainers works on GitHub's Ubuntu runners);
+- `npm ci && npm run build` for the dashboard;
+- `docker compose config` to validate the compose file.
+
+Once the workflow is on `main`, `main` is protected: changes only through a PR, CI must pass, no direct pushes. Human review is agreed, not enforced.
 
 ## OpenAPI export
 
 A script `scripts/export-openapi.sh` fetches `/api/docs/{service}` from the running stack and writes `openapi/{catalog,booking,analytics}.yaml` for the hand-in.
-
-## CI (nice to have)
-
-A GitHub Actions workflow that runs `mvn verify` per service and `docker compose config` on every PR. Keeps `main` green while five people merge.
 
 ## Acceptance criteria
 
@@ -44,3 +73,4 @@ A GitHub Actions workflow that runs `mvn verify` per service and `docker compose
 - [ ] `docker compose restart booking-service` (and every other service) loses no events.
 - [ ] All six topics exist with 3 partitions before any service starts.
 - [ ] `grep` finds no URL, password or interval hard-coded in service code.
+- [ ] CI runs on every PR, and `main` accepts changes only through a PR with green CI.

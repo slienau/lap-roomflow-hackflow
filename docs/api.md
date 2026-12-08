@@ -28,8 +28,8 @@ Services implement paths without the `/api` prefix.
 
 | Code | When |
 |---|---|
-| `400 Bad Request` | Malformed JSON, missing or invalid fields (Bean Validation), invalid query parameter types, references to unknown entities inside a body (e.g. unknown `roomId` on a booking). |
-| `401` / `403` | Only when auth is enabled: missing/invalid token, or wrong role ([gateway-auth](./services/gateway-auth.md)). Returned by the gateway. |
+| `400 Bad Request` | Malformed JSON, missing or invalid fields (Bean Validation), invalid query parameter types, references to unknown entities inside a body (e.g. unknown `roomId` on a booking), changing an immutable field (a booking's `roomId`). |
+| `401` / `403` | Only when auth is enabled ([Keycloak extension](./services/keycloak.md)): missing/invalid token, or wrong role. Returned by the gateway. |
 | `404 Not Found` | The resource in the path does not exist. |
 | `409 Conflict` | A business rule rejects the request: booking overlap, capacity exceeded, deleting a building that still has rooms, illegal status transition. |
 | `500` | Bugs only. Never used for expected failures. |

@@ -1,6 +1,6 @@
 # Work package: sensor-simulator
 
-**Owner:** Person 5 (also owns [infrastructure](./infrastructure.md) and [notification](./notification.md)) · **Folder:** `./simulator` · **Database:** none
+**Owner:** Person 5 (also owns [infrastructure](./infrastructure.md)) · **Folder:** `./simulator` · **Database:** none
 
 ## Responsibility
 
@@ -29,7 +29,7 @@ Each reading has a fresh `eventId`, `timestamp = now`, key = `roomId` ([`events.
 
 ## Stretch: demo history
 
-Empty 7- and 14-day charts make a weak demo. Option, to be decided on day 2: Booking seeds a few days of past bookings (via outbox, statuses already `CHECKED_IN`/`NO_SHOW`), and the simulator backfills matching historical readings with past timestamps once at first start. Only worth it once the required demo runs end to end.
+Empty 7- and 14-day charts make a weak demo. Option, decided at M2 and only if the required demo runs end to end: Booking seeds a few days of past bookings (via outbox, statuses already `CHECKED_IN`/`NO_SHOW`), and the simulator backfills matching historical readings with past timestamps once at first start. Only worth it once the required demo runs end to end.
 
 ## Acceptance criteria
 

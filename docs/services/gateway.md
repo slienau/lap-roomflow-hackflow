@@ -1,0 +1,19 @@
+# Work package: gateway
+
+**Owner:** Person 1 (also owns [catalog](./catalog.md)) · **Folder:** `./gateway` · **Host port:** 8000
+
+## Responsibility
+
+The single synchronous entry point required by the spec: it routes `/api/*` from the dashboard and API clients to the services. Authentication is added later by the [Keycloak extension](./keycloak.md).
+
+## Implementation
+
+- Spring Cloud Gateway, **Server Web MVC** variant (starter `org.springframework.cloud:spring-cloud-starter-gateway-server-webmvc`). It runs on the servlet stack like every other service, so Spring Security is configured the same way when the Keycloak extension is added. Check the current docs via Context7 before changing routes.
+- Routes and prefix stripping are listed in [`api.md`](../api.md#paths), configured under `spring.cloud.gateway.server.webmvc.routes` with `StripPrefix=1`.
+- Route targets come from env vars (`CATALOG_URL`, `BOOKING_URL`, `ANALYTICS_URL`).
+- Built as part of the [walking skeleton](./infrastructure.md#walking-skeleton).
+
+## Acceptance criteria
+
+- [ ] All routes from `api.md` work; services have no host ports.
+- [ ] Route targets come only from env vars.
