@@ -1,0 +1,84 @@
+# Code Reviews
+
+Every PR gets **one automated review and one human review** before it is merged. Reviews are how five parallel Claude sessions stay one system: the reviewer checks the change against the docs, not against personal taste.
+
+## The flow
+
+1. **Author: self-review.** Before requesting review, run `/code-review` in Claude Code on your branch, fix what is real, and read your own diff on GitHub once.
+2. **Author: request a reviewer.** Default is the owner of the service you touched ([PLAN.md](./PLAN.md#team-and-ownership)); if you *are* the owner, pick whoever works on the closest neighbour (e.g. booking ↔ analytics, catalog ↔ booking). Contract changes need the owner of **every** affected service. Post the PR link in the team chat.
+3. **Reviewer: review within ~1 hour.** A waiting PR blocks someone. If you can't, say so in the chat so the author can ask someone else.
+4. **Reviewer: leave a verdict.** *Approve*, or *Request changes* with at least one blocking comment. A comment-only review leaves the author guessing.
+5. **Author: address every comment.** Fix it, or reply why not. The person who opened a thread resolves it.
+6. **Author: merge** with *Squash and merge* once approved and CI is green. Re-request review only if the changes after approval were more than small fixes.
+
+At the 09:00, 13:30 and 17:00 stand-ups, open PRs are reviewed and merged first.
+
+## What the reviewer checks
+
+Work through this list top to bottom; the first items matter most. Point to the doc that defines the rule in your comment.
+
+### 1. Does it do what the issue and work package say?
+
+- Every acceptance criterion the PR claims to close is met (`docs/services/<service>.md`).
+- Behaviour matches [`events.md`](./events.md), [`api.md`](./api.md) and the [glossary](../GLOSSARY.md); terms are used as defined there.
+- No silent contract change: event fields, topics, endpoint paths, request/response shapes and error codes are unchanged unless this is a `contract-change` PR.
+
+### 2. Architecture invariants ([CLAUDE.md](../CLAUDE.md#architecture-invariants))
+
+- The service only touches its own database and its own entities.
+- Services talk to each other only through Kafka; no HTTP calls between services.
+- Consumers: idempotent via `processed_event` in the same transaction, fixed consumer group, dead-letter after 3 attempts, keyed by `roomId`.
+- Producers: events go through the transactional outbox where the work package says so ([ADR 0004](./adr/0004-transactional-outbox.md)).
+
+### 3. Correctness
+
+- Edge cases: overlaps at exact boundaries, time zones (UTC in, UTC stored), empty lists, unknown IDs, duplicate events, events arriving out of order.
+- Errors: expected failures are 4xx Problem Details with the codes from `api.md`; nothing expected ends in a 500.
+- Transactions: what happens if the service crashes between two writes, or a Kafka message is redelivered?
+
+### 4. Tests
+
+- Each new business rule or consumer behaviour has a test; the test would fail without the change.
+- Integration tests use Testcontainers, not H2 or embedded Kafka.
+- Tests are deterministic: no `Thread.sleep` for timing, no dependency on wall-clock time where a `Clock` can be injected.
+
+### 5. Configuration, docs and hygiene
+
+- No hard-coded URLs, credentials, ports, intervals or durations in Java/TypeScript; new settings are env vars with a default in `application.yaml`, compose and `.env.example`.
+- Docs that describe the changed behaviour are updated in the same PR.
+- New dependencies or image tags are pinned and listed in [infrastructure.md](./services/infrastructure.md#pinned-versions).
+- No leftovers: debug logging, commented-out code, unused classes, TODOs without an issue number.
+
+### 6. Readability
+
+Only after the above. Naming, structure and duplication per the [guidelines](./guidelines.md). Mark taste-level remarks as `nit:` so the author knows they are optional.
+
+## Writing review comments
+
+- **Prefix non-blocking comments** with `nit:` (style, optional) or `question:` (you want to understand, not change). Everything else is blocking.
+- **Be concrete:** say what is wrong, why, and what you'd do instead. Use GitHub's *suggestion* blocks for small fixes.
+- **Review the code, not the person**, and say what is good too.
+- **Big disagreements** go to a 5-minute call, not a 20-comment thread. Write the outcome into the PR (and into the docs or an ADR if it's a rule).
+
+## Reviewing Claude-written code
+
+Most code here is written with Claude Code, so look out for its typical failure modes:
+
+- **Outdated APIs:** Spring Boot 4, Spring Kafka 4 and Jackson 3 changed a lot. If something looks like Boot 2/3 (`spring-boot-starter-web`, `com.fasterxml.jackson` in new code, deprecated Kafka config), ask for a check against current docs.
+- **Invented behaviour:** rules, fields or status codes that are in no doc. Either they go into the docs in this PR, or they come out.
+- **Over-building:** abstractions, config options or "future-proofing" the issue didn't ask for.
+- **Tests that test the mock:** a test that passes regardless of the implementation.
+- **Scope creep:** unrelated refactors or reformatting mixed into the diff. Ask to move them to their own PR.
+
+## Definition of done
+
+A PR is ready to merge when:
+
+- [ ] Works through the gateway inside `docker compose`, not only locally.
+- [ ] Input validated; errors are Problem Details ([api.md](./api.md)).
+- [ ] Endpoint documented in OpenAPI with error responses.
+- [ ] Business rule or consumer behaviour covered by at least one test; integration tests use Testcontainers (PostgreSQL, Kafka), never H2 or embedded Kafka.
+- [ ] No hard-coded URLs, credentials, or intervals.
+- [ ] Docs updated if behaviour differs from them.
+- [ ] CI green.
+- [ ] Reviewed: `/code-review` by the author, approved by one human.

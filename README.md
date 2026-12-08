@@ -33,6 +33,9 @@ Build and test all services (Java 21, Docker for Testcontainers): `./mvnw verify
 | [docs/api.md](docs/api.md) | REST conventions, status codes, error format, OpenAPI |
 | [docs/services/](docs/services/) | One work package per service with acceptance criteria |
 | [docs/adr/](docs/adr/) | Architecture decision records |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Prerequisites (versions to install), first run, workflow from issue to merged PR |
+| [docs/code-review.md](docs/code-review.md) | How code reviews work, reviewer checklist, definition of done |
+| [docs/guidelines.md](docs/guidelines.md) | Coding guidelines for Java/Spring, Kafka, REST, tests, dashboard |
 | [docs/claude-code.md](docs/claude-code.md) | How the team works with Claude Code |
 | [GLOSSARY.md](GLOSSARY.md) | Domain language |
 | [contracts/events/](contracts/events/) | Example payload for every event type |

@@ -67,22 +67,14 @@ Times assume 09:00–18:00. Stand-ups (10 min) at **09:00, 13:30, 17:00**; each 
 
 ## Working agreement
 
+The full workflow (issues, branches, commits, PRs, merging) is in [CONTRIBUTING.md](../CONTRIBUTING.md); reviews and the definition of done are in [code-review.md](./code-review.md); coding conventions are in [guidelines.md](./guidelines.md). The essentials:
+
 - **Issues first:** every piece of work has a GitHub issue ([above](#tracking-work-with-github-issues)).
 - **Branches:** `<service>/<issue#>-<short-topic>` (e.g. `booking/14-overlap-rule`). One branch per Claude Code session (worktrees, see [claude-code.md](./claude-code.md)).
-- **PRs:** small, one human reviewer (agreed, not enforced), merged by the author. The PR body says `Closes #<issue>`. `main` is protected: changes land only through a PR with green CI.
+- **PRs:** small, one human reviewer, squash-merged by the author with `Closes #<issue>` in the body. Nothing lands on `main` without a PR and green CI (agreed, not enforced: GitHub can't protect branches in this private free-plan repo).
 - **Contract changes** (anything in [events.md](./events.md), `contracts/`, [api.md](./api.md), or a public endpoint shape): one PR labelled `contract-change` that updates docs + examples, reviewed by the owner of every affected service. Announce in the team chat.
 - **Docs are the source of truth.** If code and docs disagree, fix whichever is wrong in the same PR.
 - **Decisions** that are hard to reverse go into a new ADR in `docs/adr/`.
-
-## Definition of done (per feature)
-
-- [ ] Works through the gateway inside `docker compose`, not only locally.
-- [ ] Input validated; errors are Problem Details ([api.md](./api.md)).
-- [ ] Endpoint documented in OpenAPI with error responses.
-- [ ] Business rule or consumer behaviour covered by at least one test; integration tests use Testcontainers (PostgreSQL, Kafka), never H2 or embedded Kafka.
-- [ ] No hard-coded URLs, credentials, or intervals.
-- [ ] Docs updated if behaviour differs from them.
-- [ ] Reviewed (`/code-review` plus one human).
 
 ## Risks
 
