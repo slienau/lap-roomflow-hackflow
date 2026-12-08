@@ -103,6 +103,16 @@ class ReadingRulesTests {
     }
 
     @Test
+    void bookingMadeInsideANoShowSlotFollowsItsOwnRule() {
+        // Booking allows it: only CONFIRMED/CHECKED_IN bookings block a room.
+        Booking noShow = booking("Nobody came", 40, BookingStatus.NO_SHOW);
+        Booking later = new Booking(UUID.randomUUID(), ROOM.id(), NOW.minusSeconds(60), NOW.plusSeconds(1800),
+                20, BookingStatus.CONFIRMED, "Booked into the free slot [attend]");
+
+        assertThat(rules.peopleCount(ROOM, List.of(noShow, later), NOW, new SplittableRandom(3))).isPositive();
+    }
+
+    @Test
     void firstReadingAtStartAlreadyCountsPeople() {
         Booking booking = booking("Lab [attend]", 20, BookingStatus.CONFIRMED);
 

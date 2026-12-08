@@ -34,17 +34,16 @@ public class ReadingRules {
      */
     public int peopleCount(Room room, Collection<Booking> bookings, Instant now, RandomGenerator random) {
         Optional<Booking> inProgress = bookings.stream()
-                .filter(booking -> isInProgress(booking, now))
+                .filter(booking -> isActive(booking) && covers(booking, now))
                 .min(Comparator.comparing(Booking::start));
         if (inProgress.isEmpty()) {
-            return random.nextDouble() < PASSER_BY_PROBABILITY ? random.nextInt(1, 3) : 0;
+            // A NO_SHOW booking (decided by booking, also by its grace fallback while the simulator was down) keeps
+            // its slot empty, but it does not block the room: another booking may cover now, and then it wins above.
+            boolean noShowSlot = bookings.stream()
+                    .anyMatch(booking -> booking.status() == BookingStatus.NO_SHOW && covers(booking, now));
+            return noShowSlot ? 0 : passersBy(random);
         }
         Booking booking = inProgress.get();
-        // Booking already decided it is a no-show (also by its grace fallback while the simulator was down):
-        // the room stays empty for the rest of the slot, whatever the seed or the title says.
-        if (booking.status() == BookingStatus.NO_SHOW) {
-            return 0;
-        }
         // A checked-in booking has attended, even if NO_SHOW_PROBABILITY changed since (restart with a new .env).
         if (booking.status() != BookingStatus.CHECKED_IN && isNoShow(booking)) {
             return 0;
@@ -69,9 +68,16 @@ public class ReadingRules {
         return new SplittableRandom(seed).nextDouble() < properties.noShowProbability();
     }
 
-    /** A NO_SHOW booking still occupies its slot (it reads 0), so the room does not fall back to passers-by. */
-    private static boolean isInProgress(Booking booking, Instant now) {
-        boolean active = booking.status() != BookingStatus.CANCELLED;
-        return active && !now.isBefore(booking.start()) && now.isBefore(booking.end());
+    /** Only active bookings block a room (GLOSSARY.md); the same statuses booking checks for overlaps. */
+    private static boolean isActive(Booking booking) {
+        return booking.status() == BookingStatus.CONFIRMED || booking.status() == BookingStatus.CHECKED_IN;
+    }
+
+    private static boolean covers(Booking booking, Instant now) {
+        return !now.isBefore(booking.start()) && now.isBefore(booking.end());
+    }
+
+    private static int passersBy(RandomGenerator random) {
+        return random.nextDouble() < PASSER_BY_PROBABILITY ? random.nextInt(1, 3) : 0;
     }
 }
