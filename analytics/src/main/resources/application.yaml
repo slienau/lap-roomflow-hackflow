@@ -17,6 +17,20 @@ spring:
       # Events are JSON strings without type headers (ADR 0009).
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
       value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+    producer:
+      # Dead letters are re-published as the unchanged string records (ADR 0009).
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      acks: all
+
+roomflow:
+  kafka:
+    # First pause between the 3 attempts of a failing record (then 5x as long) before it goes to <topic>.DLT
+    # (docs/events.md, rule 4). PT2S gives 2 s + 10 s, enough for a database restart.
+    retry-backoff: ${KAFKA_RETRY_BACKOFF:PT2S}
+  analytics:
+    simulator-interval: ${SIMULATOR_INTERVAL:PT5S}
+    campus-timezone: ${CAMPUS_TIMEZONE:Europe/Berlin}
 
 management:
   endpoints:
