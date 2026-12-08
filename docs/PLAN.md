@@ -1,0 +1,117 @@
+# RoomFlow Team Plan
+
+5 people, 3 days, Spring Boot + Kafka. Goal: the full required scope, rock solid. Two extensions (Keycloak at the gateway, Notification + MailHog) form a separate work package that starts only after the required scope is done (M2). SSE live updates are out of scope.
+
+## What is graded
+
+| Criterion | Weight | Where it lives |
+|---|---|---|
+| CRUD APIs, validation, business rules | 25 % | [catalog](./services/catalog.md), [booking](./services/booking.md), [api.md](./api.md) |
+| Asynchronous messaging (event design, idempotency, recovery) | 25 % | [events.md](./events.md) |
+| Analytics dashboard | 20 % | [analytics](./services/analytics.md), [dashboard](./services/dashboard.md) |
+| Microservice decomposition, Docker Compose deployment | 20 % | [architecture.md](./architecture.md), [infrastructure](./services/infrastructure.md) |
+| Code quality, README, demo | 10 % | README, [demo script](./services/dashboard.md#demo-script) |
+
+Extensions carry no explicit weight. They never get priority over a red required item.
+
+## Team and ownership
+
+| Person | Name | Work packages | Notes |
+|---|---|---|---|
+| P1 | _tbd_ | [catalog](./services/catalog.md), [gateway](./services/gateway.md) | Catalog is small; gateway routing is part of the walking skeleton. |
+| P2 | _tbd_ | [booking](./services/booking.md) | Critical path, most business rules. Strongest backend dev. |
+| P3 | _tbd_ | [analytics](./services/analytics.md) | Helps P2 with check-in/no-show tests on day 2 if ahead. |
+| P4 | _tbd_ | [dashboard + demo script](./services/dashboard.md) | Works against mock JSON until analytics is up. |
+| P5 | _tbd_ | [infrastructure](./services/infrastructure.md), [simulator](./services/simulator.md) | Owns compose and CI after the skeleton. |
+| _tbd_ | _tbd_ | **Extensions:** [keycloak](./services/keycloak.md), [notification](./services/notification.md) | Starts after M2; assigned then. |
+
+Names and issue assignments are decided after the walking skeleton. Each owner is responsible for their package's acceptance criteria. Anyone may implement in any folder after talking to the owner.
+
+## Tracking work with GitHub Issues
+
+- Every work package has a **parent issue**; its tasks are **sub-issues** of at most half a day each. The walking skeleton is a sub-issue of infrastructure.
+- Each issue holds a 2–3 line scope, a link to the exact section of its work package, and the acceptance criteria it closes as a checklist. **The docs stay the source of truth:** if an issue and a doc disagree, the doc wins and the issue is corrected.
+- The GitHub Project board (Todo → In progress → In review → Done) shows who does what. Its built-in workflows move a card to *In review* when a linked PR opens and to *Done* when the issue closes.
+- Milestones: M0–M4 from the timeline below, plus an undated `Extensions` milestone.
+- Labels: one per service (`catalog`, `booking`, `analytics`, `dashboard`, `simulator`, `gateway`, `infra`, `keycloak`, `notification`), plus `extension`, `contract-change`, `bug`, `blocked`.
+- To pick up a sub-issue, assign yourself and move it to *In progress*.
+
+## Timeline
+
+Times assume 09:00–18:00. Stand-ups (10 min) at **09:00, 13:30, 17:00**; each one starts with merging to `main` and running `docker compose down -v && docker compose up --build`.
+
+### Day 1 (Tue 2026-12-08): decisions, skeleton, core CRUD
+
+| When | What | Done when |
+|---|---|---|
+| Morning | **Phase 0: decisions.** Open decisions and proposed ADRs settled ([Decisions](#decisions)) and written into the docs. GitHub labels, milestones, board and issues created. | Phase 0 PR merged; every ADR `accepted`. |
+| Next ~2–3 h | **Walking skeleton, built by all five together** on one screen with one Claude Code session, so everyone shares the same picture of the infrastructure and architecture. Contents: [infrastructure](./services/infrastructure.md#walking-skeleton). | **M0:** `docker compose up --build` brings every container to healthy; a message produced with the Kafka CLI appears in the log of every consumer; CI green. |
+| After M0 | Assign issues. Core CRUD with validation and Problem Details. Outbox in catalog; room replica in booking; analytics consumes all three topics; simulator publishes readings; dashboard renders mock data. Turn the first working consumer and endpoint into project skills ([claude-code.md](./claude-code.md#project-skills)). | **M1 (end of day 1):** buildings/rooms/bookings CRUD through the gateway; 409 rules work; seed rooms visible in booking's replica. |
+
+### Day 2: business rules, analytics, demo
+
+| When | What | Done when |
+|---|---|---|
+| 09:00–13:30 | Check-in/no-show, room-delete cascade, DLT and idempotency tests, analytics KPIs, dashboard on live data. | All required acceptance criteria green per package. |
+| 13:30–17:00 | Demo script, restart tests for every service, fixes. Decide on the demo-history stretch ([simulator](./services/simulator.md#stretch-demo-history)). | |
+| 17:00 | **M2: feature freeze for required scope.** `demo/demo.sh` runs all 6 spec steps on a clean `docker compose up --build`. | If not green: day 3 morning fixes it before any extension work. |
+
+### Day 3: extensions, hardening, hand-in
+
+| When | What | Done when |
+|---|---|---|
+| 09:00–12:00 | Extensions package ([keycloak](./services/keycloak.md), [notification](./services/notification.md)) once M2 is green; optional demo history; more tests; dashboard polish. | |
+| 12:00 | **M3: code freeze.** Only bug fixes after this. | |
+| 12:00–15:00 | README (architecture, topics, events, how to run the demo), OpenAPI export, cleanup. | README reviewed by someone who did not write it. |
+| 15:00–17:00 | Demo rehearsal twice on a **clean clone** on a different laptop; timebox to 5 minutes. | **M4:** hand-in. |
+
+## Working agreement
+
+- **Issues first:** every piece of work has a GitHub issue ([above](#tracking-work-with-github-issues)).
+- **Branches:** `<service>/<issue#>-<short-topic>` (e.g. `booking/14-overlap-rule`). One branch per Claude Code session (worktrees, see [claude-code.md](./claude-code.md)).
+- **PRs:** small, one human reviewer (agreed, not enforced), merged by the author. The PR body says `Closes #<issue>`. `main` is protected: changes land only through a PR with green CI.
+- **Contract changes** (anything in [events.md](./events.md), `contracts/`, [api.md](./api.md), or a public endpoint shape): one PR labelled `contract-change` that updates docs + examples, reviewed by the owner of every affected service. Announce in the team chat.
+- **Docs are the source of truth.** If code and docs disagree, fix whichever is wrong in the same PR.
+- **Decisions** that are hard to reverse go into a new ADR in `docs/adr/`.
+
+## Definition of done (per feature)
+
+- [ ] Works through the gateway inside `docker compose`, not only locally.
+- [ ] Input validated; errors are Problem Details ([api.md](./api.md)).
+- [ ] Endpoint documented in OpenAPI with error responses.
+- [ ] Business rule or consumer behaviour covered by at least one test; integration tests use Testcontainers (PostgreSQL, Kafka), never H2 or embedded Kafka.
+- [ ] No hard-coded URLs, credentials, or intervals.
+- [ ] Docs updated if behaviour differs from them.
+- [ ] Reviewed (`/code-review` plus one human).
+
+## Risks
+
+| Risk | Mitigation |
+|---|---|
+| Integration problems discovered late | Walking skeleton first, built together; merge + clean start at every stand-up; CI on every PR. |
+| The skeleton, built by five people, takes too long | One driver, one Claude session; the skeleton stays minimal (no domain code). |
+| Booking (P2) becomes the bottleneck | Booking rules written test-first; P3 helps on day 2; Catalog owner reviews early. |
+| Keycloak eats a day (issuer/hostname, healthchecks) | Moved to the extensions package after M2; `AUTH_ENABLED=false` by default; known gotchas in [keycloak](./services/keycloak.md). |
+| Spring Boot 4 APIs differ from what people (and Claude) remember | Check Spring Kafka, Gateway and Boot APIs through Context7 ([ADR 0002](./adr/0002-spring-boot-for-all-services.md)). |
+| 15-minute check-in window breaks the 5-minute demo | `CHECKIN_WINDOW=PT1M` for the demo; `[attend]`/`[no-show]` title hints. |
+| Empty charts in the demo | Demo-history stretch decided at M2, or create bookings early on demo day. |
+| Five Claude sessions produce five styles | Root `CLAUDE.md`, shared docs, project skills from the first reference implementation. |
+| Rate limits / one person's Claude account blocked | Everyone uses their own account; keep sessions focused, `/clear` between tasks. |
+
+## Decisions
+
+Settled on day 1 (2026-12-08) and written into the linked docs.
+
+1. ADRs [0003](./adr/0003-contracts-as-json-examples.md)–[0008](./adr/0008-delete-booking-means-cancel.md) accepted; [ADR 0009](./adr/0009-events-as-json-strings.md) added (events travel as JSON strings without type headers).
+2. Java 21 LTS and Spring Boot 4, Maven, packages `it.lap.roomflow.<service>` ([ADR 0002](./adr/0002-spring-boot-for-all-services.md)).
+3. Overlap blocks `CONFIRMED` **and** `CHECKED_IN` bookings ([booking](./services/booking.md)).
+4. Deleting a building that still has rooms returns `409 BUILDING_NOT_EMPTY`; rooms must be deleted first ([catalog](./services/catalog.md)).
+5. "Most booked" ranks by booking count (tie-break: booked hours); utilisation counts only occupancy inside bookings ([analytics](./services/analytics.md)).
+6. `PUT /bookings/{id}` cannot change `roomId` (400). Events are keyed by `roomId`, so a move would put snapshots of one booking on two partitions and break per-booking ordering. To move a booking, cancel it and create a new one ([booking](./services/booking.md)).
+7. The check-in window starts at the booking's start; readings before the start never count ([booking](./services/booking.md#check-in-and-no-show)).
+8. `DELETE /bookings/{id}` cancels the booking; nothing is hard-deleted ([ADR 0008](./adr/0008-delete-booking-means-cancel.md)).
+9. Keycloak and Notification are an extensions package that starts after M2; until then `AUTH_ENABLED` defaults to `false` and their containers are not in compose.
+10. Every service runs as exactly one instance ([architecture](./architecture.md#cross-cutting-conventions)).
+11. The demo script retries `400 UNKNOWN_ROOM` for up to 5 s after creating a room ([dashboard](./services/dashboard.md#demo-script)).
+12. Demo history: decided at M2 ([simulator](./services/simulator.md#stretch-demo-history)).
+13. Work is tracked in GitHub Issues with a project board ([above](#tracking-work-with-github-issues)).

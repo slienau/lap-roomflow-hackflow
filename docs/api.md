@@ -1,0 +1,64 @@
+# REST API Conventions
+
+Every REST service follows these rules. The endpoints themselves are listed in each service's work package under [`services/`](./services/).
+
+## Paths
+
+Clients call the gateway at `http://localhost:8000/api/...` (or the dashboard's same-origin proxy at `http://localhost:8080/api/...`). The gateway strips `/api` and routes by prefix:
+
+| Gateway path | Service | Service path |
+|---|---|---|
+| `/api/buildings/**`, `/api/rooms/**` | catalog-service | `/buildings/**`, `/rooms/**` |
+| `/api/bookings/**` | booking-service | `/bookings/**` |
+| `/api/analytics/**` | analytics-service | `/analytics/**` |
+| `/api/docs/{service}` | each service | `/v3/api-docs` |
+
+Services implement paths without the `/api` prefix.
+
+## Requests and responses
+
+- JSON only (`Content-Type: application/json`), field names in `camelCase`, enums in `UPPER_SNAKE_CASE`.
+- Timestamps are ISO-8601 UTC instants with `Z`. Inputs with another offset are accepted and normalized to UTC.
+- `POST` returns `201 Created` with the created resource and a `Location` header. `PUT` replaces the whole resource and returns `200` with it. `DELETE` returns `204`.
+- `PUT` bodies contain all writable fields; `id`, `status` (except Booking's `CANCELLED`) and `createdAt` are server-controlled.
+- List endpoints return a plain JSON array. Filters are optional query parameters; an unknown filter value of the right type simply matches nothing.
+- No pagination: data volumes are small.
+
+## Status codes
+
+| Code | When |
+|---|---|
+| `400 Bad Request` | Malformed JSON, missing or invalid fields (Bean Validation), invalid query parameter types, references to unknown entities inside a body (e.g. unknown `roomId` on a booking), changing an immutable field (a booking's `roomId`). |
+| `401` / `403` | Only when auth is enabled ([Keycloak extension](./services/keycloak.md)): missing/invalid token, or wrong role. Returned by the gateway. |
+| `404 Not Found` | The resource in the path does not exist. |
+| `409 Conflict` | A business rule rejects the request: booking overlap, capacity exceeded, deleting a building that still has rooms, illegal status transition. |
+| `500` | Bugs only. Never used for expected failures. |
+
+## Error body
+
+All 4xx/5xx responses from services use [RFC 9457 Problem Details](https://www.rfc-editor.org/rfc/rfc9457) (`application/problem+json`), which Spring supports natively (`ProblemDetail`):
+
+```json
+{
+  "type": "about:blank",
+  "title": "Bad Request",
+  "status": 400,
+  "detail": "Request validation failed",
+  "instance": "/bookings",
+  "errors": [
+    { "field": "expectedAttendees", "message": "must be greater than or equal to 1" }
+  ]
+}
+```
+
+- `detail` is a human-readable sentence that explains the failure, e.g. `"Room A-101 is already booked from 10:00 to 11:30 (booking 7a2b…)"`.
+- `errors` is present only for validation failures and lists every invalid field.
+- Business-rule rejections add a stable machine-readable `code`: `BOOKING_OVERLAP`, `CAPACITY_EXCEEDED`, `BUILDING_NOT_EMPTY`, `ILLEGAL_STATUS_TRANSITION`, `UNKNOWN_ROOM`.
+
+Implement this once per service in a `@RestControllerAdvice`; the project skill `rest-endpoint` describes the pattern.
+
+## OpenAPI
+
+- Each service generates its spec with springdoc-openapi at `/v3/api-docs` and Swagger UI at `/swagger-ui.html`.
+- Every endpoint has a summary, documented query parameters, and documented `400`/`404`/`409` responses with the Problem Details schema.
+- For the hand-in, the specs are exported to `openapi/<service>.yaml` in the repo ([infrastructure](./services/infrastructure.md)).

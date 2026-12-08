@@ -1,0 +1,13 @@
+{
+  "eventId": "3f6c1e2a-8b1d-4c39-9a51-0c2f7d1e5a02",
+  "eventType": "ROOM_UPDATED",
+  "timestamp": "2026-12-09T08:30:00Z",
+  "room": {
+    "id": "00000000-0000-4000-a000-000000000101",
+    "buildingId": "00000000-0000-4000-a000-0000000000b1",
+    "name": "A-101 Lecture Hall",
+    "capacity": 100,
+    "type": "LECTURE",
+    "equipment": ["projector", "microphone"]
+  }
+}
