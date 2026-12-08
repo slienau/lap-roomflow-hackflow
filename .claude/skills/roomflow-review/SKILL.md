@@ -32,7 +32,7 @@ Done when the diff is non-empty and you know whether a PR exists. An empty diff 
 
 ## 3. Run both reviews in parallel
 
-Send both in one message.
+Send both in one message, both in the foreground (`run_in_background: false` on every Agent call in this step, including the fallback bug review; if the `code-review` skill hands back only a background agent name, wait for its result before step 4): step 4 needs both results, and in CI the session exits as soon as your turn ends, taking a background agent with it.
 
 - **Rubric review:** an Agent call, `subagent_type: general-purpose`, `model: opus`, `effort: high`. Give it the diff command, the PR head ref (if any), the issue text, the paths of the work package and contract docs, [rubric.md](rubric.md) and `docs/code-review.md`. Its brief:
   > Review this diff against `docs/code-review.md` sections 1–5, its section "Reviewing Claude-written code", and the rubric. Report every:

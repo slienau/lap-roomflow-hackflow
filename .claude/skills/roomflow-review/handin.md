@@ -4,7 +4,7 @@ Audits the whole repository on the current checkout as the graders will receive 
 
 ## 1. Three audits in parallel
 
-Send three Agent calls in one message, each `subagent_type: general-purpose`, `model: opus`, `effort: high`, each given [rubric.md](rubric.md) and `docs/code-review.md`. Each reports findings as `path:line` (or "no line"), criterion, tier, evidence, fix, and a status per item it owns: **green** (verified in code or docs), **yellow** (present but incomplete or unverified), **red** (missing or broken).
+Send three Agent calls in one message, in the foreground (`run_in_background: false`; the report needs all three), each `subagent_type: general-purpose`, `model: opus`, `effort: high`, each given [rubric.md](rubric.md) and `docs/code-review.md`. Each reports findings as `path:line` (or "no line"), criterion, tier, evidence, fix, and a status per item it owns: **green** (verified in code or docs), **yellow** (present but incomplete or unverified), **red** (missing or broken).
 
 - **Hand-in items.** Every item under "Hand-in items" in rubric.md: a service folder with Dockerfile per container in `docs/architecture.md`; README sections for architecture, topics and events, and running the demo, matching `docs/events.md`; `openapi/<service>.yaml` for every REST service, current with the controllers (`scripts/export-openapi.sh`); `demo/demo.sh` covering all six steps as `docs/services/dashboard.md#demo-script` requires.
 - **Demo steps, traced in code.** For each of the six steps, follow the path from the request (`demo/demo.sh` or the dashboard) through the gateway route, the owning service, the events it publishes and consumes, to what the dashboard shows. Status per step; for red or yellow, the exact break.
@@ -22,7 +22,7 @@ The graders start from a clean clone, so the demo runs on a **throwaway compose 
    export COMPOSE_PROJECT_NAME=roomflow-handin CHECKIN_WINDOW=PT1M
    docker compose up --build -d --wait
    ```
-3. Run the script **twice in a row** (the acceptance criterion in `docs/services/dashboard.md`), in the background with a 10-minute timeout each, answering its pauses: `yes '' | demo/demo.sh`. Grade each step of each run against the six steps in rubric.md: expected status codes, the 409 Problem Details body, `CHECKED_IN` and `NO_SHOW` reached, bookings visible after the analytics restart, `CANCELLED` after the room delete. A step that passes only in the second run is yellow.
+3. Run the script **twice in a row** (the acceptance criterion in `docs/services/dashboard.md`), each in the foreground with a 10-minute timeout (step 4 and the report need its output), answering its pauses: `yes '' | demo/demo.sh`. Grade each step of each run against the six steps in rubric.md: expected status codes, the 409 Problem Details body, `CHECKED_IN` and `NO_SHOW` reached, bookings visible after the analytics restart, `CANCELLED` after the room delete. A step that passes only in the second run is yellow.
 4. `docker compose down -v` with `COMPOSE_PROJECT_NAME=roomflow-handin` still set: removes the throwaway project and only its volumes. If step 1 stopped the team's stack, tell the user it is stopped (`docker compose start` brings it back).
 
 ## 3. Report
