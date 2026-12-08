@@ -26,7 +26,8 @@ jobs:
       id-token: write
     env:
       GH_TOKEN: ${{ github.token }}
-      ROOMFLOW_REVIEW_RESULT: ${{ runner.temp }}/roomflow-review-result.json
+      # Job-level env can't use the runner context; the checkout is created before the skill writes this.
+      ROOMFLOW_REVIEW_RESULT: ${{ github.workspace }}/.roomflow-review-result.json
     steps:
       - name: Check credentials
         env:
