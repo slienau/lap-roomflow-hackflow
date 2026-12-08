@@ -50,6 +50,14 @@ Consumes:
 
 Capacity changes (`ROOM_UPDATED`) do not touch existing bookings; they only affect new requests.
 
+Room replica details (decided in #16; the project skill `kafka-consumer` describes the pattern):
+
+- Every event carries the full room snapshot, so `ROOM_CREATED`, `ROOM_UPDATED` and `ROOM_DELETED` all upsert the row; `ROOM_DELETED` also sets `deleted = true`. A `ROOM_DELETED` for a room the replica has never seen still creates the row, marked deleted. Rows are never removed.
+- `updated_at` is the event's `timestamp`. There is no "newer than stored" check: per-room ordering and `processed_event` already make the last applied snapshot the newest ([consumer rule 5](../events.md#consumer-rules)).
+- `type` is an enum of the specification's three room types (`LECTURE`, `LAB`, `MEETING`). `equipment` is not stored; no booking rule uses it.
+- Contract violations are dead-lettered after the first attempt, like invalid JSON: an unknown `eventType` or `type`, or a missing or invalid `eventId`, `timestamp`, `room.id`, `room.buildingId`, `room.name` or `room.capacity` (≥ 1). Booking does not upsert unknown event types, because a new type is a contract change. *Booking's decision; not yet in [`events.md`](../events.md).*
+- The pause between the 3 attempts is 1 s (`roomflow.kafka.retry-backoff` in `application.yaml`, deliberately not an env var). So a `booking-db` outage longer than about 2 s dead-letters valid events; they have to be replayed from `catalog.rooms.DLT` by hand. *Booking's decision; not yet in [`events.md`](../events.md).*
+
 ## Check-in and no-show
 
 Decided here because Booking owns the status ([ADR 0005](../adr/0005-check-in-evaluated-by-booking.md)).

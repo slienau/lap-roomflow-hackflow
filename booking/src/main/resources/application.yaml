@@ -21,6 +21,17 @@ spring:
       # Events are JSON strings without type headers (ADR 0009).
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
       value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+    producer:
+      # Dead letters are the unchanged string records; bookings.events (#19) is JSON text too (ADR 0009).
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      acks: all
+
+roomflow:
+  kafka:
+    # Pause between the 3 attempts of a failing record before it goes to <topic>.DLT (docs/events.md, rule 4).
+    # Deliberately no env var: nobody tunes it, and the attempt count is part of the contract.
+    retry-backoff: PT1S
 
 management:
   endpoints:
