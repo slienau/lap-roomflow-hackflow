@@ -61,7 +61,7 @@ class BookingControllerTests {
 
         assertThat(result).hasStatus(HttpStatus.CREATED);
         String id = JsonPath.read(content(result), "$.id");
-        assertThat(result).headers().hasValue("Location", "http://localhost/bookings/" + id);
+        assertThat(result).headers().hasValue("Location", "bookings/" + id);
         assertThat(result).bodyJson().isLenientlyEqualTo("""
                 {"roomId": "%s", "organizer": "ada.lovelace@campus.example", "title": "Lecture",
                  "start": "%s", "end": "%s", "expectedAttendees": 5, "status": "CONFIRMED"}
@@ -190,7 +190,16 @@ class BookingControllerTests {
         assertThat(list("roomId=%s&from=%s".formatted(roomId, at(10)))).containsExactly(middle, late);
         assertThat(list("roomId=%s&to=%s".formatted(roomId, at(10)))).containsExactly(early);
         assertThat(list("roomId=" + roomId)).containsExactly(early, middle, late);
+    }
+
+    @Test
+    void listsNothingForEmptyRange() {
+        UUID roomId = room();
+        create(roomId, at(9), at(13));
+
+        // The booking spans [10:00, 12:00], so it would pass end > from and start < to on their own.
         assertThat(list("roomId=%s&from=%s&to=%s".formatted(roomId, at(12), at(10)))).isEmpty();
+        assertThat(list("roomId=%s&from=%s&to=%s".formatted(roomId, at(11), at(11)))).isEmpty();
     }
 
     @Test

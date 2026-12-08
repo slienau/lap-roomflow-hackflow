@@ -28,7 +28,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 /** The bookings API (docs/services/booking.md#api); errors are Problem Details (docs/api.md#error-body). */
 @RestController
@@ -64,13 +63,15 @@ class BookingController {
 
     @PostMapping
     @Operation(summary = "Create a booking", description = "The booking is created as CONFIRMED.")
-    @ApiResponse(responseCode = "201", description = "Created; Location points to the new booking")
+    @ApiResponse(responseCode = "201", description = "Created; Location is the new booking's URI, relative to the request URI")
     @ApiResponse(responseCode = "400", description = "Invalid fields (errors lists each), or code UNKNOWN_ROOM",
             content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
     ResponseEntity<BookingResponse> create(@Valid @RequestBody BookingRequest request) {
         BookingResponse created = BookingResponse.from(service.create(request));
-        URI location = ServletUriComponentsBuilder.fromCurrentRequestUri()
-                .path("/{id}").buildAndExpand(created.id()).toUri();
+        // Relative (RFC 9110 §10.2.2): the client resolves it against the URI it called, so it is right directly
+        // (/bookings → /bookings/{id}) and through the gateway (/api/bookings → /api/bookings/{id}), where an
+        // absolute URI built here would name booking-service's internal address.
+        URI location = URI.create("bookings/" + created.id());
         return ResponseEntity.created(location).body(created);
     }
 
@@ -110,6 +111,8 @@ class BookingController {
     @Operation(summary = "Cancel a booking",
             description = "Sets the status to CANCELLED; the booking is still returned by GET (ADR 0008).")
     @ApiResponse(responseCode = "204", description = "Cancelled")
+    @ApiResponse(responseCode = "400", description = "The id is not a UUID",
+            content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "404", description = "No booking with this id",
             content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "409", description = "code ILLEGAL_STATUS_TRANSITION: the booking is not CONFIRMED",

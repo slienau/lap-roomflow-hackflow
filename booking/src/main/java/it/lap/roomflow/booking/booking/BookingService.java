@@ -45,6 +45,10 @@ public class BookingService {
      */
     @Transactional(readOnly = true)
     public List<Booking> list(UUID roomId, Instant from, Instant to) {
+        if (from != null && to != null && !from.isBefore(to)) {
+            // [from, to) is empty; the two half-checks below would still match a booking spanning [to, from].
+            return List.of();
+        }
         List<Specification<Booking>> filters = new ArrayList<>();
         if (roomId != null) {
             filters.add((root, query, cb) -> cb.equal(root.get("roomId"), roomId));
