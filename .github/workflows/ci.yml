@@ -22,6 +22,8 @@ jobs:
           cache: maven
       # Envelope of every example in contracts/events/ (docs/events.md#envelope); jq is preinstalled on the runner.
       - run: scripts/check-event-contracts.sh
+      # No URL, host, credential or interval hard-coded in service or dashboard code (docs/guidelines.md#configuration).
+      - run: scripts/check-hardcoded-config.sh
       # The root aggregator builds and tests every service; Testcontainers uses the runner's Docker.
       - run: ./mvnw -B verify
 

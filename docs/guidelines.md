@@ -32,7 +32,7 @@ From [CLAUDE.md](../CLAUDE.md#architecture-invariants) and [architecture.md](./a
 From [architecture.md](./architecture.md#cross-cutting-conventions):
 
 - Every setting a deployment may change is an env var, read **only** in `application.yaml` as `${VAR:default}`. Java code injects properties (`@ConfigurationProperties` or `@Value`), never `System.getenv`.
-- No hard-coded URLs, hostnames, ports, credentials, intervals or durations in Java or TypeScript.
+- No hard-coded URLs, hostnames, ports, credentials, intervals or durations in Java or TypeScript. CI enforces this with `scripts/check-hardcoded-config.sh`; a line that really needs a literal (e.g. a fixed protocol constant) ends with a comment `config-check: ok <reason>`.
 - Durations are ISO-8601 (`PT15M`).
 - A new env var is added in the same PR to `application.yaml`, `docker-compose.yml`, `.env.example` (with a comment), and to [the shared variables table](./architecture.md#shared-configuration-variables) if more than one service uses it.
 
