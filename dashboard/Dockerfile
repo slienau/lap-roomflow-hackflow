@@ -14,6 +14,9 @@ FROM nginx:1.30.8-alpine
 COPY --from=build /app/dist /usr/share/nginx/html
 COPY nginx/default.conf.template /etc/nginx/templates/default.conf.template
 ENV GATEWAY_URL=http://gateway:8080
+# Served to the SPA as /config.json; compose overrides them from .env.
+ENV CAMPUS_TIMEZONE=Europe/Berlin
+ENV DASHBOARD_REFRESH_INTERVAL=PT5S
 EXPOSE 80
 # busybox wget ships with the Alpine base image.
 HEALTHCHECK --interval=10s --timeout=5s --start-period=10s --retries=5 \
