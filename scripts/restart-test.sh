@@ -16,6 +16,9 @@
 #      LAG_TIMEOUT (s for a consumer group to reach lag 0, default 120), GATEWAY (default http://localhost:8000).
 # Needs docker compose, curl and jq. Destructive: `down -v` deletes all RoomFlow volumes. Run from the repo root.
 set -euo pipefail
+# Git Bash on Windows rewrites absolute paths like /opt/kafka/bin/... into C:/Program Files/Git/opt/...
+# before they reach `docker compose exec`; this turns that off (no effect elsewhere).
+export MSYS_NO_PATHCONV=1
 
 DOWNTIME="${DOWNTIME:-15}"
 WAIT_TIMEOUT="${WAIT_TIMEOUT:-300}"
