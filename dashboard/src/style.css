@@ -648,11 +648,17 @@ h2 {
 }
 
 .room-bar::after {
-  /* Thin dividers every 10 % split the bar into ten segments, so a level can be read at a glance. */
+  /* Slanted dividers split the bar into segments of a round number of people; the widget sets
+     --segment to that share of the room's capacity. */
   content: '';
   position: absolute;
-  inset: 0;
-  background: repeating-linear-gradient(to right, transparent 0 calc(10% - 1.5px), var(--white) calc(10% - 1.5px) 10%);
+  inset: -2px 0;
+  background: repeating-linear-gradient(
+    to right,
+    transparent 0 calc(var(--segment, 10%) - 2px),
+    var(--white) calc(var(--segment, 10%) - 2px) var(--segment, 10%)
+  );
+  transform: skewX(-24deg);
 }
 
 .room-count {

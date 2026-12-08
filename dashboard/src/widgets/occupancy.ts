@@ -22,8 +22,26 @@ const ROW_TEMPLATE = `
     <svg class="icon-free" role="img" aria-label="Free" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 21V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17" /><path d="M4 21h16" /><path d="M14.5 12v.5" /></svg>
   </span>
   <span class="room-name"><span data-part="name"></span><span class="room-tag" data-part="tag" hidden>Nearly Full</span></span>
-  <span class="room-bar"><span data-part="bar"></span></span>
+  <span class="room-bar" data-part="track"><span data-part="bar"></span></span>
   <span class="room-count"><strong data-part="people"></strong> / <span data-part="capacity"></span></span>`
+
+// A bar is split into at most this many segments.
+const MAX_SEGMENTS = 12
+
+/**
+ * People per bar segment: the smallest round number (1, 2, 5, 10, 20, 25, 50, …) that splits the
+ * capacity into at most MAX_SEGMENTS, so the dividers stand for real head counts.
+ */
+function segmentSize(capacity: number): number {
+  for (let magnitude = 1; ; magnitude *= 10) {
+    for (const factor of [1, 2, 2.5, 5]) {
+      const size = factor * magnitude
+      if (Number.isInteger(size) && capacity / size <= MAX_SEGMENTS) {
+        return size
+      }
+    }
+  }
+}
 
 function isOccupied(room: RoomOccupancy): boolean {
   return room.peopleCount >= 1
@@ -60,10 +78,12 @@ export function liveOccupancy(getRoomStatus: () => RoomStatus): LiveOccupancy {
     const ratio = Math.min(room.occupancyRatio, 1)
     row.className = `room ${level(ratio)}${isOccupied(room) ? ' is-occupied' : ''}`
     // The exact percentage stays one hover away (docs/design).
-    row.title = `${room.roomName}: ${formatPercent(ratio)} occupied`
+    const segment = segmentSize(room.capacity)
+    row.title = `${room.roomName}: ${formatPercent(ratio)} occupied. One segment is ${segment} ${segment === 1 ? 'person' : 'people'}.`
     part(row, 'name').textContent = room.roomName
     part(row, 'tag').hidden = ratio <= HIGH_LEVEL
     part(row, 'bar').style.width = `${ratio * 100}%`
+    part(row, 'track').style.setProperty('--segment', `${(segment / room.capacity) * 100}%`)
     part(row, 'people').textContent = String(room.peopleCount)
     part(row, 'capacity').textContent = String(room.capacity)
     return row
