@@ -54,7 +54,7 @@ Times assume 09:00–18:00. Stand-ups (10 min) at **09:00, 13:30, 17:00**; each 
 |---|---|---|
 | 09:00–13:30 | Check-in/no-show, room-delete cascade, DLT and idempotency tests, analytics KPIs, dashboard on live data. | All required acceptance criteria green per package. |
 | 13:30–17:00 | Demo script, restart tests for every service, fixes. Decide on the demo-history stretch ([simulator](./services/simulator.md#stretch-demo-history)). | |
-| 17:00 | **M2: feature freeze for required scope.** `demo/demo.sh` runs all 6 spec steps on a clean `docker compose up --build`. | If not green: day 3 morning fixes it before any extension work. |
+| 17:00 | **M2: feature freeze for required scope.** `demo/demo.sh` runs all 6 spec steps on a clean `docker compose up --build`; `/roomflow-review --handin` lists what is still red. | If not green: day 3 morning fixes it before any extension work. |
 
 ### Day 3: extensions, hardening, hand-in
 
@@ -62,7 +62,7 @@ Times assume 09:00–18:00. Stand-ups (10 min) at **09:00, 13:30, 17:00**; each 
 |---|---|---|
 | 09:00–12:00 | Extensions package ([keycloak](./services/keycloak.md), [notification](./services/notification.md)) once M2 is green; optional demo history; more tests; dashboard polish. | |
 | 12:00 | **M3: code freeze.** Only bug fixes after this. | |
-| 12:00–15:00 | README (architecture, topics, events, how to run the demo), OpenAPI export, cleanup. | README reviewed by someone who did not write it. |
+| 12:00–15:00 | README (architecture, topics, events, how to run the demo), OpenAPI export, cleanup. `/roomflow-review --handin` on `main`. | README reviewed by someone who did not write it; `/roomflow-review --handin` shows no red item. |
 | 15:00–17:00 | Demo rehearsal twice on a **clean clone** on a different laptop; timebox to 5 minutes. | **M4:** hand-in. |
 
 ## Working agreement
