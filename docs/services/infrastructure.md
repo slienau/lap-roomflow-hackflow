@@ -59,6 +59,7 @@ Set by the walking skeleton ([ADR 0002](../adr/0002-spring-boot-for-all-services
 | Spring Boot parent | 4.2.0 (manages Spring Kafka 4.2.0, Kafka clients 4.4.0, Flyway 12.11.0, Testcontainers 2.0.5, PostgreSQL driver 42.7.14) |
 | Spring Cloud BOM (gateway) | 2026.0.0 |
 | springdoc-openapi | 3.2.1 |
+| ArchUnit (`archunit-junit6`, test) | 1.5.1 |
 | Maven / wrapper | 3.10.2 / 3.3.4 (`only-script`) |
 | Images | `apache/kafka:4.4.0`, `postgres:18.7-alpine`, `kafbat/kafka-ui:v1.5.1`, `eclipse-temurin:21.0.13_9-jdk` (build), `eclipse-temurin:21.0.13_9-jre-alpine` (runtime), `node:26.14.0-alpine`, `nginx:1.30.8-alpine` |
 
@@ -72,9 +73,23 @@ Integration tests use **Testcontainers** (PostgreSQL, Kafka) so they behave like
 
 Part of the walking skeleton. A GitHub Actions workflow runs on every PR and on `main`:
 
-- `./mvnw verify` through the root aggregator (Testcontainers works on GitHub's Ubuntu runners);
+- `scripts/check-event-contracts.sh`: every file in `contracts/events/` is a JSON object with the [envelope](../events.md#envelope) fields: `eventId` a UUID, `eventType` one of the types in `events.md` and matching the file name (`room-created.json` → `ROOM_CREATED`), `timestamp` an ISO-8601 UTC instant;
+- `./mvnw verify` through the root aggregator (Testcontainers works on GitHub's Ubuntu runners), including the architecture checks below;
 - `npm ci && npm run build` for the dashboard;
 - `docker compose config` to validate the compose file.
+
+### Architecture checks
+
+Every Spring service has an `ArchitectureTest` ([ArchUnit](https://www.archunit.org/)) next to its other tests, so the mechanical rules of [CLAUDE.md](../../CLAUDE.md#architecture-invariants) and the [guidelines](../guidelines.md) fail the build instead of waiting for a review. Each service keeps its own copy (no shared code, [ADR 0003](../adr/0003-contracts-as-json-examples.md)); a new service copies the class from the closest existing one. Only production code is checked, not tests.
+
+| Rule | Services |
+|---|---|
+| No `RestClient`, `RestTemplate`, `WebClient` or `java.net.http.HttpClient`: services talk only through Kafka | catalog, booking, analytics, simulator (not the gateway) |
+| No `System.getenv`: configuration is read only in `application.yaml` | all |
+| No `@Autowired` fields: constructor injection only | all |
+| A class with a `@KafkaListener` does not use a Spring Data repository, `JdbcClient`, `JdbcTemplate`/`NamedParameterJdbcTemplate` or `EntityManager` directly; it calls a service | catalog, booking, analytics, simulator |
+
+When a rule fails, the test output names the class, the rule and the doc it comes from. Fix the code; change a rule only in a PR to this section, reviewed by P5.
 
 Once the workflow is on `main`, `main` is protected: changes only through a PR with one approving review and green CI, no direct pushes.
 

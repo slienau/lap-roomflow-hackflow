@@ -20,6 +20,8 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
+      # Envelope of every example in contracts/events/ (docs/events.md#envelope); jq is preinstalled on the runner.
+      - run: scripts/check-event-contracts.sh
       # The root aggregator builds and tests every service; Testcontainers uses the runner's Docker.
       - run: ./mvnw -B verify
 
