@@ -100,9 +100,9 @@ When a rule fails, the test output names the class, the rule and the doc it come
 
 Once the workflow is on `main`, `main` is protected: changes only through a PR with one approving review and green CI, no direct pushes.
 
-This is the repository ruleset **Protect main** (Settings → Rules → Rulesets), applying to the default branch. Its only bypass is the repository admin role in mode *pull requests only*: the admin (slienau) can merge a PR without the approval or with a red check, but cannot push to `main` directly either. Nobody else can bypass anything:
+This is the repository ruleset **Protect main** (Settings → Rules → Rulesets), applying to the default branch with no bypass, admins included:
 
-- pull request required, 1 approval from someone other than the author (GitHub does not count an author's own review; the admin's own PRs are the case the bypass above exists for); stale approvals are not dismissed on new pushes; the Copilot-only setting "extra approval for unattributed changes" is on, so a PR with unattributed Copilot-generated changes needs a second approval;
+- pull request required, 1 approval from someone other than the author (GitHub does not count an author's own review, and nobody can bypass, so the admin's PRs need a teammate too); stale approvals are not dismissed on new pushes; the Copilot-only setting "extra approval for unattributed changes" is on, so a PR with unattributed Copilot-generated changes needs a second approval;
 - required checks, from GitHub Actions: `Maven verify (all services)`, `Dashboard build`, `Compose config` (the job `name`s in `.github/workflows/ci.yml`);
 - the branch need not be up to date with `main` before merging;
 - no force pushes, no deletion.
