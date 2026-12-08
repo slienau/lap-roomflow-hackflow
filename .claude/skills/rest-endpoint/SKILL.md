@@ -31,7 +31,7 @@ Once per service, in `<service>.error`:
 
 | File | Role |
 |---|---|
-| `ApiExceptionHandler` | `@RestControllerAdvice extends ResponseEntityExceptionHandler`. Overrides `handleMethodArgumentNotValid` to add `errors: [{field, message}]` for **every** invalid field; overrides `handleExceptionInternal` to set `instance` to the request path; `@ExceptionHandler`s map `NotFoundException` → 404 and `BusinessRuleException` → 409 with `code`. Malformed JSON and wrong path/query types are already 400 via the base class. |
+| `ApiExceptionHandler` | `@RestControllerAdvice extends ResponseEntityExceptionHandler`. Overrides `handleMethodArgumentNotValid` to add `errors: [{field, message}]` for **every** invalid field; overrides `handleExceptionInternal` to set `instance` to the request path; `@ExceptionHandler`s map `NotFoundException` → 404 and `BusinessRuleException` → 409 with `code`; a fallback `@ExceptionHandler(Exception.class)` logs at `ERROR` and returns a generic 500 Problem Details (`detail: "Unexpected error"`, never the exception message), so even bugs keep the error format. Malformed JSON and wrong path/query types are already 400 via the base class. |
 | `NotFoundException` | The resource in the path does not exist → 404. |
 | `BusinessRuleException(code, message)` | A rule rejects the request → 409 with a stable `code` from `api.md` (`BUILDING_NOT_EMPTY`, `BOOKING_OVERLAP`, …). For 400 codes such as `UNKNOWN_ROOM`, add a sibling exception mapped to 400 with `code`. |
 | `ProblemExamples` | String constants with example Problem Details bodies for `@ExampleObject`. |
@@ -42,7 +42,8 @@ Once per service, in `<service>.error`:
 
 - `POST` → `201` + body + `Location` from `ServletUriComponentsBuilder.fromCurrentRequest().path("/{id}")`.
 - `PUT` → `200` + body (replaces all writable fields). `DELETE` → `204` (`@ResponseStatus(NO_CONTENT)`, `void`).
-- Unknown ID in the path → `404`; unknown ID **inside a body** → `400` (api.md).
+- Unknown ID in the path → `404`; unknown ID **inside a body** → `400` (api.md). A path ID that is not a UUID → `400`: document it on every `/{id}` endpoint (`ProblemExamples.INVALID_ID`).
+- A rule checked before a write can race with a concurrent write (check "no rooms", then delete). Back it with a database constraint and turn the violation into the same 409: `delete(...)`, `flush()`, catch `DataIntegrityViolationException`, throw the `BusinessRuleException` (see `BuildingService.delete`).
 
 ### Location behind the gateway
 

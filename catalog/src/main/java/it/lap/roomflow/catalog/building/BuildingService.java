@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -50,11 +51,22 @@ public class BuildingService {
     public void delete(UUID id) {
         Building building = getOrThrow(id);
         if (buildings.hasRooms(id)) {
-            throw new BusinessRuleException("BUILDING_NOT_EMPTY",
-                    "Building " + building.getName() + " (" + id + ") still has rooms; delete them first");
+            throw buildingNotEmpty(building);
         }
-        buildings.delete(building);
+        try {
+            buildings.delete(building);
+            // Flush here: a room created between the check and the delete makes the room.building_id
+            // foreign key fail now, inside this try, instead of as a 500 at commit.
+            buildings.flush();
+        } catch (DataIntegrityViolationException e) {
+            throw buildingNotEmpty(building);
+        }
         log.info("Building {} deleted", id);
+    }
+
+    private static BusinessRuleException buildingNotEmpty(Building building) {
+        return new BusinessRuleException("BUILDING_NOT_EMPTY",
+                "Building " + building.getName() + " (" + building.getId() + ") still has rooms; delete them first");
     }
 
     private Building getOrThrow(UUID id) {

@@ -57,6 +57,9 @@ public class BuildingController {
 
     @Operation(summary = "Get one building")
     @ApiResponse(responseCode = "200", description = "The building")
+    @ApiResponse(responseCode = "400", description = "The id is not a UUID", content = @Content(
+            mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class),
+            examples = @ExampleObject(name = "invalid id", value = ProblemExamples.INVALID_ID)))
     @ApiResponse(responseCode = "404", description = "Unknown building", content = @Content(
             mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class),
             examples = @ExampleObject(value = ProblemExamples.NOT_FOUND)))
@@ -67,9 +70,11 @@ public class BuildingController {
 
     @Operation(summary = "Replace a building's name and address")
     @ApiResponse(responseCode = "200", description = "Building updated")
-    @ApiResponse(responseCode = "400", description = "Invalid input", content = @Content(
+    @ApiResponse(responseCode = "400", description = "Invalid input or an id that is not a UUID", content = @Content(
             mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class),
-            examples = @ExampleObject(value = ProblemExamples.VALIDATION)))
+            examples = {
+                    @ExampleObject(name = "validation", value = ProblemExamples.VALIDATION),
+                    @ExampleObject(name = "invalid id", value = ProblemExamples.INVALID_ID)}))
     @ApiResponse(responseCode = "404", description = "Unknown building", content = @Content(
             mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class),
             examples = @ExampleObject(value = ProblemExamples.NOT_FOUND)))
@@ -80,6 +85,9 @@ public class BuildingController {
 
     @Operation(summary = "Delete a building that has no rooms")
     @ApiResponse(responseCode = "204", description = "Building deleted")
+    @ApiResponse(responseCode = "400", description = "The id is not a UUID", content = @Content(
+            mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class),
+            examples = @ExampleObject(name = "invalid id", value = ProblemExamples.INVALID_ID)))
     @ApiResponse(responseCode = "404", description = "Unknown building", content = @Content(
             mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class),
             examples = @ExampleObject(value = ProblemExamples.NOT_FOUND)))

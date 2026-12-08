@@ -15,6 +15,15 @@ public final class ProblemExamples {
               ]
             }""";
 
+    public static final String INVALID_ID = """
+            {
+              "type": "about:blank",
+              "title": "Bad Request",
+              "status": 400,
+              "detail": "Failed to convert 'id' with value: 'not-a-uuid'",
+              "instance": "/buildings/not-a-uuid"
+            }""";
+
     public static final String NOT_FOUND = """
             {
               "type": "about:blank",
