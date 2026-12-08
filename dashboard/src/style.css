@@ -142,6 +142,18 @@ a:focus-visible {
   color: var(--mist);
 }
 
+/* Beside the content the sidebar stays in view while the page scrolls, so its status lines at the
+   bottom are never cut off. On narrow screens it stacks above the content and scrolls away. */
+@media (min-width: 800px) {
+  .sidebar {
+    position: sticky;
+    top: 0;
+    align-self: flex-start;
+    height: 100vh;
+    overflow-y: auto;
+  }
+}
+
 /* Content */
 .content {
   flex: 999 1 560px;
