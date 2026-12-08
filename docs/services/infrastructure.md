@@ -74,6 +74,7 @@ Integration tests use **Testcontainers** (PostgreSQL, Kafka) so they behave like
 Part of the walking skeleton. A GitHub Actions workflow runs on every PR and on `main`:
 
 - `scripts/check-event-contracts.sh`: every file in `contracts/events/` is a JSON object with the [envelope](../events.md#envelope) fields: `eventId` a UUID, `eventType` one of the types in `events.md` and matching the file name (`room-created.json` → `ROOM_CREATED`), `timestamp` an ISO-8601 UTC instant;
+- `scripts/check-hardcoded-config.sh`: no URL, host:port, JDBC URL, credential literal or literal interval (`Duration.ofSeconds(5)`, `fixedRate = 5000`, `cron = "…"`, `plusSeconds(900)`, `new FixedBackOff(1000L, …)`, `Thread.sleep`, dashboard timers) in the main Java and TypeScript sources. It is a line-based grep, so it catches the usual forms, not every possible one. Not flagged on purpose: `plusDays`/`minusDays` (calendar logic, not an interval), dashboard timers under 100 ms, and `cron = "${…}"` read from configuration. Comment lines are skipped, and a line that really needs a literal ends with `config-check: ok <reason>`;
 - `./mvnw verify` through the root aggregator (Testcontainers works on GitHub's Ubuntu runners), including the architecture checks below;
 - `npm ci && npm run build` for the dashboard;
 - `docker compose config` to validate the compose file.
@@ -110,6 +111,19 @@ This is the repository ruleset **Protect main** (Settings → Rules → Rulesets
 **Renaming a CI job.** The ruleset lives in GitHub, not in the repo, and only the repo admin (slienau) can edit it. A PR that renames a job never reports the old check name, so it would wait forever. Order: the admin first removes the old name from the required checks, the rename PR is merged, then the admin adds the new name. In between, that check is not enforced.
 
 **Visibility (temporary).** Rulesets on a private repository need GitHub Pro, so the repository is public for now. The owner (slienau) is applying for Pro through the GitHub Student Developer Pack; once it is active, the repository goes back to private and the ruleset stays. Until then, everything in the repo, including the assignment PDF, is publicly visible.
+
+## Restart tests
+
+`scripts/restart-test.sh` checks the deployment criteria below against the real stack. CI can't run it (it builds every image), so it runs locally before M2 and before the hand-in, from the repo root. It needs `docker compose`, `curl` and `jq`.
+
+- **Checkout:** warns if `.env` exists or the working tree has uncommitted changes, because then the run does not test what a fresh clone gets.
+- **Clean start**, twice by default: `docker compose down -v`, `docker compose up --build -d`, then every long-running service must become healthy (or running, if it has no healthcheck) and `kafka-init` must exit 0. `--fresh-images` also removes the images and rebuilds without the BuildKit cache.
+- **Topics:** all six topics exist with 3 partitions.
+- **Restarts:** each long-running service in turn is stopped for `DOWNTIME` seconds (default 15). Meanwhile the script creates events on every topic that service consumes: a `SENSOR_READING` for an unknown room (consumers tolerate unknown references) and a room with a unique `restart-test-…` name and a booking in an existing room through the gateway (`POST /api/rooms`, `POST /api/bookings`; the booking is for one attendee in a room that is not a `restart-test-…` room, so booking-service already knows it and it has capacity; a just-created room may not have reached its replica yet). After the start the whole stack must be healthy again, those topics must have new events, every consumer group (`booking-service`, `analytics-service`, `sensor-simulator`) must reach lag 0 within `LAG_TIMEOUT` seconds (default 120), meaning it consumed what was published while it was down, and no `.DLT` topic may have grown.
+
+Before M2, a consumer group that does not exist yet or an endpoint that is still missing is a SKIP. **At M2 and before the hand-in, run it with `--strict`**: then those, and a local `.env` or uncommitted changes, are failures, and issue #5 is done when that run is green. A group that can't be read for another reason (e.g. the coordinator still loading after a broker restart) is retried until `LAG_TIMEOUT` and then fails.
+
+`down -v` deletes all RoomFlow volumes. Use `--skip-clean-start` to test restarts against the running stack, and pass service names to restart only those.
 
 ## OpenAPI export
 

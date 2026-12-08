@@ -25,7 +25,7 @@ Work through this list top to bottom; the first items matter most. Point to the 
 
 ### 2. Architecture invariants ([CLAUDE.md](../CLAUDE.md#architecture-invariants))
 
-CI already fails on HTTP clients outside the gateway, `System.getenv`, `@Autowired` fields, Kafka listeners that access data directly, and event examples without a valid envelope ([architecture checks](./services/infrastructure.md#architecture-checks)). Don't spend review time on those; check what a test can't see:
+CI already fails on HTTP clients outside the gateway, `System.getenv`, `@Autowired` fields, Kafka listeners that access data directly, event examples without a valid envelope ([architecture checks](./services/infrastructure.md#architecture-checks)), and hard-coded URLs, hosts, credentials or intervals ([`check-hardcoded-config.sh`](./services/infrastructure.md#ci)). Don't spend review time on those; check what a test can't see:
 
 - The service only touches its own database and its own entities.
 - Services talk to each other only through Kafka; no HTTP calls between services.
