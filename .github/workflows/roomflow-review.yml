@@ -65,7 +65,7 @@ jobs:
           display_report: true   # Claude's own report in the step summary (trusted input: same-repo PRs only)
           claude_args: |
             --model opus
-            --allowedTools "Read,Grep,Glob,Write,Agent,Skill,Bash(git fetch *),Bash(git diff *),Bash(git show *),Bash(git log *),Bash(git rev-parse *),Bash(git update-ref *),Bash(gh pr view *),Bash(gh pr diff *),Bash(gh issue view *),Bash(gh issue list *),Bash(gh api *),Bash(python3 *),Bash(jq *)"
+            --allowedTools "Read,Grep,Glob,Write,Agent,Skill,Bash(git fetch *),Bash(git diff *),Bash(git show *),Bash(git log *),Bash(git rev-parse *),Bash(git merge-base *),Bash(git update-ref *),Bash(gh pr view *),Bash(gh pr diff *),Bash(gh issue view *),Bash(gh issue list *),Bash(gh api *),Bash(python3 *),Bash(jq *)"
 
       - name: Fail on tier-1 findings
         run: |
