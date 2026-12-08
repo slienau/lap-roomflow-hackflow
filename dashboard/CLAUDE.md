@@ -4,7 +4,7 @@ Vite + plain TypeScript SPA, served by Nginx. Work package: [`docs/services/dash
 
 - Install: `npm ci`
 - Develop: `npm run dev` (proxies `/api` to the gateway at `localhost:8000`, so run the stack with `docker compose up -d`)
-- Develop without a backend: `npm run dev:mock` (answers API calls from `mock/*.json`; `sessionStorage.setItem('mockFail', 'analytics')` in the browser console simulates an outage, `removeItem` ends it)
+- Develop without a backend: `npm run dev:mock` (answers API calls from `mock/*.json`; `sessionStorage.setItem('mockFail', 'analytics')` in the browser console simulates an outage (also `'catalog'` or `'booking'`), `removeItem` ends it)
 - Build: `npm run build` (type-check with `tsc`, then `vite build` into `dist/`)
 - Run in the stack: `docker compose up --build -d dashboard`, open `http://localhost:8080`
 

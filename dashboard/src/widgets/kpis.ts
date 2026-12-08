@@ -26,8 +26,11 @@ export function kpiTiles(describeSelection: () => string): Widget {
         byId('campus-line').textContent = `${kpis.roomsOccupiedNow} of ${kpis.rooms} rooms in use.`
         row.classList.remove('is-stale')
       } catch (error) {
-        // Keep the last figures on screen, dimmed, and let the poller report the failure.
-        row.classList.add('is-stale')
+        // Keep the last figures on screen, dimmed, and let the poller report the failure. A round
+        // that was dropped on purpose (filter change) is not a failure and must not dim them.
+        if (!context.signal.aborted) {
+          row.classList.add('is-stale')
+        }
         throw error
       }
     },

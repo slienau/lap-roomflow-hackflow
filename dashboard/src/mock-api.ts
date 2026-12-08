@@ -8,7 +8,7 @@ const files = import.meta.glob<unknown>('../mock/*.json', { eager: true, import:
 const FAIL_KEY = 'mockFail'
 
 export function mockGet<T>(path: string, params: Record<string, string>): T {
-  const source = path.startsWith('/api/analytics/') ? 'analytics' : 'catalog'
+  const source = path.startsWith('/api/analytics/') ? 'analytics' : path.startsWith('/api/bookings') ? 'booking' : 'catalog'
   if (sessionStorage.getItem(FAIL_KEY) === source) {
     throw new Error(`Mock failure for ${path}`)
   }

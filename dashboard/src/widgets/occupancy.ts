@@ -126,7 +126,10 @@ export function liveOccupancy(getRoomStatus: () => RoomStatus): LiveOccupancy {
           render()
           list.classList.remove('is-stale')
         } catch (error) {
-          list.classList.add('is-stale')
+          // A round dropped on purpose (filter change) is not a failure and must not dim the list.
+          if (!context.signal.aborted) {
+            list.classList.add('is-stale')
+          }
           throw error
         }
       },
