@@ -172,6 +172,14 @@ class BookingControllerTests {
     }
 
     @Test
+    void reportsMalformedTimeAsFieldError() {
+        MvcTestResult result = post(body(room(), "tomorrow", at(11).toString(), 5));
+
+        assertThat(result).hasStatus(HttpStatus.BAD_REQUEST).hasContentType(PROBLEM_JSON);
+        assertThat(result).bodyJson().extractingPath("$.errors[*].field").asArray().containsExactly("start");
+    }
+
+    @Test
     void rejectsDeletedRoom() {
         UUID roomId = room(true);
 
@@ -327,6 +335,19 @@ class BookingControllerTests {
             assertThat(result).hasStatus(HttpStatus.CONFLICT).hasContentType(PROBLEM_JSON);
             assertThat(result).bodyJson().extractingPath("$.code").isEqualTo("ILLEGAL_STATUS_TRANSITION");
         }
+    }
+
+    @Test
+    void rejectsChangeToCancelledBookingInDeletedRoomWith409() {
+        UUID roomId = room();
+        String id = create(roomId, at(10), at(11));
+        mvc.delete().uri("/bookings/{id}", id).exchange();
+        jdbc.sql("UPDATE room_replica SET deleted = true WHERE id = ?").param(roomId).update();
+
+        MvcTestResult result = put(id, update(roomId, at(10), at(11), 5, null));
+
+        assertThat(result).hasStatus(HttpStatus.CONFLICT);
+        assertThat(result).bodyJson().extractingPath("$.code").isEqualTo("ILLEGAL_STATUS_TRANSITION");
     }
 
     @Test

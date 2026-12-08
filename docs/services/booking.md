@@ -22,7 +22,7 @@ Validation (400): `organizer` is an e-mail address; `title` non-blank (≤ 200 c
 
 Responses carry the fields of `booking` in the booking events ([`contracts/events/booking-created.json`](../../contracts/events/booking-created.json)): `id`, `roomId`, `organizer`, `title`, `start`, `end`, `expectedAttendees`, `status`, `createdAt`.
 
-A 400 for invalid fields lists every invalid field in `errors`, found in one pass: the field constraints, `start < end` (reported on `end`), a past `start`, a changed `roomId` and an unknown or deleted room. If the room is one of them, the problem also carries `code: UNKNOWN_ROOM`. A value that cannot be read at all (e.g. an unknown `status` or a malformed UUID) is reported alone, as a field error on that field.
+A 400 for invalid fields lists every invalid field in `errors`, found in one pass: the field constraints, `start < end` (reported on `end`), a past `start`, a changed `roomId` and an unknown or deleted room (on `PUT` only while the booking is `CONFIRMED`; otherwise it gets 409 `ILLEGAL_STATUS_TRANSITION`). If the room is one of them, the problem also carries `code: UNKNOWN_ROOM`. A value that cannot be read at all (e.g. an unknown `status`, a malformed UUID or time) is reported alone, as a field error on that field.
 
 Business rules (409, see [`api.md`](../api.md) for codes):
 

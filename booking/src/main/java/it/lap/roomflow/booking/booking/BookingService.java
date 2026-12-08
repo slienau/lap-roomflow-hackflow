@@ -111,7 +111,8 @@ public class BookingService {
         }
         if (request.roomId() != null && !request.roomId().equals(booking.getRoomId())) {
             validation.add("roomId", "must not change; to move a booking, cancel it and create a new one");
-        } else {
+        } else if (booking.getStatus() == BookingStatus.CONFIRMED) {
+            // A booking that can no longer change gets 409 below, not UNKNOWN_ROOM for a room the client did not pick.
             validation.roomBookable(booking.getRoomId());
         }
         validation.endAfterStart(start, end);

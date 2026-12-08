@@ -51,7 +51,8 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     @Override
     protected ResponseEntity<Object> handleHttpMessageNotReadable(HttpMessageNotReadableException ex,
             HttpHeaders headers, HttpStatusCode status, WebRequest request) {
-        if (ex.getMostSpecificCause() instanceof DatabindException bindingError) {
+        DatabindException bindingError = bindingErrorIn(ex);
+        if (bindingError != null) {
             String field = bindingError.getPath().stream()
                     .map(reference -> reference.getPropertyName() != null
                             ? reference.getPropertyName()
@@ -64,6 +65,19 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
             }
         }
         return super.handleHttpMessageNotReadable(ex, headers, status, request);
+    }
+
+    /**
+     * The Jackson binding error in the cause chain. Not simply the innermost cause: for a time that does not parse,
+     * Jackson chains the {@code DateTimeParseException} below its own exception.
+     */
+    private static @Nullable DatabindException bindingErrorIn(Throwable ex) {
+        for (Throwable cause = ex.getCause(); cause != null; cause = cause.getCause()) {
+            if (cause instanceof DatabindException bindingError) {
+                return bindingError;
+            }
+        }
+        return null;
     }
 
     /** Every problem names the request path as {@code instance} (docs/api.md#error-body). */
