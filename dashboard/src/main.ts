@@ -1,34 +1,50 @@
 import './style.css'
+import { renderBanner } from './banner.ts'
+import { loadConfig } from './config.ts'
+import { createBuildingFilter } from './filter.ts'
+import { formatTime, greeting } from './format.ts'
+import { startPoller } from './poller.ts'
+import { kpiProbe } from './widgets/kpi-probe.ts'
 
-// Relative URL: Nginx (container) or the Vite dev proxy forwards /api to the gateway.
-const PROBE_URL = '/api/docs/catalog'
-
-interface OpenApiDoc {
-  info?: { title?: string; version?: string }
-}
-
-const statusEl = document.querySelector<HTMLDivElement>('#status')!
-
-async function probe(): Promise<void> {
-  try {
-    const response = await fetch(PROBE_URL)
-    if (!response.ok) {
-      showError(`${PROBE_URL} answered HTTP ${response.status}`)
-      return
-    }
-    const doc = (await response.json()) as OpenApiDoc
-    statusEl.className = 'ok'
-    statusEl.textContent =
-      `${PROBE_URL} answered HTTP ${response.status}: ` +
-      `"${doc.info?.title ?? 'unknown'}" ${doc.info?.version ?? ''}`.trim()
-  } catch (error) {
-    showError(`${PROBE_URL} failed: ${String(error)}`)
+function element<T extends HTMLElement>(id: string): T {
+  const found = document.getElementById(id)
+  if (found === null) {
+    throw new Error(`index.html has no element #${id}`)
   }
+  return found as T
 }
 
-function showError(message: string): void {
-  statusEl.className = 'error'
-  statusEl.textContent = message
+async function start(): Promise<void> {
+  const banner = element('banner')
+  let config
+  try {
+    config = await loadConfig()
+  } catch (error) {
+    banner.hidden = false
+    banner.textContent = `The dashboard could not load its configuration. ${String(error)}`
+    return
+  }
+  const { campusTimezone, refreshMs } = config
+  const refreshSeconds = refreshMs / 1000
+  element('greeting').textContent = greeting(new Date(), campusTimezone)
+  element('refresh-note').textContent = `Refreshes every ${refreshSeconds} s`
+  element('timezone-note').textContent = `Times in ${campusTimezone}`
+
+  const lastUpdated = element('last-updated')
+  let lastSuccess: string | null = null
+  const filter = createBuildingFilter(() => poller.pollNow())
+  const poller = startPoller({
+    widgets: [filter.widget, kpiProbe(element('kpis'), element('kpis-probe'))],
+    intervalMs: refreshMs,
+    getBuildingId: filter.getBuildingId,
+    onRound: (failed) => {
+      if (failed.length === 0) {
+        lastSuccess = formatTime(new Date(), campusTimezone)
+        lastUpdated.textContent = lastSuccess
+      }
+      renderBanner(banner, failed, refreshSeconds, lastSuccess)
+    },
+  })
 }
 
-void probe()
+void start()

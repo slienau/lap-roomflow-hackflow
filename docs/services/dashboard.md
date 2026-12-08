@@ -10,8 +10,10 @@ A single-page app, built in a multi-stage Dockerfile and served by Nginx on port
 
 - **Stack:** Vite + plain TypeScript + Chart.js. No framework needed for five widgets and one filter. Multi-stage Dockerfile: Node build stage, Nginx runtime stage.
 - **Same-origin API:** Nginx proxies `/api/` to `GATEWAY_URL` (default `http://gateway:8080`, the gateway's container port; the host sees it as 8000, see [container ports](../architecture.md#containers)), so the SPA calls relative `/api/...` URLs and needs no CORS. The target is filled in at container start by the official Nginx image's template mechanism (`nginx/default.conf.template` → `/etc/nginx/templates/`). Nginx resolves the gateway through Docker's DNS (`resolver 127.0.0.11`) at request time, so a recreated gateway container is picked up without restarting the dashboard. Nginx listens on 80 inside the container, mapped to host port 8080. In `npm run dev`, Vite proxies `/api` to `http://localhost:8000`.
-- **Refresh:** polls all endpoints every 5 s (configurable at build/runtime via env). Show a "last updated" time and a non-blocking error banner when a poll fails.
-- **Building filter:** a dropdown filled from `GET /api/buildings` ("All buildings" + each building). The selected `buildingId` is passed to every analytics call and kept in the URL query.
+- **Refresh:** polls all endpoints every `DASHBOARD_REFRESH_INTERVAL` (default `PT5S`; clamped to the 5 to 10 s the assignment allows). Show a "last updated" time and a non-blocking error banner when a poll fails; the banner names the unavailable service and disappears once it answers again.
+- **Runtime configuration:** a browser cannot read environment variables, so Nginx serves `CAMPUS_TIMEZONE` and `DASHBOARD_REFRESH_INTERVAL` as `/config.json` (a `location` in `nginx/default.conf.template`, filled by the same template mechanism as `GATEWAY_URL`), and the SPA fetches it when it starts. Both variables need a value (the Dockerfile sets defaults), or Nginx does not start. In `npm run dev`, Vite serves the same document from the repository's `.env`.
+- **Building filter:** a *Filter* button opens a panel with one choice per building from `GET /api/buildings` ("All Buildings" + each building; the list is reloaded with every poll). The selected `buildingId` is passed to every analytics call and kept in the URL query.
+- **Design:** layout, palette and wording follow [`docs/design/`](../design/README.md).
 
 | Element | Endpoint | Visual |
 |---|---|---|
@@ -21,7 +23,7 @@ A single-page app, built in a multi-stage Dockerfile and served by Nginx on port
 | Booked vs used | `/api/analytics/booked-vs-used?days=7` | Grouped bars per room |
 | Top rooms | `/api/analytics/top-rooms?days=7&limit=5` | Table with utilisation % |
 
-Response shapes: [analytics](./analytics.md#api). Until analytics is ready, develop against static JSON files with exactly these shapes.
+Response shapes: [analytics](./analytics.md#api). Until analytics is ready, develop against static JSON files with exactly these shapes: `npm run dev:mock` answers every API call from `dashboard/mock/*.json`. The mock code and data are left out of the production build.
 
 Optional: a small "recent bookings" list (`GET /api/bookings?from=…`) showing status badges, which makes `CHECKED_IN`/`NO_SHOW` transitions visible during the demo.
 

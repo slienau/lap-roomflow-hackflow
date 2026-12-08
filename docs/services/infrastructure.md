@@ -61,6 +61,7 @@ Set by the walking skeleton ([ADR 0002](../adr/0002-spring-boot-for-all-services
 | springdoc-openapi | 3.2.1 |
 | ArchUnit (`archunit-junit6`, test) | 1.5.1 |
 | Maven / wrapper | 3.10.2 / 3.3.4 (`only-script`) |
+| Dashboard npm packages | `vite` 8.4.2, `typescript` 7.0.2, `@fontsource-variable/inter` 5.3.1 (the Inter typeface, bundled so the page loads no font from outside) |
 | Images | `apache/kafka:4.4.0`, `postgres:18.7-alpine`, `kafbat/kafka-ui:v1.5.1`, `eclipse-temurin:21.0.13_9-jdk` (build), `eclipse-temurin:21.0.13_9-jre-alpine` (runtime), `node:26.14.0-alpine`, `nginx:1.30.8-alpine` |
 
 Testcontainers uses the same image tags as compose.

@@ -12,6 +12,16 @@ server {
         try_files $uri $uri/ /index.html;
     }
 
+    # Runtime configuration for the SPA, filled from the container's environment. A browser
+    # cannot read environment variables, so the page fetches this document when it starts.
+    # Both variables must be defined (the Dockerfile sets defaults): envsubst leaves an undefined
+    # one in place, and Nginx then refuses to start with "unknown variable".
+    location = /config.json {
+        default_type application/json;
+        add_header Cache-Control "no-store";
+        return 200 '{"campusTimezone":"${CAMPUS_TIMEZONE}","refreshInterval":"${DASHBOARD_REFRESH_INTERVAL}"}';
+    }
+
     # Docker's embedded DNS. With the upstream in a variable, nginx resolves the
     # gateway's name at request time (cached for 10 s) instead of once at startup,
     # so a recreated gateway container with a new IP is picked up without
