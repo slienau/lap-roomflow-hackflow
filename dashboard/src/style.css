@@ -655,8 +655,8 @@ h2 {
   inset: -2px 0;
   background: repeating-linear-gradient(
     to right,
-    transparent 0 calc(var(--segment, 10%) - 2px),
-    var(--white) calc(var(--segment, 10%) - 2px) var(--segment, 10%)
+    transparent 0 calc(var(--segment, 10%) - 1px),
+    rgba(255, 255, 255, 0.6) calc(var(--segment, 10%) - 1px) var(--segment, 10%)
   );
   transform: skewX(-24deg);
 }
