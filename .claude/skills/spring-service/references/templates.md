@@ -8,7 +8,7 @@ Placeholders:
 | `<Svc>` | class prefix | `Notification` |
 | `<SVC>` | env var prefix | `NOTIFICATION` |
 | `<name>` | compose service name, from the containers table in `docs/architecture.md`; also `spring.application.name` and the consumer `group-id` | `notification-service` (but `sensor-simulator`, `gateway`) |
-| `<boot-version>`, `<springdoc-version>`, `<spring-cloud-version>`, `<postgres-image>`, `<kafka-image>` | the current values from [`docs/services/infrastructure.md#pinned-versions`](../../../../docs/services/infrastructure.md#pinned-versions), or copied from `catalog/pom.xml` and `docker-compose.yml` | |
+| `<boot-version>`, `<springdoc-version>`, `<archunit-version>`, `<spring-cloud-version>`, `<postgres-image>`, `<kafka-image>` | the current values from [`docs/services/infrastructure.md#pinned-versions`](../../../../docs/services/infrastructure.md#pinned-versions), or copied from `catalog/pom.xml` and `docker-compose.yml` | |
 
 Versions are deliberately not written here, so a version bump only touches `infrastructure.md` and the projects.
 
@@ -36,6 +36,7 @@ Skeleton (copy `catalog/pom.xml` and adjust `artifactId`, `name`, `description` 
 <properties>
     <java.version>21</java.version>
     <springdoc.version><springdoc-version></springdoc.version>   <!-- only if REST -->
+    <archunit.version><archunit-version></archunit.version>
 </properties>
 ```
 
@@ -43,7 +44,7 @@ Dependencies by need (all versions managed by Boot unless shown):
 
 | Need | Dependencies |
 |---|---|
-| Always | `spring-boot-starter-webmvc` (except the gateway, see below), `spring-boot-starter-actuator`; test: `spring-boot-starter-test` |
+| Always | `spring-boot-starter-webmvc` (except the gateway, see below), `spring-boot-starter-actuator`; test: `spring-boot-starter-test`, `com.tngtech.archunit:archunit-junit6` `${archunit.version}` |
 | PostgreSQL + Flyway | `spring-boot-starter-flyway`, `org.flywaydb:flyway-database-postgresql`, `org.postgresql:postgresql` (runtime); test: `spring-boot-testcontainers`, `org.testcontainers:testcontainers-junit-jupiter`, `org.testcontainers:testcontainers-postgresql` |
 | + JPA (catalog, booking) | `spring-boot-starter-data-jpa` |
 | + plain SQL (analytics) | `spring-boot-starter-jdbc` |
