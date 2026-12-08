@@ -25,7 +25,7 @@ Built together on one screen with one Claude Code session, on branch `infra/<iss
 
 ## docker-compose.yml
 
-- One service per container listed in [`architecture.md`](../architecture.md#containers), with named volumes for every database.
+- One service per container listed in [`architecture.md`](../architecture.md#containers), with named volumes for every database and for the broker.
 - **Healthchecks everywhere.** Spring services expose `/actuator/health`; databases use `pg_isready`; Kafka uses a broker API call from its own CLI tools.
 - `depends_on` with `condition: service_healthy` for broker and databases, and `condition: service_completed_successfully` for `kafka-init`.
 - Only dashboard (8080), gateway (8000) and optional Kafka UI (8090) get host ports; Keycloak (8180) and MailHog UI (8025) join with the extensions package. Spring services listen on `8080` inside their container, so the gateway is mapped `8000:8080` ([container ports](../architecture.md#containers)).
@@ -33,7 +33,7 @@ Built together on one screen with one Claude Code session, on branch `infra/<iss
 
 ## Kafka
 
-- Single broker in KRaft mode (no ZooKeeper), official Apache Kafka image.
+- Single broker in KRaft mode (no ZooKeeper), official Apache Kafka image. Its log dir is the named volume `kafka-data` (fixed `CLUSTER_ID`), so topics and consumer offsets survive `docker compose down` just like the databases built from them; `docker compose down -v` resets both together.
 - `kafka-init`: a one-shot container from the same image that runs [`kafka/create-topics.sh`](../../kafka/create-topics.sh) (`kafka-topics.sh --create --if-not-exists` for the 3 topics and their 3 `.DLT` topics, 3 partitions each), then exits 0. Topic list: [`events.md`](../events.md#topics).
 - `kafka-ui` ([kafbat/kafka-ui](https://github.com/kafbat/kafka-ui), the maintained fork) on host port 8090.
 - `auto.create.topics.enable=false`.

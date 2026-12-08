@@ -51,7 +51,7 @@ flowchart TB
 
 | Container | Built from / image | Host port | Owner (work package) |
 |---|---|---|---|
-| `broker` | Kafka, KRaft mode | — | [infrastructure](./services/infrastructure.md) |
+| `broker` | Kafka, KRaft mode, named volume | — | [infrastructure](./services/infrastructure.md) |
 | `kafka-init` | Kafka image, creates topics then exits | — | [infrastructure](./services/infrastructure.md) |
 | `catalog-service` | `./catalog` | — | [catalog](./services/catalog.md) |
 | `booking-service` | `./booking` | — | [booking](./services/booking.md) |

@@ -18,6 +18,11 @@ services:
       KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
       KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
       KAFKA_CONTROLLER_QUORUM_VOTERS: 1@broker:9093
+      # Fixed cluster id, so the storage formatted in the kafka-data volume matches on every start.
+      CLUSTER_ID: 5L6g3nShT-eMCtK--X86sw
+      # Topics and consumer offsets live in a named volume, like the databases: the service
+      # databases and the events they were built from survive `docker compose down` together.
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
       # One broker, so every internal topic has replication factor 1.
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
@@ -27,6 +32,8 @@ services:
       KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
       # Topics come only from kafka-init, so a typo in a topic name fails loudly.
       KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+    volumes:
+      - kafka-data:/var/lib/kafka/data
     healthcheck:
       test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 > /dev/null 2>&1"]
       interval: 10s
@@ -214,6 +221,7 @@ services:
     restart: unless-stopped
 
 volumes:
+  kafka-data:
   catalog-db-data:
   booking-db-data:
   analytics-db-data:

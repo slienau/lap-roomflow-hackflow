@@ -12,10 +12,17 @@ server {
         try_files $uri $uri/ /index.html;
     }
 
+    # Docker's embedded DNS. With the upstream in a variable, nginx resolves the
+    # gateway's name at request time (cached for 10 s) instead of once at startup,
+    # so a recreated gateway container with a new IP is picked up without
+    # restarting the dashboard.
+    resolver 127.0.0.11 valid=10s;
+
     # Same-origin API: no URI part after the upstream, so /api/... reaches the
     # gateway unchanged and the gateway strips the prefix.
     location /api/ {
-        proxy_pass ${GATEWAY_URL};
+        set $gateway_upstream ${GATEWAY_URL};
+        proxy_pass $gateway_upstream;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
