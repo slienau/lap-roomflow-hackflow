@@ -69,7 +69,7 @@ Times assume 09:00–18:00. Stand-ups (10 min) at **09:00, 13:30, 17:00**; each 
 
 - **Issues first:** every piece of work has a GitHub issue ([above](#tracking-work-with-github-issues)).
 - **Branches:** `<service>/<issue#>-<short-topic>` (e.g. `booking/14-overlap-rule`). One branch per Claude Code session (worktrees, see [claude-code.md](./claude-code.md)).
-- **PRs:** small, one human reviewer (agreed, not enforced), merged by the author. The PR body says `Closes #<issue>`. `main` is protected: changes land only through a PR with green CI.
+- **PRs:** small, one approving review from a teammate (enforced), merged by the author. The PR body says `Closes #<issue>`. `main` is protected: changes land only through a PR with an approval and green CI.
 - **Contract changes** (anything in [events.md](./events.md), `contracts/`, [api.md](./api.md), or a public endpoint shape): one PR labelled `contract-change` that updates docs + examples, reviewed by the owner of every affected service. Announce in the team chat.
 - **Docs are the source of truth.** If code and docs disagree, fix whichever is wrong in the same PR.
 - **Decisions** that are hard to reverse go into a new ADR in `docs/adr/`.
