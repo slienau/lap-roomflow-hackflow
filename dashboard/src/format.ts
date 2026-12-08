@@ -11,3 +11,8 @@ export function greeting(date: Date, timeZone: string): string {
   }
   return hour < 18 ? 'Good Afternoon' : 'Good Evening'
 }
+
+/** A fraction 0.0–1.0 as a whole percentage such as '13 %'; '–' when there is no value. */
+export function formatPercent(fraction: number | null): string {
+  return fraction === null ? '–' : `${Math.round(fraction * 100)} %`
+}

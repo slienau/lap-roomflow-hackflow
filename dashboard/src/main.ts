@@ -4,7 +4,7 @@ import { loadConfig } from './config.ts'
 import { createBuildingFilter } from './filter.ts'
 import { formatTime, greeting } from './format.ts'
 import { startPoller } from './poller.ts'
-import { kpiProbe } from './widgets/kpi-probe.ts'
+import { kpiTiles } from './widgets/kpis.ts'
 
 function element<T extends HTMLElement>(id: string): T {
   const found = document.getElementById(id)
@@ -34,7 +34,7 @@ async function start(): Promise<void> {
   let lastSuccess: string | null = null
   const filter = createBuildingFilter(() => poller.pollNow())
   const poller = startPoller({
-    widgets: [filter.widget, kpiProbe(element('kpis'), element('kpis-probe'))],
+    widgets: [filter.widget, kpiTiles(filter.describeSelection)],
     intervalMs: refreshMs,
     getBuildingId: filter.getBuildingId,
     onRound: (failed) => {

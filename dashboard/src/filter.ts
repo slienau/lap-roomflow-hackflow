@@ -9,6 +9,8 @@ export interface BuildingFilter {
   widget: Widget
   /** Selected building id, or '' for all buildings. */
   getBuildingId: () => string
+  /** The selection in words, e.g. 'In Main Building' or 'Across 2 buildings'; '' while the list is unknown. */
+  describeSelection: () => string
 }
 
 /**
@@ -77,6 +79,13 @@ export function createBuildingFilter(onChange: () => void): BuildingFilter {
 
   return {
     getBuildingId: () => selected,
+    describeSelection: () => {
+      const current = buildings.find((building) => building.id === selected)
+      if (current) {
+        return `In ${current.name}`
+      }
+      return selected === '' && buildings.length > 0 ? `Across ${buildings.length} buildings` : ''
+    },
     widget: {
       source: 'catalog',
       async load(context: LoadContext): Promise<void> {
