@@ -1,0 +1,16 @@
+{
+  "eventId": "5d1e8f20-6a4b-4c7d-9e2f-1a3b5c7d9e05",
+  "eventType": "BOOKING_NO_SHOW",
+  "timestamp": "2026-12-09T10:15:00Z",
+  "booking": {
+    "id": "7a2b9c4d-1e3f-4a5b-8c6d-9e0f1a2b3c4d",
+    "roomId": "00000000-0000-4000-a000-000000000101",
+    "organizer": "ada.lovelace@campus.example",
+    "title": "Distributed Systems Lecture",
+    "start": "2026-12-09T10:00:00Z",
+    "end": "2026-12-09T11:30:00Z",
+    "expectedAttendees": 90,
+    "status": "NO_SHOW",
+    "createdAt": "2026-12-09T08:15:00Z"
+  }
+}

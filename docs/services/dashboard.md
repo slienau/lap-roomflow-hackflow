@@ -1,0 +1,48 @@
+# Work package: dashboard and demo script
+
+**Owner:** Person 4 · **Folders:** `./dashboard`, `./demo` · **Host port:** 8080
+
+The dashboard is 20 % of the grade, and the demo script is the hand-in's proof that everything works. Both are owned by the same person because the demo is told through the dashboard.
+
+## Dashboard
+
+A single-page app, built in a multi-stage Dockerfile and served by Nginx on port 8080.
+
+- **Stack (proposal):** Vite + plain TypeScript + Chart.js. No framework needed for five widgets and one filter.
+- **Same-origin API:** Nginx proxies `/api/` to `gateway:8080`, so the SPA calls relative `/api/...` URLs and needs no CORS.
+- **Refresh:** polls all endpoints every 5 s (configurable at build/runtime via env). Show a "last updated" time and a non-blocking error banner when a poll fails.
+- **Building filter:** a dropdown filled from `GET /api/buildings` ("All buildings" + each building). The selected `buildingId` is passed to every analytics call and kept in the URL query.
+
+| Element | Endpoint | Visual |
+|---|---|---|
+| KPI tiles: rooms, bookings today, rooms occupied now, no-show rate 7 d | `/api/analytics/kpis` | 4 number tiles |
+| Live occupancy | `/api/analytics/occupancy` | Horizontal bars `peopleCount / capacity`, green < 50 %, amber 50–90 %, red > 90 % |
+| Bookings over time | `/api/analytics/bookings-per-day?days=14` | Line chart |
+| Booked vs used | `/api/analytics/booked-vs-used?days=7` | Grouped bars per room |
+| Top rooms | `/api/analytics/top-rooms?days=7&limit=5` | Table with utilisation % |
+
+Response shapes: [analytics](./analytics.md#api). Until analytics is ready, develop against static JSON files with exactly these shapes.
+
+Optional: a small "recent bookings" list (`GET /api/bookings?from=…`) showing status badges, which makes `CHECKED_IN`/`NO_SHOW` transitions visible during the demo.
+
+If auth is enabled, all `GET` endpoints stay public, so the dashboard needs no login ([ADR 0007](../adr/0007-auth-at-the-gateway.md)).
+
+## Demo script
+
+`demo/demo.sh`: a bash script using `curl` and `jq` that walks the 6 spec steps, pausing for Enter between steps and printing what to look at on the dashboard. Requirements:
+
+- Works against a fresh `docker compose up --build` with only `.env` defaults (and `CHECKIN_WINDOW=PT1M`).
+- Fetches a token from Keycloak first when `AUTH_ENABLED=true`.
+- Step 3 prints the 409 Problem Details body.
+- Step 4 creates one `[attend]` and one `[no-show]` booking starting ~30 s from now, then polls until both are resolved.
+- Step 5 runs `docker compose stop analytics-service`, creates bookings, then `docker compose start analytics-service`.
+- Step 6 deletes the room and lists its bookings to show `CANCELLED`.
+
+A Bruno collection with the same requests is optional.
+
+## Acceptance criteria
+
+- [ ] All five elements render with live data and refresh without page reload.
+- [ ] The building filter changes every element.
+- [ ] Analytics being down shows an error banner, and the dashboard recovers by itself.
+- [ ] `demo/demo.sh` runs all 6 steps green on a clean machine, twice in a row.
