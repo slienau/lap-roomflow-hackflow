@@ -1,6 +1,7 @@
 package it.lap.roomflow.simulator.state;
 
 import org.junit.jupiter.api.Test;
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
@@ -99,11 +100,25 @@ class SimulationStateTests {
     }
 
     @Test
-    void rejectsUnknownEventType() {
-        RoomEvent event = jsonMapper.readValue(contract("room-created.json")
-                .replace("ROOM_CREATED", "ROOM_DELETE"), RoomEvent.class);
+    void unknownEventTypeFailsDeserialization() {
+        // A JacksonException is not retried, so the event goes straight to the DLT (KafkaErrorHandlingConfig).
+        assertThatThrownBy(() -> jsonMapper.readValue(contract("room-created.json")
+                .replace("ROOM_CREATED", "ROOM_DELETE"), RoomEvent.class)).isInstanceOf(JacksonException.class);
+        assertThatThrownBy(() -> jsonMapper.readValue(contract("booking-created.json")
+                .replace("BOOKING_CREATED", "BOOKING_MOVED"), BookingEvent.class)).isInstanceOf(JacksonException.class);
+    }
 
-        assertThatThrownBy(() -> state.apply(event)).isInstanceOf(InvalidEventException.class);
+    @Test
+    void rejectsEventWithoutEventType() {
+        RoomEvent room = jsonMapper.readValue(contract("room-created.json")
+                .replace("\"eventType\": \"ROOM_CREATED\",", ""), RoomEvent.class);
+        BookingEvent booking = jsonMapper.readValue(contract("booking-created.json")
+                .replace("\"eventType\": \"BOOKING_CREATED\",", ""), BookingEvent.class);
+
+        assertThat(room.eventType()).isNull();
+        assertThat(booking.eventType()).isNull();
+        assertThatThrownBy(() -> state.apply(room)).isInstanceOf(InvalidEventException.class);
+        assertThatThrownBy(() -> state.apply(booking)).isInstanceOf(InvalidEventException.class);
     }
 
     @Test
