@@ -78,6 +78,15 @@ Part of the walking skeleton. A GitHub Actions workflow runs on every PR and on 
 
 Once the workflow is on `main`, `main` is protected: changes only through a PR, CI must pass, no direct pushes. Human review is agreed, not enforced.
 
+This is the repository ruleset **Protect main** (Settings → Rules → Rulesets), applying to the default branch with no bypass, admins included:
+
+- pull request required, 0 approvals;
+- required checks, from GitHub Actions: `Maven verify (all services)`, `Dashboard build`, `Compose config` (the job `name`s in `.github/workflows/ci.yml`; renaming a job means updating the ruleset in the same change, or every PR stays blocked);
+- the branch need not be up to date with `main` before merging;
+- no force pushes, no deletion.
+
+Rulesets on a private repository need a paid GitHub plan, so the repository is public.
+
 ## OpenAPI export
 
 A script `scripts/export-openapi.sh` fetches `/api/docs/{service}` from the running stack and writes `openapi/{catalog,booking,analytics}.yaml` for the hand-in.
