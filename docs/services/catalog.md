@@ -19,7 +19,7 @@ Source of truth for Buildings and Rooms. Publishes every room change on `catalog
 | `POST` | `/rooms` | Body: `buildingId`, `name`, `capacity`, `type`, `equipment`. Unknown `buildingId` → 400. |
 | `GET` | `/rooms/{id}` | |
 | `PUT` | `/rooms/{id}` | Publishes `ROOM_UPDATED`. |
-| `DELETE` | `/rooms/{id}` | Hard delete, publishes `ROOM_DELETED`. Booking cancels future bookings on its own. |
+| `DELETE` | `/rooms/{id}` | Hard delete, publishes `ROOM_DELETED`. Booking cancels the room's bookings that are not checked in and have not ended, on its own. |
 
 Validation: `name` non-blank (≤ 100 chars), `address` non-blank, `capacity` 1–1000, `type` ∈ `LECTURE`/`LAB`/`MEETING`, `equipment` list of non-blank strings (may be empty). Room names are unique within a building (409 otherwise).
 

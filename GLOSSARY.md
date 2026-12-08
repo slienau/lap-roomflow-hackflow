@@ -38,7 +38,7 @@ _Avoid_: Collision, double booking
 The status of a booking that was accepted and has not yet been resolved by occupancy or cancelled.
 
 **Check-in window**:
-The period starting at a booking's start (15 minutes by default) in which observed occupancy turns the booking into checked in.
+The period starting at a booking's start (15 minutes by default, but never past the booking's end) in which observed occupancy turns the booking into checked in.
 
 **Checked in**:
 The status of a booking whose room reported at least one person during its check-in window.

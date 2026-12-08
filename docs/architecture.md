@@ -67,6 +67,8 @@ flowchart TB
 
 Services expose no host ports. Everything goes through the gateway, which keeps invariant 2 visible in `docker-compose.yml`.
 
+**Container ports:** every Spring service, the gateway included, listens on Spring's default `8080` inside its container. Host ports in the table are mappings onto that, e.g. gateway `8000:8080`. Containers address each other by service name and container port: `http://gateway:8080`, `http://catalog-service:8080`, `http://keycloak:8080`.
+
 ## Key flows
 
 ### Create a booking
@@ -80,14 +82,14 @@ Services expose no host ports. Everything goes through the gateway, which keeps 
 ### Delete a room
 
 1. `DELETE /api/rooms/{id}` → catalog deletes the room and publishes `ROOM_DELETED`.
-2. Booking marks the replica entry as deleted and cancels every booking of that room whose `start` is in the future, publishing `BOOKING_CANCELLED` with `reason = ROOM_DELETED` for each.
+2. Booking marks the replica entry as deleted and cancels every `CONFIRMED` booking of that room whose `end` is after the event's timestamp (upcoming ones and ongoing ones not yet checked in), publishing `BOOKING_CANCELLED` with `reason = ROOM_DELETED` for each.
 3. Analytics removes the room from live views; the cancelled bookings drop out of booked hours.
 
 ### Check-in or no-show
 
 1. The simulator publishes one `SENSOR_READING` per room every `SIMULATOR_INTERVAL`.
-2. Booking consumes readings. A reading with `peopleCount ≥ 1` inside the **check-in window** of a `CONFIRMED` booking turns it `CHECKED_IN`.
-3. A scheduler in Booking turns every `CONFIRMED` booking whose check-in window has ended into `NO_SHOW` ([ADR 0005](./adr/0005-check-in-evaluated-by-booking.md)).
+2. Booking consumes readings. A reading with `peopleCount ≥ 1` inside the **check-in window** of a `CONFIRMED` booking turns it `CHECKED_IN`. The window starts at the booking's start and lasts `CHECKIN_WINDOW`, but never past the booking's end.
+3. A scheduler in Booking turns every `CONFIRMED` booking whose check-in window has ended into `NO_SHOW`, once Booking has processed a reading of that room from after the window (or `NO_SHOW_GRACE` has passed without any) ([ADR 0005](./adr/0005-check-in-evaluated-by-booking.md)).
 4. Each transition is published as `BOOKING_CHECKED_IN` / `BOOKING_NO_SHOW`.
 
 ### Analytics catches up after downtime
@@ -123,6 +125,7 @@ Only Booking changes a booking's status. Clients may only set `CANCELLED`; `CHEC
 |---|---|---|---|
 | `CHECKIN_WINDOW` | `PT15M` | booking, simulator | Length of the check-in window after a booking's start. Set to `PT1M` for the live demo. |
 | `NO_SHOW_SWEEP_INTERVAL` | `PT10S` | booking | How often the no-show scheduler runs. |
+| `NO_SHOW_GRACE` | `PT2M` | booking | How long after a check-in window ends the scheduler waits for a reading before it decides `NO_SHOW` anyway (only matters when no readings arrive). |
 | `SIMULATOR_INTERVAL` | `PT5S` | simulator, analytics | Interval between two readings of the same room. |
 | `NO_SHOW_PROBABILITY` | `0.2` | simulator | Chance that a booking gets no occupancy at all. |
 | `CAMPUS_TIMEZONE` | `Europe/Berlin` | analytics, dashboard | Time zone for day buckets. |

@@ -9,7 +9,7 @@ Deployment is 20 % of the grade and everybody's integration point. On day 1 this
 - One service per container listed in [`architecture.md`](../architecture.md#containers), with named volumes for every database.
 - **Healthchecks everywhere.** Spring services expose `/actuator/health`; databases use `pg_isready`; Kafka uses a broker API call from its own CLI tools.
 - `depends_on` with `condition: service_healthy` for broker and databases, and `condition: service_completed_successfully` for `kafka-init`.
-- Only dashboard (8080), gateway (8000), Keycloak (8180), MailHog UI (8025) and optional Kafka UI (8090) get host ports.
+- Only dashboard (8080), gateway (8000), Keycloak (8180), MailHog UI (8025) and optional Kafka UI (8090) get host ports. Spring services listen on `8080` inside their container, so the gateway is mapped `8000:8080` ([container ports](../architecture.md#containers)).
 - `restart: unless-stopped` for services, so a service that starts before Kafka is fully ready recovers by itself.
 
 ## Kafka
