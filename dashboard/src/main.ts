@@ -1,1 +1,48 @@
 import './style.css'
+import { renderBanner } from './banner.ts'
+import { loadConfig } from './config.ts'
+import { formatTime, greeting } from './format.ts'
+import { startPoller } from './poller.ts'
+import { kpiProbe } from './widgets/kpi-probe.ts'
+
+function element<T extends HTMLElement>(id: string): T {
+  const found = document.getElementById(id)
+  if (found === null) {
+    throw new Error(`index.html has no element #${id}`)
+  }
+  return found as T
+}
+
+async function start(): Promise<void> {
+  const banner = element('banner')
+  let config
+  try {
+    config = await loadConfig()
+  } catch (error) {
+    banner.hidden = false
+    banner.textContent = `The dashboard could not load its configuration. ${String(error)}`
+    return
+  }
+  const { campusTimezone, refreshMs } = config
+  const refreshSeconds = refreshMs / 1000
+  element('greeting').textContent = greeting(new Date(), campusTimezone)
+  element('refresh-note').textContent = `Refreshes every ${refreshSeconds} s`
+  element('timezone-note').textContent = `Times in ${campusTimezone}`
+
+  const lastUpdated = element('last-updated')
+  let lastSuccess: string | null = null
+  startPoller({
+    widgets: [kpiProbe(element('kpis'), element('kpis-probe'))],
+    intervalMs: refreshMs,
+    getBuildingId: () => '',
+    onRound: (failed) => {
+      if (failed.length === 0) {
+        lastSuccess = formatTime(new Date(), campusTimezone)
+        lastUpdated.textContent = lastSuccess
+      }
+      renderBanner(banner, failed, refreshSeconds, lastSuccess)
+    },
+  })
+}
+
+void start()
