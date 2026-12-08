@@ -8,6 +8,7 @@ import it.lap.roomflow.booking.TestcontainersConfiguration;
 import it.lap.roomflow.booking.room.ContractExamples;
 import it.lap.roomflow.booking.room.RoomReplicaRepository;
 import java.io.UnsupportedEncodingException;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -24,6 +25,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.test.context.bean.override.convention.TestBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
@@ -38,8 +40,15 @@ class BookingControllerTests {
 
     private static final MediaType PROBLEM_JSON = MediaType.APPLICATION_PROBLEM_JSON;
 
+    /** The service's clock in this test (docs/guidelines.md#tests: tests inject a fixed clock). */
+    private static final Instant NOW = Instant.parse("2026-12-09T08:00:00Z");
+
     /** A day ahead, so no test runs into the "start not in the past" rule by accident. */
-    private static final Instant BASE = Instant.now().plus(1, ChronoUnit.DAYS).truncatedTo(ChronoUnit.HOURS);
+    private static final Instant BASE = NOW.plus(1, ChronoUnit.DAYS);
+
+    /** Replaces the {@code clock} bean of {@code ClockConfig}; see {@link #clock()}. */
+    @TestBean
+    private Clock clock;
 
     @Autowired
     private MockMvcTester mvc;
@@ -117,7 +126,7 @@ class BookingControllerTests {
 
     @Test
     void rejectsStartInThePast() {
-        Instant start = Instant.now().minus(Duration.ofMinutes(5));
+        Instant start = NOW.minus(Duration.ofMinutes(5));
 
         MvcTestResult result = post(body(room(), start, start.plus(Duration.ofHours(1)), 5));
 
@@ -133,6 +142,33 @@ class BookingControllerTests {
         assertThat(result).bodyJson().extractingPath("$.code").isEqualTo("UNKNOWN_ROOM");
         assertThat(result).bodyJson().extractingPath("$.errors[*].field").asArray().containsExactly("roomId");
         assertThat(result).bodyJson().extractingPath("$.instance").isEqualTo("/bookings");
+    }
+
+    @Test
+    void listsEveryInvalidFieldInOnePass() {
+        String invalid = """
+                {"roomId": "%s", "organizer": "ada.lovelace@campus.example", "title": " ",
+                 "start": "%s", "end": "%s", "expectedAttendees": 5}
+                """.formatted(UUID.randomUUID(), at(11), at(10));
+
+        MvcTestResult result = post(invalid);
+
+        assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
+        // Bean Validation (title), the interval (end) and the replica (roomId) are all reported at once.
+        assertThat(result).bodyJson().extractingPath("$.errors[*].field").asArray()
+                .containsExactly("end", "roomId", "title");
+        assertThat(result).bodyJson().extractingPath("$.code").isEqualTo("UNKNOWN_ROOM");
+    }
+
+    @Test
+    void reportsUnknownStatusAsFieldError() {
+        UUID roomId = room();
+        String id = create(roomId, at(10), at(11));
+
+        MvcTestResult result = put(id, update(roomId, at(10), at(11), 5, "FOO"));
+
+        assertThat(result).hasStatus(HttpStatus.BAD_REQUEST).hasContentType(PROBLEM_JSON);
+        assertThat(result).bodyJson().extractingPath("$.errors[*].field").asArray().containsExactly("status");
     }
 
     @Test
@@ -307,6 +343,10 @@ class BookingControllerTests {
         assertThat(result).bodyJson().extractingPath("$.paths['/bookings']").asMap().containsKeys("get", "post");
         assertThat(result).bodyJson().extractingPath("$.paths['/bookings/{id}']").asMap()
                 .containsKeys("get", "put", "delete");
+    }
+
+    static Clock clock() {
+        return Clock.fixed(NOW, ZoneOffset.UTC);
     }
 
     private UUID room() {

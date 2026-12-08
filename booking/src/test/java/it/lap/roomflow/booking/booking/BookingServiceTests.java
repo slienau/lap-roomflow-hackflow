@@ -12,6 +12,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import it.lap.roomflow.booking.room.RoomReplicaRepository;
+import jakarta.validation.Validation;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -30,7 +31,8 @@ class BookingServiceTests {
 
     private final BookingRepository bookings = mock(BookingRepository.class);
     private final RoomReplicaRepository rooms = mock(RoomReplicaRepository.class);
-    private final BookingService service = new BookingService(bookings, rooms, Clock.fixed(NOW, ZoneOffset.UTC));
+    private final BookingService service = new BookingService(bookings, rooms,
+            Validation.buildDefaultValidatorFactory().getValidator(), Clock.fixed(NOW, ZoneOffset.UTC));
 
     @BeforeEach
     void roomExists() {
@@ -77,8 +79,38 @@ class BookingServiceTests {
         when(rooms.existsByIdAndDeletedFalse(ROOM)).thenReturn(false);
 
         assertThatThrownBy(() -> service.create(request(NOW.plus(Duration.ofHours(1)), NOW.plus(Duration.ofHours(2)))))
-                .isInstanceOf(UnknownRoomException.class);
+                .isInstanceOfSatisfying(InvalidBookingException.class, ex -> {
+                    assertThat(ex.isUnknownRoom()).isTrue();
+                    assertThat(ex.getViolations()).extracting(FieldViolation::field).containsExactly("roomId");
+                });
         verify(bookings, never()).save(any());
+    }
+
+    @Test
+    void reportsFieldConstraintsTimesAndRoomInOnePass() {
+        when(rooms.existsByIdAndDeletedFalse(ROOM)).thenReturn(false);
+        Instant start = NOW.minus(Duration.ofHours(1));
+        BookingRequest request = new BookingRequest(ROOM, "not-an-email", " ", start, start.minusSeconds(1), 0);
+
+        assertThatThrownBy(() -> service.create(request))
+                .isInstanceOfSatisfying(InvalidBookingException.class, ex -> {
+                    assertThat(ex.getViolations()).extracting(FieldViolation::field).containsExactlyInAnyOrder(
+                            "organizer", "title", "expectedAttendees", "start", "end", "roomId");
+                    assertThat(ex.isUnknownRoom()).isTrue();
+                });
+    }
+
+    @Test
+    void rejectsStatusOtherThanConfirmedOnUpdate() {
+        Instant start = NOW.plus(Duration.ofHours(1));
+        Instant end = NOW.plus(Duration.ofHours(2));
+        existingBooking(start, end);
+        BookingUpdateRequest request = new BookingUpdateRequest(ROOM, "ada.lovelace@campus.example", "Lecture", start,
+                end, 10, BookingStatus.NO_SHOW);
+
+        assertThatThrownBy(() -> service.update(BOOKING, request))
+                .isInstanceOfSatisfying(InvalidBookingException.class, ex -> assertThat(ex.getViolations())
+                        .extracting(FieldViolation::field).containsExactly("status"));
     }
 
     @Test
@@ -134,6 +166,7 @@ class BookingServiceTests {
     @Test
     void rejectsCancelWhenBookingLeftConfirmedMeanwhile() {
         existingBooking(NOW.plus(Duration.ofHours(1)), NOW.plus(Duration.ofHours(2)));
+        when(bookings.existsById(BOOKING)).thenReturn(true);
         when(bookings.cancelConfirmed(BOOKING, NOW)).thenReturn(0);
 
         assertThatThrownBy(() -> service.cancel(BOOKING)).isInstanceOf(IllegalStatusTransitionException.class);
@@ -141,7 +174,7 @@ class BookingServiceTests {
 
     @Test
     void rejectsUnknownBooking() {
-        when(bookings.findById(BOOKING)).thenReturn(Optional.empty());
+        when(bookings.existsById(BOOKING)).thenReturn(false);
 
         assertThatThrownBy(() -> service.cancel(BOOKING)).isInstanceOf(BookingNotFoundException.class);
     }

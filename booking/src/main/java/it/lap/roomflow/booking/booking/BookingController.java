@@ -6,13 +6,8 @@ import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import jakarta.validation.ConstraintViolation;
-import jakarta.validation.Valid;
-import jakarta.validation.Validator;
 import java.net.URI;
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
@@ -38,11 +33,9 @@ class BookingController {
     private static final String PROBLEM_JSON = "application/problem+json";
 
     private final BookingService service;
-    private final Validator validator;
 
-    BookingController(BookingService service, Validator validator) {
+    BookingController(BookingService service) {
         this.service = service;
-        this.validator = validator;
     }
 
     @GetMapping
@@ -54,19 +47,23 @@ class BookingController {
             content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
     List<BookingResponse> list(
             @Parameter(description = "Only bookings of this room") @RequestParam(required = false) UUID roomId,
-            @Parameter(description = "Only bookings that end after this UTC instant", example = "2026-12-09T00:00:00Z")
+            @Parameter(description = "Only bookings that end after this UTC instant",
+                    example = "2026-12-09T00:00:00Z")
             @RequestParam(required = false) Instant from,
-            @Parameter(description = "Only bookings that start before this UTC instant", example = "2026-12-10T00:00:00Z")
+            @Parameter(description = "Only bookings that start before this UTC instant",
+                    example = "2026-12-10T00:00:00Z")
             @RequestParam(required = false) Instant to) {
         return service.list(roomId, from, to).stream().map(BookingResponse::from).toList();
     }
 
     @PostMapping
     @Operation(summary = "Create a booking", description = "The booking is created as CONFIRMED.")
-    @ApiResponse(responseCode = "201", description = "Created; Location is the new booking's URI, relative to the request URI")
-    @ApiResponse(responseCode = "400", description = "Invalid fields (errors lists each), or code UNKNOWN_ROOM",
+    @ApiResponse(responseCode = "201",
+            description = "Created; Location is the new booking's URI, relative to the request URI")
+    @ApiResponse(responseCode = "400",
+            description = "Invalid fields, errors lists each; code UNKNOWN_ROOM if the room is unknown or deleted",
             content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
-    ResponseEntity<BookingResponse> create(@Valid @RequestBody BookingRequest request) {
+    ResponseEntity<BookingResponse> create(@RequestBody BookingRequest request) {
         BookingResponse created = BookingResponse.from(service.create(request));
         // Relative (RFC 9110 §10.2.2): the client resolves it against the URI it called, so it is right directly
         // (/bookings → /bookings/{id}) and through the gateway (/api/bookings → /api/bookings/{id}), where an
@@ -91,18 +88,20 @@ class BookingController {
             description = "Replaces the writable fields of a CONFIRMED booking. roomId cannot change. "
                     + "With status CANCELLED, the booking is cancelled like DELETE and every other field is ignored.")
     @ApiResponse(responseCode = "200", description = "The changed or cancelled booking")
-    @ApiResponse(responseCode = "400", description = "Invalid fields (errors lists each, including a changed roomId), "
-            + "or code UNKNOWN_ROOM",
+    @ApiResponse(responseCode = "400",
+            description = "Invalid fields, errors lists each (a changed roomId too); code UNKNOWN_ROOM if the room "
+                    + "is deleted",
             content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "404", description = "No booking with this id",
             content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "409", description = "code ILLEGAL_STATUS_TRANSITION: the booking is not CONFIRMED",
             content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
     BookingResponse update(@PathVariable UUID id, @RequestBody BookingUpdateRequest request) {
+        // A cancelling PUT ignores every other field (booking.md#api), so the body is validated by the service, not
+        // with @Valid.
         if (request.status() == BookingStatus.CANCELLED) {
             return BookingResponse.from(service.cancel(id));
         }
-        validate(request);
         return BookingResponse.from(service.update(id, request));
     }
 
@@ -119,23 +118,5 @@ class BookingController {
             content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
     void cancel(@PathVariable UUID id) {
         service.cancel(id);
-    }
-
-    /**
-     * Bean Validation for a PUT that changes fields. Not {@code @Valid}: a cancelling PUT must pass with any other
-     * field missing (booking.md#api).
-     */
-    private void validate(BookingUpdateRequest request) {
-        List<FieldViolation> violations = new ArrayList<>();
-        for (ConstraintViolation<BookingUpdateRequest> violation : validator.validate(request)) {
-            violations.add(new FieldViolation(violation.getPropertyPath().toString(), violation.getMessage()));
-        }
-        if (request.status() != null && request.status() != BookingStatus.CONFIRMED) {
-            violations.add(new FieldViolation("status", "may only be CANCELLED, or CONFIRMED to keep the status"));
-        }
-        if (!violations.isEmpty()) {
-            violations.sort(Comparator.comparing(FieldViolation::field));
-            throw new InvalidBookingException(violations);
-        }
     }
 }

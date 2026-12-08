@@ -4,23 +4,25 @@ import it.lap.roomflow.booking.booking.BookingNotFoundException;
 import it.lap.roomflow.booking.booking.FieldViolation;
 import it.lap.roomflow.booking.booking.IllegalStatusTransitionException;
 import it.lap.roomflow.booking.booking.InvalidBookingException;
-import it.lap.roomflow.booking.booking.UnknownRoomException;
 import jakarta.servlet.http.HttpServletRequest;
 import java.net.URI;
 import java.util.Comparator;
 import java.util.List;
+import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.ServletWebRequest;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
+import tools.jackson.databind.DatabindException;
 
 /**
  * Turns every expected failure into RFC 9457 Problem Details (docs/api.md#error-body). Spring's own exceptions
@@ -37,9 +39,31 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
             HttpHeaders headers, HttpStatusCode status, WebRequest request) {
         List<FieldViolation> violations = ex.getBindingResult().getFieldErrors().stream()
                 .map(error -> new FieldViolation(error.getField(), error.getDefaultMessage()))
-                .sorted(Comparator.comparing(FieldViolation::field))
                 .toList();
-        return handleExceptionInternal(ex, validationProblem(violations), headers, status, request);
+        return handleExceptionInternal(ex, validationProblem(VALIDATION_FAILED, violations), headers, status,
+                request);
+    }
+
+    /**
+     * A body field whose value cannot be bound (an unknown {@code status}, a malformed UUID or time) is reported as
+     * a field error; JSON that does not parse at all stays a plain 400.
+     */
+    @Override
+    protected ResponseEntity<Object> handleHttpMessageNotReadable(HttpMessageNotReadableException ex,
+            HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        if (ex.getMostSpecificCause() instanceof DatabindException bindingError) {
+            String field = bindingError.getPath().stream()
+                    .map(reference -> reference.getPropertyName() != null
+                            ? reference.getPropertyName()
+                            : "[" + reference.getIndex() + "]")
+                    .collect(Collectors.joining("."));
+            if (!field.isEmpty()) {
+                ProblemDetail problem = validationProblem(VALIDATION_FAILED,
+                        List.of(new FieldViolation(field, "has an invalid value")));
+                return handleExceptionInternal(ex, problem, headers, status, request);
+            }
+        }
+        return super.handleHttpMessageNotReadable(ex, headers, status, request);
     }
 
     /** Every problem names the request path as {@code instance} (docs/api.md#error-body). */
@@ -56,13 +80,10 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler
     ProblemDetail handleInvalidBooking(InvalidBookingException ex, HttpServletRequest request) {
-        return withInstance(validationProblem(ex.getViolations()), request);
-    }
-
-    @ExceptionHandler
-    ProblemDetail handleUnknownRoom(UnknownRoomException ex, HttpServletRequest request) {
-        ProblemDetail problem = coded(HttpStatus.BAD_REQUEST, "UNKNOWN_ROOM", ex.getMessage());
-        problem.setProperty("errors", List.of(new FieldViolation("roomId", "must be an existing room")));
+        ProblemDetail problem = validationProblem(ex.getMessage(), ex.getViolations());
+        if (ex.isUnknownRoom()) {
+            problem.setProperty("code", "UNKNOWN_ROOM");
+        }
         return withInstance(problem, request);
     }
 
@@ -73,25 +94,29 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler
     ProblemDetail handleIllegalStatusTransition(IllegalStatusTransitionException ex, HttpServletRequest request) {
-        return withInstance(coded(HttpStatus.CONFLICT, "ILLEGAL_STATUS_TRANSITION", ex.getMessage()), request);
+        ProblemDetail problem = problemWithCode(HttpStatus.CONFLICT, "ILLEGAL_STATUS_TRANSITION", ex.getMessage());
+        return withInstance(problem, request);
+    }
+
+    /** A 400 listing every invalid field, sorted by field so the order does not depend on the validator. */
+    private static ProblemDetail validationProblem(String detail, List<FieldViolation> violations) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, detail);
+        problem.setProperty("errors", violations.stream()
+                .sorted(Comparator.comparing(FieldViolation::field).thenComparing(FieldViolation::message))
+                .toList());
+        return problem;
+    }
+
+    private static ProblemDetail problemWithCode(HttpStatus status, String code, String detail) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail);
+        problem.setProperty("code", code);
+        return problem;
     }
 
     private static ProblemDetail withInstance(ProblemDetail problem, HttpServletRequest request) {
         if (problem.getInstance() == null) {
             problem.setInstance(URI.create(request.getRequestURI()));
         }
-        return problem;
-    }
-
-    private static ProblemDetail validationProblem(List<FieldViolation> violations) {
-        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, VALIDATION_FAILED);
-        problem.setProperty("errors", violations);
-        return problem;
-    }
-
-    private static ProblemDetail coded(HttpStatus status, String code, String detail) {
-        ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail);
-        problem.setProperty("code", code);
         return problem;
     }
 }
