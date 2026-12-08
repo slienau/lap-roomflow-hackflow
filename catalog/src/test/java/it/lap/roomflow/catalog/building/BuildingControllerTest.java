@@ -79,6 +79,16 @@ class BuildingControllerTest {
     }
 
     @Test
+    void namesThePathInEveryProblemDetails() {
+        assertThat(mvc.post().uri("/buildings").contentType(MediaType.TEXT_PLAIN).content("hi"))
+                .hasStatus(HttpStatus.UNSUPPORTED_MEDIA_TYPE)
+                .bodyJson().extractingPath("$.instance").isEqualTo("/buildings");
+        assertThat(mvc.get().uri("/buildings/not-a-uuid"))
+                .hasStatus(HttpStatus.BAD_REQUEST)
+                .bodyJson().extractingPath("$.instance").isEqualTo("/buildings/not-a-uuid");
+    }
+
+    @Test
     void returnsNotFoundForUnknownBuilding() {
         UUID unknown = UUID.randomUUID();
         assertThat(mvc.get().uri("/buildings/{id}", unknown)).hasStatus(HttpStatus.NOT_FOUND)
