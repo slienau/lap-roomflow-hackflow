@@ -27,11 +27,11 @@ In PR mode, then decide the **scope**. The workflow runs this skill on every pus
 - **Full review:** the PR has no earlier review whose body starts with `<!-- roomflow-review -->`. Review the whole PR diff.
 - **Follow-up review:** one exists. Read the earlier reviews and findings once, here; steps 3 to 5 use them:
   ```bash
-  gh api --paginate repos/{owner}/{repo}/pulls/<n>/reviews | jq -s 'add | map(select(.body | contains("<!-- roomflow-review -->")))'
-  gh api --paginate repos/{owner}/{repo}/pulls/<n>/comments | jq -s 'add | map(select(.body | contains("roomflow-review:")) | {path, line, original_line, body})'
+  gh api --paginate repos/{owner}/{repo}/pulls/<n>/reviews | jq -s 'add | map(select(.body | contains("<!-- roomflow-review -->")) | {commit_id, submitted_at, body})'
+  gh api --paginate repos/{owner}/{repo}/pulls/<n>/comments | jq -s 'add | map(select(.body | contains("roomflow-review:")) | {path, line, original_line, created_at, body})'
   ```
   (`jq -s 'add'` joins the pages first; `--jq` would run once per page.) `<last>` is the `commit_id` of the latest of those reviews. The scope is `git diff <last> refs/roomflow-review/pr-<n>`. Do a **full review instead** when `<last>` is no ancestor of the head (`git merge-base --is-ancestor <last> refs/roomflow-review/pr-<n>` fails: force-push or rebase) or when the base branch was merged in since (`git log --merges <last>..refs/roomflow-review/pr-<n>` is not empty), because that diff would contain other people's changes. A run that posts nothing leaves `<last>` where it was, so the next scope also covers its commits.
-- **Light review** (either scope): every file of the PR diff is Markdown (`*.md`). Step 3 then runs only the rubric review; there is no code for the bug review. Workflows, scripts and settings contain logic and get the bug review.
+- **Light review** (either scope): every file of the PR diff is Markdown (`*.md`) outside `.claude/`. Step 3 then runs only the rubric review; there is no code for the bug review. Workflows, scripts, settings and skill files contain logic and get the bug review.
 
 Done when the PR diff is non-empty and you know whether a PR exists and which scope applies. An empty PR diff ends the skill with a one-line note. An empty follow-up scope skips step 3.
 
@@ -62,7 +62,7 @@ Send both in one message, both in the foreground (`run_in_background: false` on 
 - Assign each bug from `/code-review` a criterion and tier (rubric.md); drop duplicates, keeping the better-evidenced one.
 - Re-check every `path:line` against the diff hunks (`@@ -a,b +c,d @@`: new-side lines run from `c`). Subagents miscount; a comment on the wrong line misleads the author.
 - Order by tier, then file. Each finding: `path:line`, `Tier n · <criterion>`, what is wrong and why (with the doc that defines the rule), the fix.
-- In a follow-up review, re-check every earlier finding that is still **open** against the current code: still there → it stays open and is counted; gone → resolved. A fingerprint is open when its most recent mention is a posted finding, and resolved when its most recent mention is a resolved listing.
+- Whenever the PR has earlier findings (a follow-up review, or a full review after a force-push or base merge), re-check every one that is still **open** against the current code: still there → it stays open and is counted; gone → resolved. A fingerprint is open when its most recent mention is a posted finding, and resolved when its most recent mention is a resolved listing (order by `created_at` of the comments and `submitted_at` of the reviews).
 - Add the **summary**. Full review: acceptance criteria met / open, demo steps touched and their state, the definition of done from `docs/code-review.md` checked item by item (unknown items marked as unverified). Follow-up review: one line with the counts per tier, plus only the acceptance criteria, demo steps and definition-of-done items whose state changed since the last review.
 
 ## 5. Post on the PR
