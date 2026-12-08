@@ -23,6 +23,7 @@ export function kpiTiles(describeSelection: () => string): Widget {
         byId('kpi-occupied-sub').textContent =
           kpis.rooms > 0 ? `${formatPercent(kpis.roomsOccupiedNow / kpis.rooms)} of ${kpis.rooms} rooms` : ''
         byId('kpi-no-show').textContent = formatPercent(kpis.noShowRate7d)
+        byId('campus-line').textContent = `${kpis.roomsOccupiedNow} of ${kpis.rooms} rooms in use.`
         row.classList.remove('is-stale')
       } catch (error) {
         // Keep the last figures on screen, dimmed, and let the poller report the failure.

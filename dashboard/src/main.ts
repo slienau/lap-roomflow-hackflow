@@ -33,8 +33,11 @@ async function start(): Promise<void> {
 
   const lastUpdated = element('last-updated')
   let lastSuccess: string | null = null
-  const filter = createBuildingFilter(() => poller.pollNow())
-  const occupancy = liveOccupancy(() => '')
+  const filter = createBuildingFilter(
+    () => poller.pollNow(),
+    () => occupancy.rerender(),
+  )
+  const occupancy = liveOccupancy(filter.getRoomStatus)
   const poller = startPoller({
     widgets: [filter.widget, kpiTiles(filter.describeSelection), occupancy.widget],
     intervalMs: refreshMs,
