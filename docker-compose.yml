@@ -130,6 +130,89 @@ services:
         condition: service_completed_successfully
     restart: unless-stopped
 
+  booking-service:
+    build: ./booking
+    environment:
+      DB_URL: jdbc:postgresql://booking-db:5432/booking
+      DB_USER: booking
+      DB_PASSWORD: ${BOOKING_DB_PASSWORD:-booking}
+      KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:-broker:9092}
+      CHECKIN_WINDOW: ${CHECKIN_WINDOW:-PT15M}
+      NO_SHOW_SWEEP_INTERVAL: ${NO_SHOW_SWEEP_INTERVAL:-PT10S}
+      NO_SHOW_GRACE: ${NO_SHOW_GRACE:-PT2M}
+    depends_on:
+      booking-db:
+        condition: service_healthy
+      broker:
+        condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  analytics-service:
+    build: ./analytics
+    environment:
+      DB_URL: jdbc:postgresql://analytics-db:5432/analytics
+      DB_USER: analytics
+      DB_PASSWORD: ${ANALYTICS_DB_PASSWORD:-analytics}
+      KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:-broker:9092}
+      SIMULATOR_INTERVAL: ${SIMULATOR_INTERVAL:-PT5S}
+      CAMPUS_TIMEZONE: ${CAMPUS_TIMEZONE:-Europe/Berlin}
+    depends_on:
+      analytics-db:
+        condition: service_healthy
+      broker:
+        condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  sensor-simulator:
+    build: ./simulator
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:-broker:9092}
+      SIMULATOR_INTERVAL: ${SIMULATOR_INTERVAL:-PT5S}
+      CHECKIN_WINDOW: ${CHECKIN_WINDOW:-PT15M}
+      NO_SHOW_PROBABILITY: ${NO_SHOW_PROBABILITY:-0.2}
+    depends_on:
+      broker:
+        condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  # --- Entry points (the only host ports besides kafka-ui) ----------------------
+
+  gateway:
+    build: ./gateway
+    ports:
+      - "8000:8080"
+    environment:
+      CATALOG_URL: ${CATALOG_URL:-http://catalog-service:8080}
+      BOOKING_URL: ${BOOKING_URL:-http://booking-service:8080}
+      ANALYTICS_URL: ${ANALYTICS_URL:-http://analytics-service:8080}
+      AUTH_ENABLED: ${AUTH_ENABLED:-false}
+    depends_on:
+      catalog-service:
+        condition: service_healthy
+      booking-service:
+        condition: service_healthy
+      analytics-service:
+        condition: service_healthy
+    restart: unless-stopped
+
+  dashboard:
+    build: ./dashboard
+    ports:
+      - "8080:80"
+    environment:
+      GATEWAY_URL: ${GATEWAY_URL:-http://gateway:8080}
+      CAMPUS_TIMEZONE: ${CAMPUS_TIMEZONE:-Europe/Berlin}
+    depends_on:
+      gateway:
+        condition: service_healthy
+    restart: unless-stopped
+
 volumes:
   catalog-db-data:
   booking-db-data:
