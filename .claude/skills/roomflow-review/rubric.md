@@ -23,7 +23,7 @@ Every finding gets exactly one tier; the report is ordered by tier, then by file
 3. **Tier 3 — Dashboard or Decomposition** (20 % each).
 4. **Tier 4 — Quality** (10 %).
 
-Within a comment, follow the prefixes of `docs/code-review.md`: tiers 1–3 are blocking (no prefix); a tier-4 finding is blocking only when it breaks a documented rule, otherwise `nit:`. Use `question:` when the evidence is uncertain.
+Within a comment, follow the prefixes of `docs/code-review.md`: tiers 1–3 are blocking (no prefix); a tier-4 finding is blocking only when it breaks a documented rule or an acceptance criterion, otherwise `nit:`. Use `question:` when the evidence is uncertain. Tier-4 `nit:` and `question:` findings are counted but **not posted** on a PR: they cost the author more time than they are worth in the grade. Follow-up runs on a PR post no new tier-4 findings at all (SKILL.md, step 5.1). `--handin` still lists them.
 
 ## Demo scenario
 
