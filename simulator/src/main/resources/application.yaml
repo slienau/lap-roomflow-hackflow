@@ -11,6 +11,15 @@ spring:
       # Events are JSON strings without type headers (ADR 0009).
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
       value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+    producer:
+      # Readings (#30) and dead letters are plain strings too (ADR 0009).
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      acks: all
+
+simulator:
+  kafka:
+    retry-backoff: PT1S   # pause between the 3 attempts before a record goes to <topic>.DLT (docs/events.md rule 4)
 
 management:
   endpoints:
