@@ -49,9 +49,16 @@ public class RoomReplica {
         this.updatedAt = changedAt;
     }
 
-    /** Whether the stored snapshot is from after {@code timestamp}; false for a row not written yet. */
-    boolean isNewerThan(Instant timestamp) {
-        return updatedAt != null && updatedAt.isAfter(timestamp);
+    /**
+     * Whether the stored snapshot must win over an event from {@code timestamp}: it is newer, or it is a deletion
+     * from the same instant and the event is not one (a deletion is a room's final state; events with equal
+     * timestamps have no order of their own). False for a row not written yet.
+     */
+    boolean supersedes(Instant timestamp, boolean deleteEvent) {
+        if (updatedAt == null) {
+            return false;
+        }
+        return updatedAt.isAfter(timestamp) || (deleted && !deleteEvent && updatedAt.equals(timestamp));
     }
 
     public UUID getId() {

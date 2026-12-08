@@ -77,12 +77,31 @@ class RoomReplicaServiceTests {
     @Test
     void skipsDuplicateEvent() {
         service.apply(event("room-created.json"));
-        service.apply(event("room-updated.json"));
-        // Redelivery of the first event must not roll the capacity back to 120.
+        // Same eventId with a newer snapshot: only the dedup stops it, the stale check would let it through.
+        service.apply(event(ContractExamples.read("room-updated.json")
+                .replace("3f6c1e2a-8b1d-4c39-9a51-0c2f7d1e5a02", "3f6c1e2a-8b1d-4c39-9a51-0c2f7d1e5a01")));
+
+        assertThat(replica().getCapacity()).isEqualTo(120);
+        assertThat(processedEventCount()).isEqualTo(1);
+    }
+
+    @Test
+    void skipsSameEventDeliveredTwice() {
+        service.apply(event("room-created.json"));
         service.apply(event("room-created.json"));
 
-        assertThat(replica().getCapacity()).isEqualTo(100);
-        assertThat(processedEventCount()).isEqualTo(2);
+        assertThat(replica().getCapacity()).isEqualTo(120);
+        assertThat(processedEventCount()).isEqualTo(1);
+    }
+
+    @Test
+    void keepsDeletionAgainstUpdateFromSameInstant() {
+        service.apply(event("room-deleted.json"));
+        // ROOM_UPDATED with the deletion's timestamp, replayed by hand from the DLT after the deletion.
+        service.apply(event(ContractExamples.read("room-updated.json")
+                .replace("2026-12-09T08:30:00Z", "2026-12-09T16:00:00Z")));
+
+        assertThat(replica().isDeleted()).isTrue();
     }
 
     @Test
@@ -116,7 +135,8 @@ class RoomReplicaServiceTests {
         return jdbc.sql("SELECT count(*) FROM processed_event").query(Long.class).single();
     }
 
-    private RoomEvent event(String file) {
-        return jsonMapper.readValue(ContractExamples.read(file), RoomEvent.class);
+    private RoomEvent event(String fileOrJson) {
+        String json = fileOrJson.endsWith(".json") ? ContractExamples.read(fileOrJson) : fileOrJson;
+        return jsonMapper.readValue(json, RoomEvent.class);
     }
 }

@@ -24,7 +24,8 @@ class RoomReplicaService {
      * Applies one room event exactly once. The dedup mark and the replica change commit together.
      * A {@code ROOM_DELETED} for a room never seen still creates the row, marked deleted.
      *
-     * <p>An event older than the stored snapshot only gets marked processed. Per-room ordering normally rules
+     * <p>An event older than the stored snapshot, or one from the same instant as a stored deletion, only gets
+     * marked processed. Per-room ordering normally rules
      * that out; it guards against a record replayed by hand from {@code catalog.rooms.DLT}, which would
      * otherwise roll the room back, e.g. make a deleted room bookable again.
      */
@@ -37,12 +38,13 @@ class RoomReplicaService {
         }
         RoomEvent.Room snapshot = event.room();
         RoomReplica replica = rooms.findById(snapshot.id()).orElseGet(() -> new RoomReplica(snapshot.id()));
-        if (replica.isNewerThan(event.timestamp())) {
+        boolean deleteEvent = event.eventType() == RoomEventType.ROOM_DELETED;
+        if (replica.supersedes(event.timestamp(), deleteEvent)) {
             log.warn("Ignoring stale {} eventId={} roomId={}: timestamp {} is older than the stored {}",
                     event.eventType(), event.eventId(), snapshot.id(), event.timestamp(), replica.getUpdatedAt());
             return;
         }
-        replica.apply(snapshot, event.eventType() == RoomEventType.ROOM_DELETED, event.timestamp());
+        replica.apply(snapshot, deleteEvent, event.timestamp());
         rooms.save(replica);
         log.info("Applied {} eventId={} roomId={}", event.eventType(), event.eventId(), snapshot.id());
     }

@@ -1,6 +1,6 @@
 ---
 name: kafka-consumer
-description: How a RoomFlow service consumes a Kafka topic — @KafkaListener that only parses, event record with contract validation, processed_event dedup in the same transaction, DefaultErrorHandler with 3 attempts and <topic>.DLT, invalid JSON and contract violations dead-lettered without retry, and the tests every consumer needs (contract examples, duplicate event, retries, DLT). Use this whenever you add or change a consumer of catalog.rooms, bookings.events or sensors.occupancy (booking, analytics, notification), touch a processed_event table or a Kafka error handler, or write consumer tests — even if the request doesn't say "kafka-consumer".
+description: How a RoomFlow service consumes a Kafka topic — @KafkaListener that only parses, event record with contract validation, processed_event dedup in the same transaction, DefaultErrorHandler with 3 attempts and <topic>.DLT, only unparseable records dead-lettered without retry, stale snapshots skipped, and the tests every consumer needs (contract examples, duplicate event, retries, DLT). Use this whenever you add or change a consumer of catalog.rooms, bookings.events or sensors.occupancy (booking, analytics, notification), touch a processed_event table or a Kafka error handler, or write consumer tests — even if the request doesn't say "kafka-consumer".
 ---
 
 # kafka-consumer
@@ -27,7 +27,7 @@ The `kafka` package (dedup + error handler) is written **once per service**. A s
 ## The pattern
 
 1. **Listener** (`@KafkaListener(topics = "...")`, no `groupId`: the fixed group comes from `spring.kafka.consumer.group-id`). Receives the value as `String`, parses it with the injected `JsonMapper` into the event record, calls one service method. No repositories, no logic: `ArchitectureTest.listenersCallServices` enforces the first part.
-2. **Event record** with `@JsonIgnoreProperties(ignoreUnknown = true)` on it and on nested records (consumers must ignore unknown fields). Only the fields this service stores. Enums for closed value sets from the contract (`eventType`, room `type`, booking `status`): an unknown value fails parsing and is dead-lettered without retry. A `requireValid()` method throws `InvalidEventException` for missing or invalid required fields; that is retried like any other failure (rule 4 exempts only unparseable JSON).
+2. **Event record** with `@JsonIgnoreProperties(ignoreUnknown = true)` on it and on nested records (consumers must ignore unknown fields). Only the fields this service stores. Enums for closed value sets from the contract (`eventType`, room `type`, booking `status`): an unknown value fails parsing and is dead-lettered without retry, like any value that cannot be bound (malformed UUID or instant). A `requireValid()` method throws `InvalidEventException` for missing or out-of-range required fields; that is retried like any other failure (rule 4 exempts only records that fail parsing).
 3. **Service method**, `@Transactional`, in this order:
    ```java
    event.requireValid();
@@ -42,16 +42,19 @@ The `kafka` package (dedup + error handler) is written **once per service**. A s
 5. **Error handler**: one `DefaultErrorHandler` bean; Spring Boot attaches it to the default listener container factory, so no custom factory is needed.
    - `ExponentialBackOffWithMaxRetries(2)`, initial interval `KAFKA_RETRY_BACKOFF` (default `PT2S`), multiplier 5: 1 attempt + 2 retries = 3 attempts, 2 s and 10 s apart, long enough for a database restart.
    - `DeadLetterPublishingRecoverer` with a destination resolver to `record.topic() + ".DLT"`, same partition. Spring Kafka's default is `<topic>-dlt`, which does not exist here (auto-create is off).
-   - `addNotRetryableExceptions(JacksonException.class)` and nothing else: only unparseable JSON skips the retries ([rule 4](../../../docs/events.md#consumer-rules)).
+   - `addNotRetryableExceptions(JacksonException.class)` and nothing else: only records that fail parsing (invalid JSON or values that cannot be bound) skip the retries ([rule 4](../../../docs/events.md#consumer-rules)).
    - Log at `ERROR` with `eventId`, topic, partition, offset and the root cause **after** the DLT publish returned; if the publish throws, log that and rethrow, so the log never claims a dead letter that isn't on the DLT.
-6. **Config** in `application.yaml`: String (de)serializers on both sides (the recoverer re-publishes the raw string, ADR 0009), `auto-offset-reset: earliest`, `acks: all`, `roomflow.kafka.retry-backoff: ${KAFKA_RETRY_BACKOFF:PT2S}`. The env var also goes into the service's compose entry and `.env.example`.
+6. **Config** in `application.yaml`: String (de)serializers on both sides (the recoverer re-publishes the raw string, ADR 0009), `auto-offset-reset: earliest`, `acks: all`, `roomflow.kafka.retry-backoff: ${KAFKA_RETRY_BACKOFF:PT2S}`. The env var also goes into the service's compose entry, `.env.example` and the Configuration section of its work package; once a second service uses it, also into [the shared variables table](../../../docs/architecture.md#shared-configuration-variables) (`guidelines.md` → Configuration).
 
 ## Rules that are easy to get wrong
 
 - **Unknown references are not errors** ([consumer rule 6](../../../docs/events.md#consumer-rules)). A reading or booking for a room you don't know yet is stored or ignored, never thrown: throwing would dead-letter a valid event. No foreign keys between data from different topics.
-- **Snapshots replace state** (rule 5). Still skip an event whose `timestamp` is older than the stored snapshot's: ordering cannot cover a record replayed by hand from the DLT, and that replay would roll the entity back. Mark it processed anyway. A delete event for an unknown entity still creates the row, marked deleted.
+- **Snapshots replace state** (rule 5). A delete event for an unknown entity still creates the row, marked deleted.
+- **Two rules beyond `events.md`, decided by booking** ([booking.md](../../../docs/services/booking.md#events)). They are not team rules yet: a consumer that adopts them writes them into its own work package in the same PR (or the team moves them into `events.md` rules 4/5 with a `contract-change` PR, and this note goes away).
+  - *Stale snapshots:* skip, but mark processed, an event whose `timestamp` is older than the stored snapshot's, or a non-delete event from the same instant as a stored deletion. Ordering cannot cover a record replayed by hand from the DLT, and that replay would roll the entity back.
+  - *Closed value sets as enums:* an unknown `eventType` or enum value fails parsing and goes to the DLT without retry, instead of being stored or upserted. Arguably already covered by rule 4 ("the listener's JSON parse exception").
 - **Compute cross-topic values at query time**, never at processing time (rule 6).
-- **Known risk:** a database outage longer than ~12 s still dead-letters valid events. They are replayed from `<topic>.DLT` by hand; the stale check above makes that safe.
+- **Known risk:** a database outage longer than ~12 s still dead-letters valid events. They are replayed from `<topic>.DLT` by hand; the stale-snapshot rule above makes that safe.
 
 ## Tests every consumer needs
 
@@ -60,7 +63,7 @@ Copy them from booking's `room` test package and adapt; all use the real images 
 | Test | What it proves |
 |---|---|
 | Contract test (plain unit test) | Every example for the topic in `contracts/events/` parses and passes `requireValid()`; a missing field → `InvalidEventException`; an unknown enum value → `JacksonException`. Read the files from `../contracts/events` (Maven runs tests in the service folder). |
-| Service test (`@SpringBootTest`) | Each event type applied to the real database; the **same event twice changes nothing** and leaves one `processed_event` row; an **older event after a newer one** (e.g. created after deleted) changes nothing; an invalid event leaves neither a row nor a `processed_event` mark. Clean the tables in `@BeforeEach`, because the contract examples have fixed ids. |
+| Service test (`@SpringBootTest`) | Each event type applied to the real database; the **same event twice changes nothing** and leaves one `processed_event` row; a redelivered `eventId` changes nothing even with a newer snapshot (otherwise the test proves the stale check, not the dedup); an **older event after a newer one** (e.g. created after deleted) changes nothing; an invalid event leaves neither a row nor a `processed_event` mark. Clean the tables in `@BeforeEach`, because the contract examples have fixed ids. |
 | Listener test (`@SpringBootTest` + `@MockitoSpyBean` on the service and on `JsonMapper`) | Over real Kafka: an event is applied; invalid JSON and an unknown enum value reach `<topic>.DLT` after being **parsed exactly once** and the next record is still processed; a contract violation (`"capacity": 0`) and a service that throws are each applied **exactly 3 times**, then the record is on the DLT. Each of these fails if the retry classification is wrong. |
 
 Listener-test details that cost time to find:
