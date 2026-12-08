@@ -1,0 +1,14 @@
+[
+  {"roomId": "00000000-0000-4000-a000-000000000101", "roomName": "Lecture Hall A", "buildingId": "00000000-0000-4000-a000-0000000000b1", "capacity": 150, "peopleCount": 132, "occupancyRatio": 0.88, "readingAt": "2026-12-09T09:00:00Z"},
+  {"roomId": "00000000-0000-4000-a000-000000000102", "roomName": "Lecture Hall B", "buildingId": "00000000-0000-4000-a000-0000000000b1", "capacity": 80, "peopleCount": 30, "occupancyRatio": 0.375, "readingAt": "2026-12-09T09:00:00Z"},
+  {"roomId": "00000000-0000-4000-a000-000000000103", "roomName": "Meeting 1.01", "buildingId": "00000000-0000-4000-a000-0000000000b1", "capacity": 8, "peopleCount": 0, "occupancyRatio": 0.0, "readingAt": "2026-12-09T09:00:00Z"},
+  {"roomId": "00000000-0000-4000-a000-000000000104", "roomName": "Meeting 1.02", "buildingId": "00000000-0000-4000-a000-0000000000b1", "capacity": 8, "peopleCount": 6, "occupancyRatio": 0.75, "readingAt": "2026-12-09T09:00:00Z"},
+  {"roomId": "00000000-0000-4000-a000-000000000105", "roomName": "Meeting 1.03", "buildingId": "00000000-0000-4000-a000-0000000000b1", "capacity": 12, "peopleCount": 0, "occupancyRatio": 0.0, "readingAt": "2026-12-09T09:00:00Z"},
+  {"roomId": "00000000-0000-4000-a000-000000000106", "roomName": "Meeting 2.01", "buildingId": "00000000-0000-4000-a000-0000000000b1", "capacity": 6, "peopleCount": 2, "occupancyRatio": 0.333, "readingAt": "2026-12-09T09:00:00Z"},
+  {"roomId": "00000000-0000-4000-a000-000000000107", "roomName": "Meeting 2.02", "buildingId": "00000000-0000-4000-a000-0000000000b1", "capacity": 4, "peopleCount": 0, "occupancyRatio": 0.0, "readingAt": "2026-12-09T09:00:00Z"},
+  {"roomId": "00000000-0000-4000-a000-000000000108", "roomName": "Meeting 2.03", "buildingId": "00000000-0000-4000-a000-0000000000b1", "capacity": 10, "peopleCount": 2, "occupancyRatio": 0.2, "readingAt": "2026-12-09T09:00:00Z"},
+  {"roomId": "00000000-0000-4000-a000-000000000109", "roomName": "Lab 0.1", "buildingId": "00000000-0000-4000-a000-0000000000b2", "capacity": 30, "peopleCount": 28, "occupancyRatio": 0.933, "readingAt": "2026-12-09T09:00:00Z"},
+  {"roomId": "00000000-0000-4000-a000-000000000110", "roomName": "Lab 0.2", "buildingId": "00000000-0000-4000-a000-0000000000b2", "capacity": 24, "peopleCount": 0, "occupancyRatio": 0.0, "readingAt": "2026-12-09T09:00:00Z"},
+  {"roomId": "00000000-0000-4000-a000-000000000111", "roomName": "Lab 1.1", "buildingId": "00000000-0000-4000-a000-0000000000b2", "capacity": 20, "peopleCount": 13, "occupancyRatio": 0.65, "readingAt": "2026-12-09T09:00:00Z"},
+  {"roomId": "00000000-0000-4000-a000-000000000112", "roomName": "Lab 1.2", "buildingId": "00000000-0000-4000-a000-0000000000b2", "capacity": 30, "peopleCount": 0, "occupancyRatio": 0.0, "readingAt": "2026-12-09T09:00:00Z"}
+]

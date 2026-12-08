@@ -13,3 +13,14 @@ export interface Kpis {
   /** Fraction 0.0–1.0, or null when there are no resolved bookings. */
   noShowRate7d: number | null
 }
+
+/** One room in the live occupancy view; `occupancyRatio` is `peopleCount / capacity`. */
+export interface RoomOccupancy {
+  roomId: string
+  roomName: string
+  buildingId: string
+  capacity: number
+  peopleCount: number
+  occupancyRatio: number
+  readingAt: string
+}
