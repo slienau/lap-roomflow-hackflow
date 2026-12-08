@@ -4,7 +4,7 @@ Every PR gets **one automated review and one human review** before it is merged.
 
 ## The flow
 
-1. **Author: self-review.** Before requesting review, run `/code-review` in Claude Code on your branch, fix what is real, and read your own diff on GitHub once.
+1. **Author: self-review.** Once the PR is open, run `/roomflow-review` in Claude Code on your branch. It checks the change against this page, the grading rubric and the demo steps, adds the built-in `/code-review high` for bugs, and posts all findings as one comment-only review on the PR. Fix what is real, reply to the rest, and read your own diff on GitHub once. Re-running it posts only new findings.
 2. **Author: request a reviewer.** Default is the owner of the service you touched ([PLAN.md](./PLAN.md#team-and-ownership)); if you *are* the owner, pick whoever works on the closest neighbour (e.g. booking ↔ analytics, catalog ↔ booking). Contract changes need the owner of **every** affected service. Post the PR link in the team chat.
 3. **Reviewer: review within ~1 hour.** A waiting PR blocks someone. If you can't, say so in the chat so the author can ask someone else.
 4. **Reviewer: leave a verdict.** *Approve*, or *Request changes* with at least one blocking comment. A comment-only review leaves the author guessing.
@@ -81,4 +81,4 @@ A PR is ready to merge when:
 - [ ] No hard-coded URLs, credentials, or intervals.
 - [ ] Docs updated if behaviour differs from them.
 - [ ] CI green.
-- [ ] Reviewed: `/code-review` by the author, approved by one human.
+- [ ] Reviewed: `/roomflow-review` by the author, approved by one human.
