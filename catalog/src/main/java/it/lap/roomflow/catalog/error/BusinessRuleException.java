@@ -1,16 +1,26 @@
 package it.lap.roomflow.catalog.error;
 
-/** A business rule rejects the request: 409 with a stable {@code code} (docs/api.md#error-body). */
+import org.jspecify.annotations.Nullable;
+
+/**
+ * A business rule rejects the request: 409 (docs/api.md#status-codes). Rules listed in docs/api.md#error-body
+ * carry their stable {@code code}; other 409s have none, because a new code is a contract change.
+ */
 public class BusinessRuleException extends RuntimeException {
 
-    private final String code;
+    private final @Nullable String code;
 
     public BusinessRuleException(String code, String message) {
         super(message);
         this.code = code;
     }
 
-    public String getCode() {
+    public BusinessRuleException(String message) {
+        super(message);
+        this.code = null;
+    }
+
+    public @Nullable String getCode() {
         return code;
     }
 }
