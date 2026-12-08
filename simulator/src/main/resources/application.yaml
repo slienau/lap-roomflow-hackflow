@@ -17,6 +17,10 @@ spring:
       value-serializer: org.apache.kafka.common.serialization.StringSerializer
       acks: all
 
+simulator:
+  interval: ${SIMULATOR_INTERVAL:PT5S}                    # one reading per room per interval
+  no-show-probability: ${NO_SHOW_PROBABILITY:0.2}         # share of bookings nobody attends
+
 management:
   endpoints:
     web:
