@@ -49,6 +49,7 @@ jobs:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           github_token: ${{ github.token }}
           prompt: /roomflow-review ${{ github.event.pull_request.number }}
+          display_report: true   # Claude's own report in the step summary (trusted input: same-repo PRs only)
           claude_args: |
             --model opus
             --allowedTools "Read,Grep,Glob,Write,Agent,Skill,Bash(git fetch *),Bash(git diff *),Bash(git show *),Bash(git log *),Bash(git rev-parse *),Bash(git update-ref *),Bash(gh pr view *),Bash(gh pr diff *),Bash(gh issue view *),Bash(gh issue list *),Bash(gh api *),Bash(python3 *),Bash(jq *)"
