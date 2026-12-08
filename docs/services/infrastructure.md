@@ -87,7 +87,7 @@ This is the repository ruleset **Protect main** (Settings → Rules → Rulesets
 
 **Renaming a CI job.** The ruleset lives in GitHub, not in the repo, and only the repo admin (slienau) can edit it. A PR that renames a job never reports the old check name, so it would wait forever. Order: the admin first removes the old name from the required checks, the rename PR is merged, then the admin adds the new name. In between, that check is not enforced.
 
-The repository is private. Rulesets on a private repository need GitHub Pro, which the owner's account has through the GitHub Student Developer Pack.
+**Visibility (temporary).** Rulesets on a private repository need GitHub Pro, so the repository is public for now. The owner (slienau) is applying for Pro through the GitHub Student Developer Pack; once it is active, the repository goes back to private and the ruleset stays. Until then, everything in the repo, including the assignment PDF, is publicly visible.
 
 ## OpenAPI export
 
