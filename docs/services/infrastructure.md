@@ -74,6 +74,7 @@ Integration tests use **Testcontainers** (PostgreSQL, Kafka) so they behave like
 Part of the walking skeleton. A GitHub Actions workflow runs on every PR and on `main`:
 
 - `scripts/check-event-contracts.sh`: every file in `contracts/events/` is a JSON object with the [envelope](../events.md#envelope) fields: `eventId` a UUID, `eventType` one of the types in `events.md` and matching the file name (`room-created.json` → `ROOM_CREATED`), `timestamp` an ISO-8601 UTC instant;
+- `scripts/check-hardcoded-config.sh`: no URL, host:port, JDBC URL, credential literal or interval (`Duration.of…`, `fixedRate = 5000`, `Thread.sleep`, dashboard timers) in the main Java and TypeScript sources; comment lines are skipped, and a line that really needs a literal ends with `config-check: ok <reason>`;
 - `./mvnw verify` through the root aggregator (Testcontainers works on GitHub's Ubuntu runners), including the architecture checks below;
 - `npm ci && npm run build` for the dashboard;
 - `docker compose config` to validate the compose file.
@@ -110,6 +111,16 @@ This is the repository ruleset **Protect main** (Settings → Rules → Rulesets
 **Renaming a CI job.** The ruleset lives in GitHub, not in the repo, and only the repo admin (slienau) can edit it. A PR that renames a job never reports the old check name, so it would wait forever. Order: the admin first removes the old name from the required checks, the rename PR is merged, then the admin adds the new name. In between, that check is not enforced.
 
 **Visibility (temporary).** Rulesets on a private repository need GitHub Pro, so the repository is public for now. The owner (slienau) is applying for Pro through the GitHub Student Developer Pack; once it is active, the repository goes back to private and the ruleset stays. Until then, everything in the repo, including the assignment PDF, is publicly visible.
+
+## Restart tests
+
+`scripts/restart-test.sh` checks the deployment criteria below against the real stack. CI can't run it (it builds every image), so it runs locally before M2 and before the hand-in, from the repo root:
+
+- **Clean start**, twice by default: `docker compose down -v`, `docker compose up --build -d`, then every long-running service must become healthy (or running, if it has no healthcheck) and `kafka-init` must exit 0. `--fresh-images` also removes the images first.
+- **Topics:** all six topics exist with 3 partitions.
+- **Restarts:** each long-running service in turn is stopped for `DOWNTIME` seconds (default 15) and started again. Afterwards the whole stack must be healthy again, every consumer group (`booking-service`, `analytics-service`, `sensor-simulator`) must reach lag 0, meaning it consumed everything published while it was down, and no `.DLT` topic may have grown. A group that does not exist yet is reported as SKIP, not as a failure.
+
+`down -v` deletes all RoomFlow volumes. Use `--skip-clean-start` to test restarts against the running stack, and pass service names to restart only those.
 
 ## OpenAPI export
 
