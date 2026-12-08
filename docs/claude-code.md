@@ -44,7 +44,7 @@ Shared skills in `.claude/skills/` make every session reproduce the same pattern
 | `outbox-producer` | Outbox table, relay, key = `roomId`, envelope fields | P1 | catalog's room events |
 | `rest-endpoint` | Controller + Bean Validation + Problem Details advice + springdoc annotations | P1 | catalog's room endpoints |
 | `spring-service` | Dockerfile, healthcheck, env-based config, Flyway, compose entry | P5 | the walking skeleton |
-| `roomflow-review` | Review of a PR against the grading rubric, its issue, the contracts and the demo steps, plus `/code-review high`; posts one review on the PR. Runs on every non-draft PR and on every push to it (`.github/workflows/roomflow-review.yml`). `--handin` audits the whole repo and runs `demo/demo.sh` live | P2 | the spec's evaluation section and [code-review.md](./code-review.md) |
+| `roomflow-review` | Review of a PR against the grading rubric, its issue, the contracts and the demo steps, plus `/code-review high` on the first run (later runs: a bug review of the new commits only; Markdown-only PRs: none); posts its findings as a review on the PR. Runs on every non-draft PR and on every push to it (`.github/workflows/roomflow-review.yml`). `--handin` audits the whole repo and runs `demo/demo.sh` live | P2 | the spec's evaluation section and [code-review.md](./code-review.md) |
 
 ## Other useful skills
 

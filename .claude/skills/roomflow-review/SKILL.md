@@ -25,12 +25,13 @@ Diff against `origin/<base>` after `git fetch origin`, never against a local `ma
 In PR mode, then decide the **scope**. The workflow runs this skill on every push, so a run reviews only what it has not seen:
 
 - **Full review:** the PR has no earlier review whose body starts with `<!-- roomflow-review -->`. Review the whole PR diff.
-- **Follow-up review:** one exists. Take the commit the latest one reviewed:
+- **Follow-up review:** one exists. Read the earlier reviews and findings once, here; steps 3 to 5 use them:
   ```bash
-  gh api --paginate repos/{owner}/{repo}/pulls/<n>/reviews --jq '[.[] | select(.body | contains("<!-- roomflow-review -->"))] | last | .commit_id'
+  gh api --paginate repos/{owner}/{repo}/pulls/<n>/reviews | jq -s 'add | map(select(.body | contains("<!-- roomflow-review -->")))'
+  gh api --paginate repos/{owner}/{repo}/pulls/<n>/comments | jq -s 'add | map(select(.body | contains("roomflow-review:")) | {path, line, original_line, body})'
   ```
-  If `git merge-base --is-ancestor <last> refs/roomflow-review/pr-<n>` succeeds, the scope is what changed since then in the PR's own files: `git diff <last> refs/roomflow-review/pr-<n> -- <files>`, with `<files>` from `git diff --name-only origin/<baseRefName>...refs/roomflow-review/pr-<n>` (so merging the base branch in brings no foreign changes into the scope). After a force-push or rebase `<last>` is no ancestor: do a full review.
-- **Light review** (either scope): every file of the PR diff is Markdown or lies under `.github/` or `.claude/`. Step 3 then runs only the rubric review; there is no code for the bug review.
+  (`jq -s 'add'` joins the pages first; `--jq` would run once per page.) `<last>` is the `commit_id` of the latest of those reviews. The scope is `git diff <last> refs/roomflow-review/pr-<n>`. Do a **full review instead** when `<last>` is no ancestor of the head (`git merge-base --is-ancestor <last> refs/roomflow-review/pr-<n>` fails: force-push or rebase) or when the base branch was merged in since (`git log --merges <last>..refs/roomflow-review/pr-<n>` is not empty), because that diff would contain other people's changes. A run that posts nothing leaves `<last>` where it was, so the next scope also covers its commits.
+- **Light review** (either scope): every file of the PR diff is Markdown (`*.md`). Step 3 then runs only the rubric review; there is no code for the bug review. Workflows, scripts and settings contain logic and get the bug review.
 
 Done when the PR diff is non-empty and you know whether a PR exists and which scope applies. An empty PR diff ends the skill with a one-line note. An empty follow-up scope skips step 3.
 
@@ -61,7 +62,7 @@ Send both in one message, both in the foreground (`run_in_background: false` on 
 - Assign each bug from `/code-review` a criterion and tier (rubric.md); drop duplicates, keeping the better-evidenced one.
 - Re-check every `path:line` against the diff hunks (`@@ -a,b +c,d @@`: new-side lines run from `c`). Subagents miscount; a comment on the wrong line misleads the author.
 - Order by tier, then file. Each finding: `path:line`, `Tier n · <criterion>`, what is wrong and why (with the doc that defines the rule), the fix.
-- In a follow-up review, re-check every earlier finding that is still open (step 5.1 reads them) against the current code: still there → it stays open and is counted; gone → resolved.
+- In a follow-up review, re-check every earlier finding that is still **open** against the current code: still there → it stays open and is counted; gone → resolved. A fingerprint is open when its most recent mention is a posted finding, and resolved when its most recent mention is a resolved listing.
 - Add the **summary**. Full review: acceptance criteria met / open, demo steps touched and their state, the definition of done from `docs/code-review.md` checked item by item (unknown items marked as unverified). Follow-up review: one line with the counts per tier, plus only the acceptance criteria, demo steps and definition-of-done items whose state changed since the last review.
 
 ## 5. Post on the PR
@@ -70,13 +71,9 @@ No PR → print the report in chat and stop.
 
 With a PR, post everything as **one** review with event `COMMENT`. The human reviewer gives the verdict, as `docs/code-review.md` describes.
 
-1. **Dedupe against earlier runs.** Every finding, inline or in the body, ends with a fingerprint `<!-- roomflow-review:<criterion>:<path or none>:<slug> -->` (slug = 2–4 words naming the problem). Read the earlier ones with their text:
-   ```bash
-   gh api --paginate repos/{owner}/{repo}/pulls/<n>/comments --jq '.[] | select(.body | contains("roomflow-review:")) | {path, line, original_line, body}'
-   gh api --paginate repos/{owner}/{repo}/pulls/<n>/reviews --jq '.[] | select(.body | contains("<!-- roomflow-review -->")) | .body'
-   ```
+1. **Dedupe against earlier runs.** Every finding, inline or in the body, ends with a fingerprint `<!-- roomflow-review:<criterion>:<path or none>:<slug> -->` (slug = 2–4 words naming the problem). Step 1 read the earlier ones for a follow-up review; a full review after a force-push or base merge reads them now, with the same two commands.
    The workflow runs this skill on every push, so most runs find nothing new. Keep them silent:
-   - A finding is **already posted** when an earlier comment names the same problem at the same code (the same method or block), even under a different slug or on a different line: a later push moves lines, and GitHub then returns `line: null` for the outdated comment (`original_line` still has the old one). Drop it, and reuse the earlier slug. The same problem at a **new place** is a new finding. When the only earlier comment is outdated and the problem is still there, post it once more at its current line with the same fingerprint, so the open finding stays visible.
+   - A finding is **already posted** when an earlier comment names the same problem at the same code (the same method or block), even under a different slug or on a different line: a later push moves lines, and GitHub then returns `line: null` for the outdated comment (`original_line` still has the old one). Drop it, and reuse the earlier slug. The same problem at a **new place** is a new finding. When every earlier comment with that fingerprint is outdated and the problem is still there, post it once more at its current line with the same fingerprint, so the open finding stays visible.
    - An earlier finding the current code no longer has is **resolved**. List it once, with its fingerprint. A fingerprint that an earlier review body already lists as resolved is not listed as resolved again. If that problem is back in the current code, it is a new finding: post it again with the same slug.
    - **Minor findings are not posted.** A tier-4 finding that would carry `nit:` or `question:` (rubric.md) is counted in step 6 and nowhere else. A posted review mentions them in one line: "n minor tier-4 notes not posted".
    - Follow-up review with nothing new to post and nothing newly resolved → post no review and say so in chat. Step 6 still applies: write the result file, with `review_url` empty. A full review is always posted, even without findings, because it carries the summary.
@@ -91,6 +88,6 @@ With a PR, post everything as **one** review with event `COMMENT`. The human rev
 
 ## 6. Result for CI
 
-When the environment variable `ROOMFLOW_REVIEW_RESULT` is set (the workflow `.github/workflows/roomflow-review.yml` sets it), write the counts of **all current findings**, including those already posted by earlier runs and still present, to that path: `{"tier1": n, "tier2": n, "tier3": n, "tier4": n, "review_url": "..."}`. The workflow fails the check when `tier1` is not 0.
+When the environment variable `ROOMFLOW_REVIEW_RESULT` is set (the workflow `.github/workflows/roomflow-review.yml` sets it), write the counts of **all current findings**, including those already posted by earlier runs and still open, to that path (minor tier-4 notes are not posted, so `tier4` counts only those of this run's scope): `{"tier1": n, "tier2": n, "tier3": n, "tier4": n, "review_url": "..."}`. The workflow fails the check when `tier1` is not 0.
 
 Done when the review is posted (or printed, without a PR; or skipped, because nothing changed since the last run), every finding from both reviews that is worth posting appears on the PR exactly once, and, in CI, the result file exists.
