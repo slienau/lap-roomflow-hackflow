@@ -23,7 +23,7 @@ On every start the simulator **seeks both topics to the beginning** and rebuilds
 1. Deleted rooms get no readings.
 2. **No booking in progress** (no `CONFIRMED`/`CHECKED_IN` booking covering now): `peopleCount = 0`, except a small chance (≈ 3 %) of 1–2 people passing through.
 3. **Booking in progress:** decide once per booking, deterministically from its id, whether it is a no-show (`NO_SHOW_PROBABILITY`). A booking that is already `CHECKED_IN` always attends, even if `NO_SHOW_PROBABILITY` changed since.
-   - No-show: `0` for the whole booking.
+   - No-show: `0` for the whole booking. Once booking has set it `NO_SHOW` (also by its grace fallback), it reads `0` for the rest of its slot whatever the seed or the title says, and the room does not fall back to passers-by.
    - Attended: the first reading at or after `start` is ≥ 1, so check-in happens well inside the window; afterwards `round(expectedAttendees × uniform(0.7, 1.0))`, capped at room capacity, varying slightly between ticks.
 4. **Demo override:** a booking title containing `[no-show]` is always a no-show; `[attend]` always attends. This makes demo step 4 deterministic.
 

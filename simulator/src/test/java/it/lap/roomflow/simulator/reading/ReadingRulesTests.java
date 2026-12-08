@@ -81,15 +81,25 @@ class ReadingRulesTests {
     @Test
     void ignoresBookingsThatAreNotInProgress() {
         Booking cancelled = booking("Cancelled [attend]", 40, BookingStatus.CANCELLED);
-        Booking noShow = booking("Already no-show [attend]", 40, BookingStatus.NO_SHOW);
         Booking later = new Booking(UUID.randomUUID(), ROOM.id(), NOW.plusSeconds(600), NOW.plusSeconds(3600),
                 40, BookingStatus.CONFIRMED, "Later [attend]");
         Booking ended = new Booking(UUID.randomUUID(), ROOM.id(), NOW.minusSeconds(3600), NOW,
                 40, BookingStatus.CHECKED_IN, "Ended [attend]");
 
         // A draw above 3 %, i.e. no passer-by.
-        int count = rules.peopleCount(ROOM, List.of(cancelled, noShow, later, ended), NOW, fixedDraw(0.5));
+        int count = rules.peopleCount(ROOM, List.of(cancelled, later, ended), NOW, fixedDraw(0.5));
         assertThat(count).isZero();
+    }
+
+    @Test
+    void noShowBookingReadsZeroForTheRestOfItsSlot() {
+        // Booking's NO_SHOW wins over the title and the seed, and the room does not fall back to passers-by.
+        Booking noShow = booking("Already no-show [attend]", 40, BookingStatus.NO_SHOW);
+
+        // A draw below 3 % would be a passer-by in an empty room.
+        assertThat(rules.peopleCount(ROOM, List.of(noShow), NOW, fixedDraw(0.01))).isZero();
+        assertThat(IntStream.range(0, 500).map(i -> rules.peopleCount(ROOM, List.of(noShow), NOW,
+                new SplittableRandom(i)))).containsOnly(0);
     }
 
     @Test
