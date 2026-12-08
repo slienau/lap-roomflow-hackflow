@@ -22,7 +22,7 @@ On every start the simulator **seeks both topics to the beginning** and rebuilds
 
 1. Deleted rooms get no readings.
 2. **No booking in progress** (no `CONFIRMED`/`CHECKED_IN` booking covering now): `peopleCount = 0`, except a small chance (≈ 3 %) of 1–2 people passing through.
-3. **Booking in progress:** decide once per booking, deterministically from its id, whether it is a no-show (`NO_SHOW_PROBABILITY`).
+3. **Booking in progress:** decide once per booking, deterministically from its id, whether it is a no-show (`NO_SHOW_PROBABILITY`). A booking that is already `CHECKED_IN` always attends, even if `NO_SHOW_PROBABILITY` changed since.
    - No-show: `0` for the whole booking.
    - Attended: the first reading at or after `start` is ≥ 1, so check-in happens well inside the window; afterwards `round(expectedAttendees × uniform(0.7, 1.0))`, capped at room capacity, varying slightly between ticks.
 4. **Demo override:** a booking title containing `[no-show]` is always a no-show; `[attend]` always attends. This makes demo step 4 deterministic.
@@ -31,7 +31,7 @@ Each reading has a fresh `eventId`, `timestamp = now`, key = `roomId` ([`events.
 
 ## Configuration
 
-`SIMULATOR_INTERVAL` (default `PT5S`), `NO_SHOW_PROBABILITY` (default `0.2`), Kafka settings.
+`SIMULATOR_INTERVAL` (default `PT5S`), `NO_SHOW_PROBABILITY` (default `0.2`), Kafka settings. `NO_SHOW_PROBABILITY` must be between 0 and 1; any other value stops the simulator at startup.
 
 ## Stretch: demo history
 
