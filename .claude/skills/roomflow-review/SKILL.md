@@ -59,12 +59,15 @@ With a PR, post everything as **one** review with event `COMMENT`. The human rev
 
 1. **Dedupe against earlier runs.** Every finding, inline or in the body, ends with a fingerprint `<!-- roomflow-review:<criterion>:<path or none>:<slug> -->` (slug = 2–4 words naming the problem). Read the earlier ones with their text:
    ```bash
-   gh api --paginate repos/{owner}/{repo}/pulls/<n>/comments --jq '.[] | select(.body | contains("roomflow-review:")) | {path, line, body}'
+   gh api --paginate repos/{owner}/{repo}/pulls/<n>/comments --jq '.[] | select(.body | contains("roomflow-review:")) | {path, line, original_line, body}'
    gh api --paginate repos/{owner}/{repo}/pulls/<n>/reviews --jq '.[] | select(.body | contains("<!-- roomflow-review -->")) | .body'
    ```
-   A finding is already posted when an earlier one names the same problem at the same place, even under a different slug; drop it, and reuse the earlier slug when the problem persists elsewhere. Earlier findings the current code no longer has are listed as resolved. Nothing new and nothing resolved → post nothing and say so in chat.
+   The workflow runs this skill on every push, so most runs find nothing new. Keep them silent:
+   - A finding is **already posted** when an earlier one names the same problem in the same file, even under a different slug or on a different line: a later push moves lines, and GitHub then returns `line: null` for the outdated comment (`original_line` still has the old one). Drop it, and reuse the earlier slug when the problem persists elsewhere.
+   - An earlier finding the current code no longer has is **resolved**. List it once, with its fingerprint. A fingerprint that an earlier review body already lists under "Resolved since the last run" is settled: never list it again.
+   - Nothing new and nothing newly resolved → post no review and say so in chat. Step 6 still applies: write the result file, with `review_url` empty.
 2. **Inline comments** for findings on a line in the diff's new side; every other finding goes into the body. Comment text: prefix per rubric.md (`nit:`, `question:`, or none), `**Tier n · <criterion>**`, the problem, the doc link, the fix; a GitHub `suggestion` block for a small, certain fix.
-3. **Body:** starts with `<!-- roomflow-review -->` and `## roomflow-review`, then the summary from step 4, then the findings without a line (each with its fingerprint), then the resolved ones. Link docs as `https://github.com/{owner}/{repo}/blob/main/<path>`.
+3. **Body:** starts with `<!-- roomflow-review -->` and `## roomflow-review`, then the summary from step 4, then the findings without a line (each with its fingerprint), then the newly resolved ones under `### Resolved since the last run`, each ending with its fingerprint. Link docs as `https://github.com/{owner}/{repo}/blob/main/<path>`.
 4. Write the payload to a temporary file (the session's scratchpad, or `$RUNNER_TEMP` in CI) and post it:
    ```bash
    gh api repos/{owner}/{repo}/pulls/<n>/reviews --method POST --input <payload.json>
@@ -76,4 +79,4 @@ With a PR, post everything as **one** review with event `COMMENT`. The human rev
 
 When the environment variable `ROOMFLOW_REVIEW_RESULT` is set (the workflow `.github/workflows/roomflow-review.yml` sets it), write the counts of **all current findings**, including those already posted by earlier runs and still present, to that path: `{"tier1": n, "tier2": n, "tier3": n, "tier4": n, "review_url": "..."}`. The workflow fails the check when `tier1` is not 0.
 
-Done when the review is posted (or printed, without a PR), every finding from both reviews appears in it exactly once, and, in CI, the result file exists.
+Done when the review is posted (or printed, without a PR; or skipped, because nothing changed since the last run), every finding from both reviews appears on the PR exactly once, and, in CI, the result file exists.

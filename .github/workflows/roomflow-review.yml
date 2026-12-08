@@ -3,8 +3,12 @@ name: roomflow-review
 # Runs the project skill /roomflow-review (.claude/skills/roomflow-review) on every
 # non-draft PR: when it is opened or marked ready for review, and on every push to it.
 # A new push cancels the review still running for the previous commit. To repeat a run
-# without pushing (e.g. after an outage), use "Re-run jobs" on the run in the Actions tab.
-# Posts the findings as one comment-only review; later runs post only new findings.
+# without pushing (e.g. after an outage), use "Re-run jobs" on the PR's latest run: a
+# re-run always reviews the PR's current head, whatever commit the run belongs to.
+# Posts the findings as one comment-only review; later runs post only new and newly
+# resolved findings, and nothing when nothing changed.
+# Pushes to a draft PR show this check as skipped (GitHub cannot filter triggers by
+# draft status), and converting a PR to draft does not stop a review already running.
 # Informational, not a required check: it fails only on tier-1 findings (a broken demo
 # step or hand-in item). See docs/code-review.md.
 #
