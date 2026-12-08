@@ -14,13 +14,16 @@ Send three Agent calls in one message, each `subagent_type: general-purpose`, `m
 
 Skip with a note in the report when `docker info` fails or `demo/demo.sh` is missing (that is already a tier-1 finding).
 
-1. `docker compose ps --status running -q`: if anything runs, ask the user whether to restart it for the audit; on no, skip the live run.
-2. Start fresh images with the short check-in window the demo needs, and remember that this skill started the stack:
+The graders start from a clean clone, so the demo runs on a **throwaway compose project** with fresh volumes. That catches clean-start failures (empty topics and databases, first Flyway run, seed order) and never touches the team's own volumes.
+
+1. `docker compose ps --status running -q` (the team's default project): if anything runs, ask the user whether to stop it for the audit (`docker compose stop`; the host ports are shared); on no, skip the live run.
+2. In one shell for steps 2–4, so that `demo.sh`'s own `docker compose stop/start` hit the throwaway project too:
    ```bash
-   CHECKIN_WINDOW=PT1M docker compose up --build -d --wait
+   export COMPOSE_PROJECT_NAME=roomflow-handin CHECKIN_WINDOW=PT1M
+   docker compose up --build -d --wait
    ```
-3. Run the script in the background with a 10-minute timeout, answering its pauses: `yes '' | demo/demo.sh`. Grade each step from its output against the six steps in rubric.md: expected status codes, the 409 Problem Details body, `CHECKED_IN` and `NO_SHOW` reached, bookings visible after the analytics restart, `CANCELLED` after the room delete.
-4. Stop the stack this skill started with `docker compose down`. Volumes stay; the report says when they existed before the run, since the graders start from a clean clone (`docker compose down -v` is the user's call).
+3. Run the script **twice in a row** (the acceptance criterion in `docs/services/dashboard.md`), in the background with a 10-minute timeout each, answering its pauses: `yes '' | demo/demo.sh`. Grade each step of each run against the six steps in rubric.md: expected status codes, the 409 Problem Details body, `CHECKED_IN` and `NO_SHOW` reached, bookings visible after the analytics restart, `CANCELLED` after the room delete. A step that passes only in the second run is yellow.
+4. `docker compose down -v` with `COMPOSE_PROJECT_NAME=roomflow-handin` still set: removes the throwaway project and only its volumes. If step 1 stopped the team's stack, tell the user it is stopped (`docker compose start` brings it back).
 
 ## 3. Report
 

@@ -76,9 +76,12 @@ Part of the walking skeleton. A GitHub Actions workflow runs on every PR and on 
 - `npm ci && npm run build` for the dashboard;
 - `docker compose config` to validate the compose file.
 
-A second workflow, `.github/workflows/roomflow-review.yml` (check **Roomflow review**), runs the `/roomflow-review` project skill with `anthropics/claude-code-action` on every non-draft PR (opened, ready for review, every push; a newer push cancels the running review). It posts its findings as one comment-only review as `github-actions[bot]` and fails only on tier-1 findings ([code-review.md](../code-review.md#the-flow)). It needs the repository secret `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`, billed to that person's Claude plan) or `ANTHROPIC_API_KEY`; without one the check fails with a message saying so. One run takes several minutes and uses Opus at high effort, so drafts are skipped: open a PR as draft while it is still moving.
+A second workflow, `.github/workflows/roomflow-review.yml` (check **Roomflow review**), runs the `/roomflow-review` project skill with `anthropics/claude-code-action` once per non-draft PR (opened, reopened, ready for review) and again whenever someone adds the label `rerun-review`, which the workflow then removes. Not on every push: one run takes several minutes on Opus at high effort and is billed to the plan behind the secret, so five people pushing all day would exhaust it. It posts its findings as one comment-only review as `github-actions[bot]` and turns red only on tier-1 findings ([code-review.md](../code-review.md#the-flow)).
 
-It becomes a required check only after the secret is set and the workflow is on `main`: the admin then adds `Roomflow review` to the required checks of the ruleset below. Until then it reports but does not block.
+- **Secret:** `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`, billed to that person's Claude plan) or `ANTHROPIC_API_KEY`; without one the check fails with a message saying so. PRs from forks and from Dependabot never receive secrets, so the job is skipped for them.
+- **Skill version:** `claude-code-action` replaces `.claude/` with the base branch's copy before it runs, so a PR is always reviewed by the skill as it is on `main`; a PR that changes the skill sees its own version only after the merge.
+
+It is deliberately **not** a required check: its result depends on a model run and on one plan's usage limit, and a failure would block every merge until the admin intervenes. The human approval the ruleset requires is the gate.
 
 Once the workflow is on `main`, `main` is protected: changes only through a PR with one approving review and green CI, no direct pushes.
 

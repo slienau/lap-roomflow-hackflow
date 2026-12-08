@@ -19,7 +19,7 @@ If the arguments contain `--handin`, follow [handin.md](handin.md) instead of th
 
 Diff against `origin/<base>` after `git fetch origin`, never against a local `main`: other worktrees leave it stale, and the diff then carries commits that are not part of the change.
 
-- A number → PR mode for that PR: `gh pr view <n> --json number,headRefName,headRefOid,baseRefName,body,labels,url`. Fetch its head without checking it out: `git fetch origin <baseRefName> pull/<n>/head:refs/roomflow-review/pr-<n>`. Diff: `git diff origin/<baseRefName>...refs/roomflow-review/pr-<n>`; read files with `git show refs/roomflow-review/pr-<n>:<path>`.
+- A number → PR mode for that PR: `gh pr view <n> --json number,headRefName,headRefOid,baseRefName,body,labels,url`. Fetch its head without checking it out: `git fetch origin <baseRefName> +pull/<n>/head:refs/roomflow-review/pr-<n>` (the `+` overwrites the ref a previous run left, even after a force-push). Diff: `git diff origin/<baseRefName>...refs/roomflow-review/pr-<n>`; read files with `git show refs/roomflow-review/pr-<n>:<path>`.
 - A branch name, or nothing → that branch (default: the current one). Look for its PR (`gh pr view <branch>`); if one exists, continue in PR mode for it. Otherwise diff `git diff origin/main...<branch>`.
 
 Done when the diff is non-empty and you know whether a PR exists. An empty diff ends the skill with a one-line note.
@@ -35,14 +35,14 @@ Done when the diff is non-empty and you know whether a PR exists. An empty diff 
 Send both in one message.
 
 - **Rubric review:** an Agent call, `subagent_type: general-purpose`, `model: opus`, `effort: high`. Give it the diff command, the PR head ref (if any), the issue text, the paths of the work package and contract docs, [rubric.md](rubric.md) and `docs/code-review.md`. Its brief:
-  > Review this diff against `docs/code-review.md` sections 1–5 and the rubric. Report every:
+  > Review this diff against `docs/code-review.md` sections 1–5, its section "Reviewing Claude-written code", and the rubric. Report every:
   > (a) acceptance criterion from the issue or work package that the diff claims or should close but misses, quoting the criterion;
   > (b) violation of a documented rule, citing the doc and rule;
   > (c) demo step (rubric.md) that the diff touches, and whether it still works afterwards;
   > (d) change to `docs/events.md`, `contracts/`, `docs/api.md` or a public endpoint shape when the PR is not labelled `contract-change`;
   > (e) behaviour change without the matching doc change.
   > Each finding: `path:line` on the new side of the diff (or "no line"), criterion, tier, evidence, fix. Verify each one against the code before reporting it. Report "no findings" per item when there are none.
-- **Bug review:** invoke the built-in `code-review` skill with args `high <pr-number>` in PR mode, or `high` for a local branch. No `--comment`: its findings are posted with the rest in step 5. Where that skill is not available (some CI runners), send a second Agent call with the same model and effort instead, brief: "Find every correctness bug this diff adds or re-exposes: wrong conditions, null handling, transactions, concurrency, edge cases. Each: `path:line`, failure scenario, fix."
+- **Bug review:** invoke the built-in `code-review` skill with args `high <pr-number>` in PR mode, or `high <branch>` for a local branch, so both reviews look at the same code. No `--comment`: its findings are posted with the rest in step 5. Where that skill is not available (some CI runners), send a second Agent call with the same model and effort instead, brief: "Find every correctness bug this diff adds or re-exposes: wrong conditions, null handling, transactions, concurrency, edge cases. Each: `path:line`, failure scenario, fix."
 
 ## 4. Merge the findings
 
