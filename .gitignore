@@ -1,0 +1,14 @@
+# Build output
+target/
+dist/
+node_modules/
+
+# Local configuration (copy .env.example to .env to override defaults)
+.env
+.claude/settings.local.json
+
+# IDE / OS
+.idea/
+*.iml
+.vscode/
+.DS_Store
