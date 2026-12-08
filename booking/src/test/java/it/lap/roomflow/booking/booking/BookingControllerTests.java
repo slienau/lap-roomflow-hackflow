@@ -180,6 +180,22 @@ class BookingControllerTests {
     }
 
     @Test
+    void reportsNumberTooLargeAsFieldErrorEvenWhenCancelling() {
+        String id = create(room(), at(10), at(11));
+
+        MvcTestResult result = put(id, """
+                {"status": "CANCELLED", "expectedAttendees": 3000000000}
+                """);
+
+        // A cancelling PUT ignores invalid fields, but the body must still be readable (booking.md#api).
+        assertThat(result).hasStatus(HttpStatus.BAD_REQUEST).hasContentType(PROBLEM_JSON);
+        assertThat(result).bodyJson().extractingPath("$.errors[*].field").asArray()
+                .containsExactly("expectedAttendees");
+        assertThat(mvc.get().uri("/bookings/{id}", id).exchange())
+                .bodyJson().extractingPath("$.status").isEqualTo("CONFIRMED");
+    }
+
+    @Test
     void rejectsDeletedRoom() {
         UUID roomId = room(true);
 
@@ -195,6 +211,7 @@ class BookingControllerTests {
 
         assertThat(result).hasStatus(HttpStatus.BAD_REQUEST).hasContentType(PROBLEM_JSON);
         assertThat(result).bodyJson().extractingPath("$.instance").isEqualTo("/bookings");
+        assertThat(result).bodyJson().doesNotHavePath("$.errors");
     }
 
     @Test

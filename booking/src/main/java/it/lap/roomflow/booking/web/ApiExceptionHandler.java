@@ -22,7 +22,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.ServletWebRequest;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
-import tools.jackson.databind.DatabindException;
+import tools.jackson.core.JacksonException;
 
 /**
  * Turns every expected failure into RFC 9457 Problem Details (docs/api.md#error-body). Spring's own exceptions
@@ -51,7 +51,7 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     @Override
     protected ResponseEntity<Object> handleHttpMessageNotReadable(HttpMessageNotReadableException ex,
             HttpHeaders headers, HttpStatusCode status, WebRequest request) {
-        DatabindException bindingError = bindingErrorIn(ex);
+        JacksonException bindingError = bindingErrorIn(ex);
         if (bindingError != null) {
             String field = bindingError.getPath().stream()
                     .map(reference -> reference.getPropertyName() != null
@@ -68,12 +68,14 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     }
 
     /**
-     * The Jackson binding error in the cause chain. Not simply the innermost cause: for a time that does not parse,
-     * Jackson chains the {@code DateTimeParseException} below its own exception.
+     * The Jackson error in the cause chain. Not simply the innermost cause: for a time that does not parse, Jackson
+     * chains the {@code DateTimeParseException} below its own exception. Not only binding errors either: a number too
+     * large for its field is a read error ({@code InputCoercionException}) that still has a path. JSON that does not
+     * parse at all has an empty path and stays a plain 400.
      */
-    private static @Nullable DatabindException bindingErrorIn(Throwable ex) {
+    private static @Nullable JacksonException bindingErrorIn(Throwable ex) {
         for (Throwable cause = ex.getCause(); cause != null; cause = cause.getCause()) {
-            if (cause instanceof DatabindException bindingError) {
+            if (cause instanceof JacksonException bindingError) {
                 return bindingError;
             }
         }
