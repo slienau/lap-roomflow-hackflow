@@ -22,7 +22,7 @@ The graders start from a clean clone, so the demo runs on a **throwaway compose 
    export COMPOSE_PROJECT_NAME=roomflow-handin CHECKIN_WINDOW=PT1M
    docker compose up --build -d --wait
    ```
-3. Run the script **twice in a row** (the acceptance criterion in `docs/services/dashboard.md`), in the background with a 10-minute timeout each, answering its pauses: `yes '' | demo/demo.sh`. Grade each step of each run against the six steps in rubric.md: expected status codes, the 409 Problem Details body, `CHECKED_IN` and `NO_SHOW` reached, bookings visible after the analytics restart, `CANCELLED` after the room delete. A step that passes only in the second run is yellow.
+3. Run the script **twice in a row** (the acceptance criterion in `docs/services/dashboard.md`), each in the foreground with a 10-minute timeout (step 4 and the report need its output), answering its pauses: `yes '' | demo/demo.sh`. Grade each step of each run against the six steps in rubric.md: expected status codes, the 409 Problem Details body, `CHECKED_IN` and `NO_SHOW` reached, bookings visible after the analytics restart, `CANCELLED` after the room delete. A step that passes only in the second run is yellow.
 4. `docker compose down -v` with `COMPOSE_PROJECT_NAME=roomflow-handin` still set: removes the throwaway project and only its volumes. If step 1 stopped the team's stack, tell the user it is stopped (`docker compose start` brings it back).
 
 ## 3. Report
