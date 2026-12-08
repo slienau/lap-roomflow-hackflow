@@ -78,6 +78,13 @@ Part of the walking skeleton. A GitHub Actions workflow runs on every PR and on 
 - `npm ci && npm run build` for the dashboard;
 - `docker compose config` to validate the compose file.
 
+A second workflow, `.github/workflows/roomflow-review.yml` (check **Roomflow review**), runs the `/roomflow-review` project skill with `anthropics/claude-code-action` once per non-draft PR (opened, reopened, ready for review) and again whenever someone adds the label `rerun-review`, which the workflow then removes. Not on every push: one run takes several minutes on Opus at high effort and is billed to the plan behind the secret, so five people pushing all day would exhaust it. It posts its findings as one comment-only review as `github-actions[bot]` and turns red only on tier-1 findings ([code-review.md](../code-review.md#the-flow)).
+
+- **Secret:** `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`, billed to that person's Claude plan) or `ANTHROPIC_API_KEY`; without one the check fails with a message saying so. PRs from forks and from Dependabot never receive secrets, so the job is skipped for them.
+- **Skill version:** `claude-code-action` replaces `.claude/` with the base branch's copy before it runs, so a PR is always reviewed by the skill as it is on `main`; a PR that changes the skill sees its own version only after the merge.
+
+It is deliberately **not** a required check: its result depends on a model run and on one plan's usage limit, and a failure would block every merge until the admin intervenes. The human approval the ruleset requires is the gate.
+
 ### Architecture checks
 
 Every Spring service has an `ArchitectureTest` ([ArchUnit](https://www.archunit.org/)) next to its other tests, so the mechanical rules of [CLAUDE.md](../../CLAUDE.md#architecture-invariants) and the [guidelines](../guidelines.md) fail the build instead of waiting for a review. Each service keeps its own copy (no shared code, [ADR 0003](../adr/0003-contracts-as-json-examples.md)); a new service copies the class from the closest existing one. Only production code is checked, not tests.
