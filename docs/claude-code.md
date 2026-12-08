@@ -31,7 +31,7 @@ How the five of us use Claude Code so that five parallel sessions produce one co
 2. **Plan mode** (Shift+Tab). Check the plan against the acceptance criteria before accepting. For bigger features, `/feature-dev` runs a guided explore → architect → implement → review flow.
 3. **Test first for business rules.** The `tdd` skill works well for the booking rules and consumer idempotency.
 4. **Verify in Docker**, not just with `mvn test`: `docker compose up --build <service>` and call it through the gateway.
-5. **Review** with `/code-review`, then open a PR for a human reviewer.
+5. **Review** with `/code-review`, then open a PR for a human reviewer ([code-review.md](./code-review.md)).
 6. `/clear` before the next task. Long sessions drift.
 
 ## Project skills

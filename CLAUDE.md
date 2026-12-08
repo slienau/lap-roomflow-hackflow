@@ -23,6 +23,8 @@ Java 21, Spring Boot 4, Maven; one standalone Maven project per service, base pa
 - Containers, ports, flows, shared env vars → `docs/architecture.md`.
 - Domain terms (booking, no-show, utilisation, …) → `GLOSSARY.md`; use its terms in code and docs.
 - Why something is done a certain way → `docs/adr/`.
+- Coding conventions (packages, injection, time, logging, tests, style) → `docs/guidelines.md`.
+- Branches, commits, PRs, reviews and the definition of done → `CONTRIBUTING.md` and `docs/code-review.md`.
 
 ## Contract changes
 
