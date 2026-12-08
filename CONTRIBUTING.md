@@ -16,6 +16,7 @@ How to set up your machine, pick up work, and get it merged. Five people work in
 | Node.js + npm | **26** (images use `26.14.0`) | Only for working on the dashboard outside Docker | `node -v` |
 | Git | any recent | | `git --version` |
 | GitHub CLI | any recent, signed in (`gh auth login`) | Issues and PRs from the terminal and from Claude Code | `gh auth status` |
+| curl, jq; python3 + PyYAML or yq v4 | any recent | Only for the scripts in `scripts/` (restart test, OpenAPI export) | `jq --version` |
 | Claude Code | latest, your own account | See [docs/claude-code.md](docs/claude-code.md#one-time-setup-everyone) | `claude --version` |
 
 You do **not** need to install Maven: every project ships the Maven wrapper (`./mvnw`, Maven 3.10.2), which downloads the right version. You also don't need Kafka or PostgreSQL locally; they run in Docker. All other versions (Spring Boot, images, libraries) are pinned in [infrastructure.md](docs/services/infrastructure.md#pinned-versions).

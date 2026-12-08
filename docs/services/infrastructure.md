@@ -115,6 +115,10 @@ This is the repository ruleset **Protect main** (Settings → Rules → Rulesets
 
 A script `scripts/export-openapi.sh` fetches `/api/docs/{service}` from the running stack and writes `openapi/{catalog,booking,analytics}.yaml` for the hand-in.
 
+- Run it against the running stack (`docker compose up --build -d`) from the repo root. `GATEWAY` overrides the default `http://localhost:8000`. It needs `curl`, `jq`, and `python3` with PyYAML or mikefarah `yq` v4 to turn springdoc's JSON into YAML (the gateway route serves JSON).
+- The `servers` entry springdoc generates is the service's internal address. The script replaces it with `http://localhost:8000/api`, the gateway's `/api` prefix as seen from the host, whatever `GATEWAY` was, so the paths in the exported specs work as written.
+- It fails if a service doesn't answer within 30 s, returns no OpenAPI document or its spec has no paths yet. `openapi/` is replaced only when all three were exported, so a failed run never leaves a mix of fresh and stale specs. Commit `openapi/` only after a run that exports all three completely, at M3 and again if an endpoint changes before M4.
+
 ## Acceptance criteria
 
 - [ ] `git clone` + `docker compose up --build` on a machine without any images starts everything healthy, with no manual step.
