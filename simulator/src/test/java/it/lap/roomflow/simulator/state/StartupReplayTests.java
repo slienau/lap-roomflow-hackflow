@@ -44,6 +44,45 @@ class StartupReplayTests {
     }
 
     @Test
+    void partitionRevokedBeforeCatchingUpIsReplayedAgain() {
+        assign(0, 10, 8);
+        replay.onPartitionsAssigned(consumer, List.of(ROOMS));
+
+        // Revoked before this run committed anything: the group still holds the previous run's offset 8.
+        replay.onPartitionsRevokedBeforeCommit(consumer, List.of(ROOMS));
+        consumer.seek(ROOMS, 8);
+        replay.onPartitionsAssigned(consumer, List.of(ROOMS));
+
+        assertThat(consumer.position(ROOMS)).isZero();
+        assertThat(catchUp.isCaughtUp()).isFalse();
+    }
+
+    @Test
+    void partitionLostBeforeCatchingUpIsReplayedAgain() {
+        assign(0, 10, 8);
+        replay.onPartitionsAssigned(consumer, List.of(ROOMS));
+
+        replay.onPartitionsLost(consumer, List.of(ROOMS));
+        consumer.seek(ROOMS, 8);
+        replay.onPartitionsAssigned(consumer, List.of(ROOMS));
+
+        assertThat(consumer.position(ROOMS)).isZero();
+    }
+
+    @Test
+    void partitionRevokedAfterCatchingUpResumesWhereItWas() {
+        assign(0, 10, 0);
+        replay.onPartitionsAssigned(consumer, List.of(ROOMS));
+        catchUp.processed(ROOMS, 9);
+
+        replay.onPartitionsRevokedBeforeCommit(consumer, List.of(ROOMS));
+        consumer.seek(ROOMS, 10);
+        replay.onPartitionsAssigned(consumer, List.of(ROOMS));
+
+        assertThat(consumer.position(ROOMS)).isEqualTo(10);
+    }
+
+    @Test
     void emptyPartitionIsCaughtUpImmediately() {
         assign(5, 5, 5);
 

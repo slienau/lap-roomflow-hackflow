@@ -20,7 +20,10 @@ import java.util.Set;
  * Rebuilds the state on every start (ADR 0006): the first time after start that a partition is
  * assigned, it seeks to the beginning and registers the partition's offset range with
  * {@link StartupCatchUp}. A later rebalance resumes from the committed offsets instead, so a running
- * simulator never falls back to old snapshots. Spring Boot registers this bean on the listener container.
+ * simulator never falls back to old snapshots. A partition revoked or lost before the simulator has
+ * caught up is replayed from the beginning again when it comes back: this run may not have committed
+ * anything for it yet, and resuming from the previous run's committed offset would skip records.
+ * Spring Boot registers this bean on the listener container.
  */
 @Component
 class StartupReplay implements ConsumerAwareRebalanceListener {
@@ -35,6 +38,23 @@ class StartupReplay implements ConsumerAwareRebalanceListener {
     StartupReplay(StartupCatchUp catchUp, ApplicationContext context) {
         this.catchUp = catchUp;
         this.context = context;
+    }
+
+    @Override
+    public void onPartitionsRevokedBeforeCommit(Consumer<?, ?> consumer, Collection<TopicPartition> partitions) {
+        forgetUntilCaughtUp(partitions);
+    }
+
+    @Override
+    public void onPartitionsLost(Consumer<?, ?> consumer, Collection<TopicPartition> partitions) {
+        forgetUntilCaughtUp(partitions);
+    }
+
+    /** Re-applying snapshots is idempotent, and nothing is published before catching up. */
+    private void forgetUntilCaughtUp(Collection<TopicPartition> partitions) {
+        if (!catchUp.isCaughtUp()) {
+            replayed.removeAll(partitions);
+        }
     }
 
     @Override
