@@ -42,7 +42,7 @@ Once per service, in `<service>.error`:
 ## Status codes and headers
 
 - List filters are optional `@RequestParam(required = false)`; one JPQL query with `(:param IS NULL OR …)` per filter handles every combination (`RoomRepository.search`). Sort lists (`ORDER BY name`) so they are stable.
-- A 409 whose rule has no code in `api.md` (e.g. duplicate room name) has no `code`: `new BusinessRuleException(message)`. A new code is a contract change.
+- Error codes come only from `api.md`. If a business rule has none there (open case: duplicate room name, #69), don't invent one in code or here: raise it as a `contract-change` PR. Until it is decided, `new BusinessRuleException(message)` returns the 409 without `code`.
 - `POST` → `201` + body + `Location` from `ServletUriComponentsBuilder.fromCurrentRequest().path("/{id}")`.
 - `PUT` → `200` + body (replaces all writable fields). `DELETE` → `204` (`@ResponseStatus(NO_CONTENT)`, `void`).
 - Unknown ID in the path → `404`; unknown ID **inside a body** → `400` (api.md). A path ID that is not a UUID → `400`: document it on every `/{id}` endpoint (`ProblemExamples.INVALID_ID`).
