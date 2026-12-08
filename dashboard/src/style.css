@@ -1,0 +1,17 @@
+body {
+  font-family: system-ui, sans-serif;
+  margin: 2rem;
+  color: #1f2933;
+}
+
+.ok {
+  color: #1d7a3a;
+}
+
+.error {
+  background: #fde8e8;
+  border: 1px solid #f05252;
+  color: #9b1c1c;
+  padding: 0.5rem 1rem;
+  border-radius: 4px;
+}

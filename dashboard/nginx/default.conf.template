@@ -1,0 +1,24 @@
+# Rendered at container start by the official nginx image: every file in
+# /etc/nginx/templates/*.template is run through envsubst into /etc/nginx/conf.d/.
+# ${GATEWAY_URL} comes from the environment (default set in the Dockerfile).
+server {
+    listen 80;
+    listen [::]:80;
+    root /usr/share/nginx/html;
+    index index.html;
+
+    # SPA: unknown paths fall back to index.html.
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+
+    # Same-origin API: no URI part after the upstream, so /api/... reaches the
+    # gateway unchanged and the gateway strips the prefix.
+    location /api/ {
+        proxy_pass ${GATEWAY_URL};
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
