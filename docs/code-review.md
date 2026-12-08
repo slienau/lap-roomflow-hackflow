@@ -21,7 +21,7 @@ Work through this list top to bottom; the first items matter most. Point to the 
 
 - Every acceptance criterion the PR claims to close is met (`docs/services/<service>.md`).
 - Behaviour matches [`events.md`](./events.md), [`api.md`](./api.md) and the [glossary](../GLOSSARY.md); terms are used as defined there.
-- No silent contract change: event fields, topics, endpoint paths, request/response shapes and error codes are unchanged unless this is a `contract-change` PR.
+- No silent contract change: event fields, topics, endpoint paths, request/response shapes and error codes are unchanged unless this is a `contract-change` PR. That includes a rule written into a work package or another doc that narrows what `api.md` or `events.md` promise, e.g. a validation order under which `errors` no longer lists every invalid field.
 
 ### 2. Architecture invariants ([CLAUDE.md](../CLAUDE.md#architecture-invariants))
 
@@ -47,7 +47,7 @@ CI already fails on HTTP clients outside the gateway, `System.getenv`, `@Autowir
 ### 5. Configuration, docs and hygiene
 
 - No hard-coded URLs, credentials, ports, intervals or durations in Java/TypeScript; new settings are env vars with a default in `application.yaml`, compose and `.env.example`.
-- Docs that describe the changed behaviour are updated in the same PR.
+- Docs that describe the changed behaviour are updated in the same PR, and every sentence the PR adds to a doc holds in the code, for invalid input too.
 - New dependencies or image tags are pinned and listed in [infrastructure.md](./services/infrastructure.md#pinned-versions).
 - No leftovers: debug logging, commented-out code, unused classes, TODOs without an issue number.
 
