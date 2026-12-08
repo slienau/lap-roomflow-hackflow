@@ -5,6 +5,7 @@ import { createBuildingFilter } from './filter.ts'
 import { formatTime, greeting } from './format.ts'
 import { startPoller } from './poller.ts'
 import { kpiTiles } from './widgets/kpis.ts'
+import { liveOccupancy } from './widgets/occupancy.ts'
 
 function element<T extends HTMLElement>(id: string): T {
   const found = document.getElementById(id)
@@ -33,8 +34,9 @@ async function start(): Promise<void> {
   const lastUpdated = element('last-updated')
   let lastSuccess: string | null = null
   const filter = createBuildingFilter(() => poller.pollNow())
+  const occupancy = liveOccupancy(() => '')
   const poller = startPoller({
-    widgets: [filter.widget, kpiTiles(filter.describeSelection)],
+    widgets: [filter.widget, kpiTiles(filter.describeSelection), occupancy.widget],
     intervalMs: refreshMs,
     getBuildingId: filter.getBuildingId,
     onRound: (failed) => {

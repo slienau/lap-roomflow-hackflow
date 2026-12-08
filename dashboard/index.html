@@ -102,7 +102,19 @@
               <h2>Live Occupancy</h2>
               <span class="live-pill"><span class="live-dot" aria-hidden="true"></span><strong>Live</strong>Last Updated<strong id="last-updated">–</strong></span>
             </div>
-            <p class="placeholder">Room occupancy appears here.</p>
+            <div class="occupancy-summary">
+              <div class="counters">
+                <span class="counter"><span class="dot is-occupied" aria-hidden="true"></span><strong id="count-occupied">–</strong>Occupied</span>
+                <span class="counter"><span class="dot is-free" aria-hidden="true"></span><strong id="count-free">–</strong>Free</span>
+              </div>
+              <div class="legend">
+                <span><span class="swatch is-low" aria-hidden="true"></span>&lt; 50 %</span>
+                <span><span class="swatch is-mid" aria-hidden="true"></span>50–90 %</span>
+                <span><span class="swatch is-high" aria-hidden="true"></span>&gt; 90 %</span>
+              </div>
+            </div>
+            <div class="room-list" id="room-list"></div>
+            <p class="placeholder" id="room-list-empty" hidden>No rooms to show.</p>
           </section>
           <div class="column">
             <section class="card" id="bookings-per-day">
