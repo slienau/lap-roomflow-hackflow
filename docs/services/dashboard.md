@@ -9,7 +9,7 @@ The dashboard is 20 % of the grade, and the demo script is the hand-in's proof t
 A single-page app, built in a multi-stage Dockerfile and served by Nginx on port 8080.
 
 - **Stack:** Vite + plain TypeScript + Chart.js. No framework needed for five widgets and one filter. Multi-stage Dockerfile: Node build stage, Nginx runtime stage.
-- **Same-origin API:** Nginx proxies `/api/` to `http://gateway:8080` (the gateway's container port; the host sees it as 8000, see [container ports](../architecture.md#containers)), so the SPA calls relative `/api/...` URLs and needs no CORS.
+- **Same-origin API:** Nginx proxies `/api/` to `GATEWAY_URL` (default `http://gateway:8080`, the gateway's container port; the host sees it as 8000, see [container ports](../architecture.md#containers)), so the SPA calls relative `/api/...` URLs and needs no CORS. The target is filled in at container start by the official Nginx image's template mechanism (`nginx/default.conf.template` → `/etc/nginx/templates/`). Nginx listens on 80 inside the container, mapped to host port 8080. In `npm run dev`, Vite proxies `/api` to `http://localhost:8000`.
 - **Refresh:** polls all endpoints every 5 s (configurable at build/runtime via env). Show a "last updated" time and a non-blocking error banner when a poll fails.
 - **Building filter:** a dropdown filled from `GET /api/buildings` ("All buildings" + each building). The selected `buildingId` is passed to every analytics call and kept in the URL query.
 

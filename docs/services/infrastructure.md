@@ -34,7 +34,8 @@ Built together on one screen with one Claude Code session, on branch `infra/<iss
 ## Kafka
 
 - Single broker in KRaft mode (no ZooKeeper), official Apache Kafka image.
-- `kafka-init`: a one-shot container from the same image that runs `kafka-topics.sh --create --if-not-exists` for the 3 topics and their 3 `.DLT` topics, 3 partitions each, then exits 0. Topic list: [`events.md`](../events.md#topics).
+- `kafka-init`: a one-shot container from the same image that runs [`kafka/create-topics.sh`](../../kafka/create-topics.sh) (`kafka-topics.sh --create --if-not-exists` for the 3 topics and their 3 `.DLT` topics, 3 partitions each), then exits 0. Topic list: [`events.md`](../events.md#topics).
+- `kafka-ui` ([kafbat/kafka-ui](https://github.com/kafbat/kafka-ui), the maintained fork) on host port 8090.
 - `auto.create.topics.enable=false`.
 
 ## Configuration
@@ -47,6 +48,21 @@ Built together on one screen with one Claude Code session, on branch `infra/<iss
 - Multi-stage: Maven + JDK 21 build stage (dependency layer cached via `./mvnw dependency:go-offline` before copying `src`), then a slim JRE 21 runtime stage running as a non-root user.
 - The runtime image must contain whatever the healthcheck calls (`curl` or `wget`); slim JRE images often ship without them.
 - Docker builds skip tests (`-DskipTests`); tests run in CI and locally.
+- The `HEALTHCHECK` lives in the Dockerfile (busybox `wget` on `/actuator/health`, present in the Alpine JRE image), so compose's `service_healthy` needs no repetition.
+
+## Pinned versions
+
+Set by the walking skeleton ([ADR 0002](../adr/0002-spring-boot-for-all-services.md)); change them in every project at once.
+
+| What | Version |
+|---|---|
+| Spring Boot parent | 4.2.0 (manages Spring Kafka 4.2.0, Kafka clients 4.4.0, Flyway 12.11.0, Testcontainers 2.0.5, PostgreSQL driver 42.7.14) |
+| Spring Cloud BOM (gateway) | 2026.0.0 |
+| springdoc-openapi | 3.2.1 |
+| Maven / wrapper | 3.10.2 / 3.3.4 (`only-script`) |
+| Images | `apache/kafka:4.4.0`, `postgres:18.7-alpine`, `kafbat/kafka-ui:v1.5.1`, `eclipse-temurin:21.0.13_9-jdk` (build), `eclipse-temurin:21.0.13_9-jre-alpine` (runtime), `node:26.14.0-alpine`, `nginx:1.30.8-alpine` |
+
+Testcontainers uses the same image tags as compose.
 
 ## Tests
 

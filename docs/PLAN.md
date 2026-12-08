@@ -31,7 +31,7 @@ Names and issue assignments are decided after the walking skeleton. Each owner i
 
 - Every work package has a **parent issue**; its tasks are **sub-issues** of at most half a day each. The walking skeleton is a sub-issue of infrastructure.
 - Each issue holds a 2–3 line scope, a link to the exact section of its work package, and the acceptance criteria it closes as a checklist. **The docs stay the source of truth:** if an issue and a doc disagree, the doc wins and the issue is corrected.
-- The GitHub Project board (Todo → In progress → In review → Done) shows who does what. Its built-in workflows move a card to *In review* when a linked PR opens and to *Done* when the issue closes.
+- The [GitHub Project board](https://github.com/users/slienau/projects/2) (Todo → In progress → In review → Done) shows who does what. Its built-in workflows move a card to *In review* when a linked PR opens and to *Done* when the issue closes.
 - Milestones: M0–M4 from the timeline below, plus an undated `Extensions` milestone.
 - Labels: one per service (`catalog`, `booking`, `analytics`, `dashboard`, `simulator`, `gateway`, `infra`, `keycloak`, `notification`), plus `extension`, `contract-change`, `bug`, `blocked`.
 - To pick up a sub-issue, assign yourself and move it to *In progress*.
