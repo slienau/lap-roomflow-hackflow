@@ -1,6 +1,16 @@
 # spring-service templates
 
-Replace `<svc>` (folder/artifactId, e.g. `notification`), `<Svc>` (class prefix, e.g. `Notification`) and `<svc>-service` (compose name). Versions are the pinned ones from `docs/services/infrastructure.md#pinned-versions`; update them there and in every service together.
+Placeholders:
+
+| Placeholder | Meaning | Example |
+|---|---|---|
+| `<svc>` | folder, artifactId, package segment, DB name | `notification` |
+| `<Svc>` | class prefix | `Notification` |
+| `<SVC>` | env var prefix | `NOTIFICATION` |
+| `<name>` | compose service name, from the containers table in `docs/architecture.md`; also `spring.application.name` and the consumer `group-id` | `notification-service` (but `sensor-simulator`, `gateway`) |
+| `<boot-version>`, `<springdoc-version>`, `<spring-cloud-version>`, `<postgres-image>`, `<kafka-image>` | the current values from [`docs/services/infrastructure.md#pinned-versions`](../../../../docs/services/infrastructure.md#pinned-versions), or copied from `catalog/pom.xml` and `docker-compose.yml` | |
+
+Versions are deliberately not written here, so a version bump only touches `infrastructure.md` and the projects.
 
 ## Contents
 - pom.xml dependency variants
@@ -17,7 +27,7 @@ Skeleton (copy `catalog/pom.xml` and adjust `artifactId`, `name`, `description` 
 <parent>
     <groupId>org.springframework.boot</groupId>
     <artifactId>spring-boot-starter-parent</artifactId>
-    <version>4.2.0</version>
+    <version><boot-version></version>
     <relativePath/>
 </parent>
 <groupId>it.lap.roomflow</groupId>
@@ -25,7 +35,7 @@ Skeleton (copy `catalog/pom.xml` and adjust `artifactId`, `name`, `description` 
 <version>0.0.1-SNAPSHOT</version>
 <properties>
     <java.version>21</java.version>
-    <springdoc.version>3.2.1</springdoc.version>   <!-- only if REST -->
+    <springdoc.version><springdoc-version></springdoc.version>   <!-- only if REST -->
 </properties>
 ```
 
@@ -33,14 +43,14 @@ Dependencies by need (all versions managed by Boot unless shown):
 
 | Need | Dependencies |
 |---|---|
-| Always | `spring-boot-starter-webmvc`, `spring-boot-starter-actuator`; test: `spring-boot-starter-test` |
+| Always | `spring-boot-starter-webmvc` (except the gateway, see below), `spring-boot-starter-actuator`; test: `spring-boot-starter-test` |
 | PostgreSQL + Flyway | `spring-boot-starter-flyway`, `org.flywaydb:flyway-database-postgresql`, `org.postgresql:postgresql` (runtime); test: `spring-boot-testcontainers`, `org.testcontainers:testcontainers-junit-jupiter`, `org.testcontainers:testcontainers-postgresql` |
 | + JPA (catalog, booking) | `spring-boot-starter-data-jpa` |
 | + plain SQL (analytics) | `spring-boot-starter-jdbc` |
 | Kafka | `spring-boot-starter-kafka`; test: `spring-boot-testcontainers`, `testcontainers-junit-jupiter`, `org.testcontainers:testcontainers-kafka` |
 | REST API with OpenAPI | `org.springdoc:springdoc-openapi-starter-webmvc-api` `${springdoc.version}` |
 | Mail (notification) | `spring-boot-starter-mail` |
-| Spring Cloud (gateway) | import `org.springframework.cloud:spring-cloud-dependencies` `2026.0.0` (`pom`, `import`) in `dependencyManagement` |
+| Spring Cloud (gateway) | `org.springframework.cloud:spring-cloud-starter-gateway-server-webmvc` (brings Spring MVC, so no separate `spring-boot-starter-webmvc`); import `org.springframework.cloud:spring-cloud-dependencies` `<spring-cloud-version>` (`pom`, `import`) in `dependencyManagement` |
 
 Build: only `spring-boot-maven-plugin`.
 
@@ -51,7 +61,7 @@ Build: only `spring-boot-maven-plugin`.
 # Defaults match docker-compose.yml; secrets default to empty, never to a real value.
 spring:
   application:
-    name: <svc>-service
+    name: <name>
   # --- with a database
   datasource:
     url: ${DB_URL:jdbc:postgresql://<svc>-db:5432/<svc>}
@@ -65,7 +75,7 @@ spring:
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:broker:9092}
     consumer:                # consumers only
-      group-id: <svc>-service            # fixed = compose service name (docs/events.md#topics)
+      group-id: <name>                   # fixed = compose service name (docs/events.md#topics)
       auto-offset-reset: earliest        # consumer rule 3
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
       value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
@@ -84,12 +94,13 @@ management:
       exposure:
         include: health
 
-# Service-specific settings: bind shared vars from architecture.md the same way, e.g.
+# Service-specific settings: bind shared vars from architecture.md the same way.
+# Suggested (not yet a documented convention), e.g.
 # roomflow:
 #   checkin-window: ${CHECKIN_WINDOW:PT15M}
 ```
 
-Read service-specific values into a `@ConfigurationProperties` record (e.g. `Duration checkinWindow`) rather than `@Value` strings scattered in code.
+Suggestion, not yet a documented convention: read service-specific values into a `@ConfigurationProperties` record under a `roomflow.*` prefix (e.g. `Duration checkinWindow`) rather than `@Value` strings scattered in code. If the team adopts it, record it in `docs/architecture.md#cross-cutting-conventions`.
 
 `src/main/resources/db/migration/V1__baseline.sql`:
 
@@ -120,13 +131,13 @@ class TestcontainersConfiguration {
     @Bean
     @ServiceConnection
     PostgreSQLContainer postgresContainer() {
-        return new PostgreSQLContainer("postgres:18.7-alpine");
+        return new PostgreSQLContainer("<postgres-image>");   // same tag as docker-compose.yml
     }
 
     @Bean
     @ServiceConnection
     KafkaContainer kafkaContainer() {
-        return new KafkaContainer("apache/kafka:4.4.0");
+        return new KafkaContainer("<kafka-image>");           // same tag as docker-compose.yml
     }
 }
 ```
@@ -149,16 +160,16 @@ A service whose test needs neither Postgres nor Kafka (gateway) has no `Testcont
 ## CLAUDE.md
 
 ```markdown
-# <svc>-service
+# <name>
 
 <One line: what it owns, what it consumes/produces.> Work package: [`docs/services/<svc>.md`](../docs/services/<svc>.md).
 
 - Build and test: `./mvnw verify` (needs Docker: tests use Testcontainers <PostgreSQL + Kafka>)
-- Run in the stack: `docker compose up --build -d <svc>-service` from the repo root
-- Logs: `docker compose logs -f <svc>-service`
+- Run in the stack: `docker compose up --build -d <name>` from the repo root
+- Logs: `docker compose logs -f <name>`
 - <Through the gateway: `curl localhost:8000/api/...`, OpenAPI at `localhost:8000/api/docs/<svc>` — or "No gateway route.">
 
-Config comes only from env vars, all visible as `${VAR:default}` in `src/main/resources/application.yaml`; new ones also go into `docker-compose.yml` and `.env.example`. Schema changes are new Flyway migrations in `src/main/resources/db/migration/`.
+Config comes only from env vars, all visible as `${VAR:default}` in `src/main/resources/application.yaml`; new ones also go into `docker-compose.yml` and `.env.example`.<With a database: Schema changes are new Flyway migrations in `src/main/resources/db/migration/`.>
 ```
 
 ## docker-compose entry and .env.example
@@ -167,7 +178,7 @@ Add under the Spring services section; the DB next to the other databases, its v
 
 ```yaml
   <svc>-db:
-    image: postgres:18.7-alpine
+    image: <postgres-image>
     environment:
       POSTGRES_DB: <svc>
       POSTGRES_USER: <svc>
@@ -181,7 +192,7 @@ Add under the Spring services section; the DB next to the other databases, its v
       retries: 10
     restart: unless-stopped
 
-  <svc>-service:
+  <name>:
     build: ./<svc>
     environment:
       DB_URL: jdbc:postgresql://<svc>-db:5432/<svc>

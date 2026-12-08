@@ -31,12 +31,12 @@ Files that are **adapted**: `pom.xml`, `src/main/resources/application.yaml`, `*
 2. **Dependencies** from the template variant that fits. Use Boot 4 starter names (`spring-boot-starter-webmvc`, `-kafka`, `-flyway`, not `-web`), and Testcontainers 2 artifacts (`testcontainers-postgresql`, `testcontainers-kafka`). Don't add versions Boot already manages.
 3. **`application.yaml`**: `spring.application.name` = the compose service name. Every value a deployment may change is `${VAR:default}`, default = the compose value; secrets default to empty (`${DB_PASSWORD:}`). Java code never reads env vars or contains URLs, passwords or durations — inject properties instead, so `grep` stays clean.
 4. **Flyway** (services with a DB): `src/main/resources/db/migration/V1__baseline.sql` (comment only), plus `flyway-database-postgresql`. With JPA, `ddl-auto: validate` and `open-in-view: false`. Schema changes are new `V<n>__*.sql` files; never edit an applied one.
-5. **Kafka** (if used): String (de)serializers only (ADR 0009). Consumers: `group-id` = compose service name as listed in `events.md` (fixed, not an env var), `auto-offset-reset: earliest`. Producers: `acks: all`.
+5. **Kafka** (if used): String (de)serializers only (ADR 0009). Consumers: `group-id` = compose service name as listed in `events.md` (fixed, not an env var), `auto-offset-reset: earliest`. Producers: `acks: all`. This skill covers only the configuration: write the listener with the `kafka-consumer` skill and the publishing side with `outbox-producer` ([`docs/claude-code.md`](../../../docs/claude-code.md#project-skills)); until those exist, follow `events.md` consumer and producer rules directly.
 6. **Actuator**: expose `health` only. The Dockerfile's `HEALTHCHECK` calls `/actuator/health` on port 8080 with busybox `wget`, so the service must include `spring-boot-starter-webmvc` even without a REST API.
 7. **Tests**: `TestcontainersConfiguration` (`@TestConfiguration` + `@ServiceConnection` beans, **same image tags as compose**) and `<Svc>ApplicationTests` (`@Import(TestcontainersConfiguration.class) @SpringBootTest`, `contextLoads()`). Never H2 or embedded Kafka. This class is the starting point for the service's real integration tests.
 8. **`CLAUDE.md`** in the folder: one line on what the service owns, link to its work package, build/test/run/log commands, how config works. Template in references.
 9. **Root `pom.xml`**: add `<module><svc></module>`, modules kept alphabetical.
-10. **`docker-compose.yml`**: service named `<svc>-service` (or the name `architecture.md` gives), its DB `<svc>-db` if any, per the compose template. Then `.env.example`: add every new `${VAR}` the compose entry uses, with a test value and a comment.
+10. **`docker-compose.yml`**: service named as in the containers table of `architecture.md` (usually `<svc>-service`; `sensor-simulator` and `gateway` are exceptions), its DB `<svc>-db` if any, per the compose template. That same name is `spring.application.name` and the consumer `group-id`. Then `.env.example`: add every new `${VAR}` the compose entry uses, with a test value and a comment.
 11. **Docs**: if the service is new, add it to the containers table in `architecture.md` if missing; record any decided behaviour in its work package.
 
 ## Verify before committing
@@ -47,22 +47,30 @@ Run from the repo root, in this order (each catches something the previous one d
 cd <svc> && ./mvnw -B verify && cd ..           # compiles, context loads against real Postgres/Kafka
 ./mvnw -B verify                                  # root aggregator still builds every service
 docker compose config -q                          # compose file valid
-docker compose up --build -d <svc>-service
-docker compose ps <svc>-service                   # must reach (healthy), not just Up
-docker compose logs <svc>-service | grep -E "Started|Successfully applied|partitions assigned|ERROR"
+docker compose up --build -d --wait <name>       # blocks until (healthy); fails if the healthcheck fails
+docker compose logs <name> | grep -E "Started|Successfully applied|partitions assigned|ERROR"
 grep -rnE 'https?://|jdbc:|password|PT[0-9]' --include='*.java' <svc>/src/main   # expect no output
 ```
 
-For a consumer, also produce one message and look for it in the log (topic must already exist; auto-create is off):
+`<name>` is the compose service name (step 10).
+
+For a consumer, also produce one message and look for it in the log (topic must already exist; auto-create is off).
+
+Do this **only on a local stack you are about to reset**: a record on a topic stays there for the life of the stack, every consumer group that joins later replays it (`earliest`), and the simulator re-reads it on every start. Use a real contract example with a fresh `eventId`, so consumers that already parse events accept it instead of dead-lettering it, then reset:
 
 ```bash
-echo 'test-key|{"eventType":"TEST"}' | docker compose exec -T broker /opt/kafka/bin/kafka-console-producer.sh \
-  --bootstrap-server localhost:9092 --topic bookings.events --property parse.key=true --property key.separator='|'
+EVENT=$(jq -c --arg id "$(uuidgen | tr 'A-Z' 'a-z')" '.eventId = $id' contracts/events/booking-created.json)
+KEY=$(jq -r '.booking.roomId' <<<"$EVENT")              # key = roomId (events.md)
+printf '%s|%s\n' "$KEY" "$EVENT" | docker compose exec -T broker /opt/kafka/bin/kafka-console-producer.sh \
+  --bootstrap-server localhost:9092 --topic bookings.events \
+  --reader-property parse.key=true --reader-property key.separator='|'
+docker compose logs <name> | grep "$(jq -r .eventId <<<"$EVENT")"
+docker compose down -v                                   # drop the test record with the stack
 ```
 
 ## Gotchas (all hit while building the skeleton)
 
-- **Boot 4 renamed things.** `spring-boot-starter-web` is deprecated → `-webmvc`; Kafka/Flyway have their own starters; Jackson is 3.x (`tools.jackson`). Check Context7 before writing code against Boot, Spring Kafka or Spring Cloud Gateway.
+- **Boot 4 renamed things.** `spring-boot-starter-web` is deprecated → `-webmvc`; Kafka/Flyway have their own starters; Jackson is 3.x: core and databind moved to `tools.jackson.*`, but the annotations stay in `com.fasterxml.jackson.annotation` (don't rewrite those imports). Check Context7 before writing code against Boot, Spring Kafka or Spring Cloud Gateway.
 - **Testcontainers 2** moved classes: `org.testcontainers.postgresql.PostgreSQLContainer`, `org.testcontainers.kafka.KafkaContainer` (both non-generic).
 - **Keep the `:` in secret placeholders** (`${DB_PASSWORD:}`): it makes the empty default explicit, so the property always resolves, e.g. in tests where `@ServiceConnection` supplies the real credentials.
 - **PostgreSQL 18 image** keeps data in `/var/lib/postgresql/18/docker`; mount the named volume at `/var/lib/postgresql`, not `/var/lib/postgresql/data`.
