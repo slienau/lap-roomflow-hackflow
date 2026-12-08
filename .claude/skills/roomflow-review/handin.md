@@ -4,7 +4,7 @@ Audits the whole repository on the current checkout as the graders will receive 
 
 ## 1. Three audits in parallel
 
-Send three Agent calls in one message, each `subagent_type: general-purpose`, `model: opus`, `effort: high`, each given [rubric.md](rubric.md) and `docs/code-review.md`. Each reports findings as `path:line` (or "no line"), criterion, tier, evidence, fix, and a status per item it owns: **green** (verified in code or docs), **yellow** (present but incomplete or unverified), **red** (missing or broken).
+Send three Agent calls in one message, in the foreground (`run_in_background: false`; the report needs all three), each `subagent_type: general-purpose`, `model: opus`, `effort: high`, each given [rubric.md](rubric.md) and `docs/code-review.md`. Each reports findings as `path:line` (or "no line"), criterion, tier, evidence, fix, and a status per item it owns: **green** (verified in code or docs), **yellow** (present but incomplete or unverified), **red** (missing or broken).
 
 - **Hand-in items.** Every item under "Hand-in items" in rubric.md: a service folder with Dockerfile per container in `docs/architecture.md`; README sections for architecture, topics and events, and running the demo, matching `docs/events.md`; `openapi/<service>.yaml` for every REST service, current with the controllers (`scripts/export-openapi.sh`); `demo/demo.sh` covering all six steps as `docs/services/dashboard.md#demo-script` requires.
 - **Demo steps, traced in code.** For each of the six steps, follow the path from the request (`demo/demo.sh` or the dashboard) through the gateway route, the owning service, the events it publishes and consumes, to what the dashboard shows. Status per step; for red or yellow, the exact break.
