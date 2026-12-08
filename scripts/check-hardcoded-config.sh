@@ -9,15 +9,19 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 patterns=(
-  'https?://'                                   # absolute URLs
-  '\blocalhost\b|127\.0\.0\.1'                  # local hosts
-  '\b[a-z][a-z-]*:(9092|5432|8080|8000)\b'      # compose host:port
-  'jdbc:'                                       # JDBC URLs
-  '(password|passwd|secret|token)"?\s*[=:,]\s*"[^"$]+"'  # credential literals
-  'Duration\.(of[A-Za-z]+|parse)\('             # durations in code
-  'fixed(Rate|Delay)\s*=\s*[0-9]'               # @Scheduled with a literal interval
-  'Thread\.sleep\('                             # waiting with a literal interval
-  '\b(setTimeout|setInterval)\([^)]*,\s*[0-9]'  # dashboard timers with a literal interval
+  'https?://'                                                  # absolute URLs
+  '\blocalhost\b|127\.0\.0\.1'                                 # local hosts
+  '\b[a-z][a-z0-9-]*:[0-9]{2,5}\b'                              # host:port
+  'jdbc:'                                                      # JDBC URLs
+  "(password|passwd|secret|token)[\"']?\\s*[=:,(]\\s*[\"'][^\"'\$]+[\"']"  # credential literals
+  'Duration\.(of[A-Za-z]+\(\s*[0-9]|parse\(\s*")'                # durations from literals
+  '(fixed(Rate|Delay)|initialDelay)(String)?\s*=\s*"?[0-9]'       # @Scheduled with a literal interval
+  'cron\s*=\s*"'                                               # @Scheduled with a literal cron
+  '\.(plus|minus)(Millis|Seconds|Minutes|Hours|Days)\(\s*[0-9]'  # time arithmetic with a literal
+  'Thread\.sleep\(|TimeUnit\.[A-Z]+\.sleep\('                     # waiting
+  'BackOff\(\s*[0-9]'                                            # retry back-off literals
+  '\b(setTimeout|setInterval)\(.*,\s*[0-9][0-9_]*\s*\)'          # dashboard timers with a literal interval
+  '^\s*\},\s*[0-9][0-9_]*\s*\)'                                    # ...whose interval sits on the closing line
 )
 pattern=$(IFS='|'; echo "${patterns[*]}")
 
@@ -33,7 +37,11 @@ hits=$(grep -rnIiE --include='*.java' --include='*.ts' "$pattern" "${sources[@]}
 if [ -n "$hits" ]; then
   while IFS= read -r hit; do
     file=${hit%%:*}; rest=${hit#*:}; line=${rest%%:*}
-    echo "::error file=$file,line=$line::hard-coded configuration, move it to application.yaml: ${rest#*:}"
+    case "$file" in
+      *.ts) where="vite.config.ts or the Nginx config" ;;
+      *) where="application.yaml as \${VAR:default}" ;;
+    esac
+    echo "::error file=$file,line=$line::hard-coded configuration, move it to $where: ${rest#*:}"
   done <<< "$hits"
   echo "Hard-coded configuration found (docs/guidelines.md#configuration)."
   exit 1

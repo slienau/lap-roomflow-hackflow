@@ -2,42 +2,59 @@
 # Deployment checks for docs/services/infrastructure.md#acceptance-criteria (issue #5):
 #   1. clean start: `down -v`, then `up --build`, everything healthy, no manual step (repeated)
 #   2. all six topics exist with 3 partitions
-#   3. stopping and starting any single service loses no events: afterwards every consumer group
-#      is back at lag 0 and no dead-letter topic grew
+#   3. stopping and starting any single service loses no events: events are created while it is
+#      down, and afterwards every consumer group is back at lag 0 and no dead-letter topic grew
 #
-# Usage: scripts/restart-test.sh [--fresh-images] [--rounds N] [--skip-clean-start] [service ...]
-#   --fresh-images      also remove the images first (closest to "a machine without any images")
+# Usage: scripts/restart-test.sh [--strict] [--fresh-images] [--rounds N] [--skip-clean-start] [service ...]
+#   --strict            for M2 and the hand-in: a missing consumer group, failed test traffic or a
+#                       local .env / uncommitted change is a FAIL instead of a SKIP or warning
+#   --fresh-images      remove the images first and build without cache ("a machine without any images")
 #   --rounds N          how many times to repeat the clean start (default 2)
 #   --skip-clean-start  test restarts against the stack that is already running
 #   service ...         services to restart (default: every long-running service in docker-compose.yml)
-# Env: DOWNTIME (seconds a service stays stopped, default 15), WAIT_TIMEOUT (seconds, default 300).
-#
-# Destructive: `down -v` deletes all RoomFlow volumes (databases, Kafka data). Run from the repo root.
+# Env: DOWNTIME (s a service stays stopped, default 15), WAIT_TIMEOUT (s to become healthy, default 300),
+#      LAG_TIMEOUT (s for a consumer group to reach lag 0, default 120), GATEWAY (default http://localhost:8000).
+# Needs docker compose, curl and jq. Destructive: `down -v` deletes all RoomFlow volumes. Run from the repo root.
 set -euo pipefail
 
 DOWNTIME="${DOWNTIME:-15}"
 WAIT_TIMEOUT="${WAIT_TIMEOUT:-300}"
+LAG_TIMEOUT="${LAG_TIMEOUT:-120}"
+GATEWAY="${GATEWAY:-http://localhost:8000}"
 ROUNDS=2
+STRICT=false
 FRESH_IMAGES=false
 CLEAN_START=true
 SERVICES=()
 
 while [ $# -gt 0 ]; do
   case "$1" in
+    --strict) STRICT=true ;;
     --fresh-images) FRESH_IMAGES=true ;;
     --rounds) ROUNDS="$2"; shift ;;
     --skip-clean-start) CLEAN_START=false ;;
-    -h|--help) sed -n '2,16p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,17p' "$0"; exit 0 ;;
     -*) echo "Unknown option $1" >&2; exit 2 ;;
     *) SERVICES+=("$1") ;;
   esac
   shift
 done
 
+for tool in docker curl jq; do
+  command -v "$tool" > /dev/null || { echo "$tool is required" >&2; exit 2; }
+done
+
 TOPICS=(catalog.rooms bookings.events sensors.occupancy catalog.rooms.DLT bookings.events.DLT sensors.occupancy.DLT)
 DLT_TOPICS=(catalog.rooms.DLT bookings.events.DLT sensors.occupancy.DLT)
-# Fixed consumer groups (docs/events.md#topics); notification-service joins with the extensions.
+# Fixed consumer groups and the topics they read (docs/events.md#topics); notification joins with the extensions.
 CONSUMER_GROUPS=(booking-service analytics-service sensor-simulator)
+consumed_topics() {
+  case "$1" in
+    booking-service) echo "catalog.rooms sensors.occupancy" ;;
+    analytics-service) echo "catalog.rooms bookings.events sensors.occupancy" ;;
+    sensor-simulator) echo "catalog.rooms bookings.events" ;;
+  esac
+}
 ONE_SHOT=(kafka-init)
 
 failures=0
@@ -45,6 +62,8 @@ skips=0
 pass() { echo "  PASS  $*"; }
 fail() { echo "  FAIL  $*"; failures=$((failures + 1)); }
 skip() { echo "  SKIP  $*"; skips=$((skips + 1)); }
+# A gap that is expected before M2: SKIP normally, FAIL with --strict.
+gap() { if $STRICT; then fail "$*"; else skip "$*"; fi; }
 section() { echo; echo "== $* =="; }
 
 kafka() { docker compose exec -T broker "/opt/kafka/bin/$1" "${@:2}"; }
@@ -82,23 +101,31 @@ wait_healthy() {
   done
 }
 
-# Sum of the end offsets of a topic's partitions.
+# Sum of the end offsets of a topic's partitions, or "error".
 end_offset() {
-  kafka kafka-get-offsets.sh --bootstrap-server localhost:9092 --topic "$1" 2>/dev/null \
-    | awk -F: '{ sum += $3 } END { print sum + 0 }'
+  local out
+  out=$(kafka kafka-get-offsets.sh --bootstrap-server localhost:9092 --topic "$1" 2>/dev/null) || { echo error; return; }
+  [ -n "$out" ] || { echo error; return; }
+  awk -F: '{ sum += $3 } END { print sum + 0 }' <<< "$out"
 }
 
-# Total lag of a group; "missing" if the group has never committed (e.g. still the walking skeleton).
+# Total lag of a group, "missing" if Kafka says the group does not exist, "error" otherwise.
 group_lag() {
   local out
   out=$(kafka kafka-consumer-groups.sh --bootstrap-server localhost:9092 --describe --group "$1" 2>&1) || true
-  if ! grep -q 'CURRENT-OFFSET' <<< "$out"; then echo missing; return; fi
-  # Columns: GROUP TOPIC PARTITION CURRENT-OFFSET LOG-END-OFFSET LAG ...; "-" means nothing committed yet.
-  awk '$1 == g { if ($6 == "-") { lag += $5 } else { lag += $6 } } END { print lag + 0 }' g="$1" <<< "$out"
+  if grep -q 'CURRENT-OFFSET' <<< "$out"; then
+    # Columns: GROUP TOPIC PARTITION CURRENT-OFFSET LOG-END-OFFSET LAG ...; "-" means nothing committed yet.
+    awk '$1 == g { if ($6 == "-") { lag += $5 } else { lag += $6 } } END { print lag + 0 }' g="$1" <<< "$out"
+  elif grep -qE 'GroupIdNotFoundException|does not exist' <<< "$out"; then
+    echo missing
+  else
+    echo error   # e.g. COORDINATOR_LOAD_IN_PROGRESS right after a broker restart: retried
+  fi
 }
 
+# Retries until lag 0 or LAG_TIMEOUT; prints the last result.
 wait_lag_zero() {
-  local group="$1" deadline=$((SECONDS + 120)) lag
+  local group="$1" deadline=$((SECONDS + LAG_TIMEOUT)) lag
   while :; do
     lag=$(group_lag "$group")
     [[ "$lag" == missing || "$lag" == 0 ]] && { echo "$lag"; return; }
@@ -108,15 +135,19 @@ wait_lag_zero() {
 }
 
 dlt_total() {
-  local total=0 topic
-  for topic in "${DLT_TOPICS[@]}"; do total=$((total + $(end_offset "$topic"))); done
+  local total=0 topic offset
+  for topic in "${DLT_TOPICS[@]}"; do
+    offset=$(end_offset "$topic")
+    [ "$offset" == error ] && { echo error; return; }
+    total=$((total + offset))
+  done
   echo "$total"
 }
 
 check_topics() {
   section "Topics"
   local described topic partitions
-  described=$(kafka kafka-topics.sh --bootstrap-server localhost:9092 --describe 2>/dev/null)
+  described=$(kafka kafka-topics.sh --bootstrap-server localhost:9092 --describe 2>/dev/null) || described=""
   for topic in "${TOPICS[@]}"; do
     partitions=$(awk -v t="$topic" '$1 == "Topic:" && $2 == t { for (i = 1; i <= NF; i++) if ($i == "PartitionCount:") print $(i + 1) }' <<< "$described")
     if [ "$partitions" == 3 ]; then pass "$topic has 3 partitions"; else fail "$topic: partitions=${partitions:-missing}"; fi
@@ -129,9 +160,73 @@ check_groups() {
     lag=$(wait_lag_zero "$group")
     case "$lag" in
       0) pass "consumer group $group at lag 0" ;;
-      missing) skip "consumer group $group does not exist yet (service still the walking skeleton?)" ;;
-      *) fail "consumer group $group still has lag $lag" ;;
+      missing) gap "consumer group $group does not exist (not consuming yet, or a wrong group id)" ;;
+      error) fail "consumer group $group could not be read within ${LAG_TIMEOUT}s" ;;
+      *) fail "consumer group $group still has lag $lag after ${LAG_TIMEOUT}s" ;;
     esac
+  done
+}
+
+# --- Test traffic while a service is down ---------------------------------------
+
+uuid() { docker compose exec -T broker cat /proc/sys/kernel/random/uuid | tr -d '\r\n'; }
+
+# ISO instant N hours from now (GNU date, then BSD date for macOS).
+hours_from_now() {
+  date -u -d "+$1 hours" +%Y-%m-%dT%H:00:00Z 2>/dev/null || date -u -v+"$1"H +%Y-%m-%dT%H:00:00Z
+}
+
+# A SENSOR_READING for a room nobody knows: consumers must tolerate unknown references (events.md rule 6).
+publish_reading() {
+  local event
+  event=$(jq -cn --arg id "$(uuid)" --arg room "$(uuid)" --arg ts "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+    '{eventId: $id, eventType: "SENSOR_READING", timestamp: $ts, roomId: $room, peopleCount: 0}')
+  printf '%s|%s\n' "$(jq -r .roomId <<< "$event")" "$event" \
+    | kafka kafka-console-producer.sh --bootstrap-server localhost:9092 --topic sensors.occupancy \
+        --reader-property parse.key=true --reader-property key.separator='|' > /dev/null 2>&1
+}
+
+# Creates a room through the gateway; prints its id or nothing.
+create_room() {
+  local building
+  building=$(curl -fsS "$GATEWAY/api/buildings" 2>/dev/null | jq -r '.[0].id // empty' 2>/dev/null) || return 0
+  [ -n "$building" ] || return 0
+  curl -fsS -X POST "$GATEWAY/api/rooms" -H 'Content-Type: application/json' \
+    -d "$(jq -cn --arg b "$building" '{buildingId: $b, name: "restart-test", capacity: 10, type: "MEETING", equipment: []}')" \
+    2>/dev/null | jq -r '.id // empty' 2>/dev/null || true
+}
+
+# Creates a booking in a room through the gateway; prints its id or nothing.
+create_booking() {
+  local hours=$((24 + RANDOM % 200))
+  curl -fsS -X POST "$GATEWAY/api/bookings" -H 'Content-Type: application/json' \
+    -d "$(jq -cn --arg r "$1" --arg s "$(hours_from_now "$hours")" --arg e "$(hours_from_now $((hours + 1)))" \
+      '{roomId: $r, organizer: "restart.test@campus.example", title: "restart-test", start: $s, end: $e, expectedAttendees: 5}')" \
+    2>/dev/null | jq -r '.id // empty' 2>/dev/null || true
+}
+
+# Produces events on every topic the stopped service consumes; prints those topics.
+generate_traffic() {
+  local topics room
+  topics=$(consumed_topics "$1")
+  [ -n "$topics" ] || return 0
+  if [[ " $topics " == *" sensors.occupancy "* ]]; then publish_reading; fi
+  if [[ " $topics " == *" catalog.rooms "* || " $topics " == *" bookings.events "* ]]; then
+    room=$(create_room)
+    if [ -n "$room" ] && [[ " $topics " == *" bookings.events "* ]]; then create_booking "$room" > /dev/null; fi
+  fi
+  echo "$topics"
+}
+
+# --- Phases ---------------------------------------------------------------------
+
+check_fresh_checkout() {
+  local problems=()
+  [ -e .env ] && problems+=(".env exists, so the compose defaults a fresh clone uses are not tested")
+  [ -z "$(git status --porcelain 2>/dev/null)" ] || problems+=("uncommitted changes are part of the build")
+  local p
+  for p in ${problems[@]+"${problems[@]}"}; do
+    if $STRICT; then fail "$p"; else echo "  warn  $p"; fi
   done
 }
 
@@ -140,6 +235,8 @@ clean_start() {
   section "Clean start, round $round of $ROUNDS"
   if $FRESH_IMAGES && [ "$round" == 1 ]; then
     docker compose down -v --remove-orphans --rmi all
+    # --rmi keeps the BuildKit cache; rebuild every layer like a machine that never built the images.
+    docker compose build --no-cache --pull || { fail "docker compose build --no-cache failed"; return; }
   else
     docker compose down -v --remove-orphans
   fi
@@ -147,6 +244,7 @@ clean_start() {
     fail "docker compose up --build failed"
     return
   fi
+  # shellcheck disable=SC2046 # one argument per service name
   if wait_healthy $(long_running_services); then
     pass "all services healthy after a clean start"
   else
@@ -161,27 +259,43 @@ clean_start() {
 }
 
 restart_one() {
-  local service="$1" dlt_before dlt_after readings_before readings_after
+  local service="$1" dlt_before dlt_after topics topic
+  local -a before=()
   section "Restart $service"
   dlt_before=$(dlt_total)
-  readings_before=$(end_offset sensors.occupancy)
+  topics=$(consumed_topics "$service")
+  for topic in $topics; do before+=("$(end_offset "$topic")"); done
+
   docker compose stop "$service" > /dev/null
-  echo "  stopped, waiting ${DOWNTIME}s"
+  echo "  stopped; creating events it consumes, then waiting ${DOWNTIME}s"
+  generate_traffic "$service" > /dev/null
   sleep "$DOWNTIME"
   docker compose start "$service" > /dev/null
+
+  # shellcheck disable=SC2046 # one argument per service name
   if wait_healthy $(long_running_services); then
     pass "$service and everything else healthy again"
   else
     fail "$service: stack not healthy after restart"
     return
   fi
-  readings_after=$(end_offset sensors.occupancy)
-  if [ "$readings_after" -le "$readings_before" ] && [ "$service" != sensor-simulator ]; then
-    echo "  note: no readings were published meanwhile; with seeded rooms the simulator provides traffic"
-  fi
+
+  local i=0 after
+  for topic in $topics; do
+    after=$(end_offset "$topic")
+    if [[ "$after" != error && "${before[$i]}" != error && "$after" -gt "${before[$i]}" ]]; then
+      pass "$topic got new events while $service was down"
+    else
+      gap "$topic got no new events while $service was down (endpoint missing? check the gateway)"
+    fi
+    i=$((i + 1))
+  done
+
   check_groups
   dlt_after=$(dlt_total)
-  if [ "$dlt_after" == "$dlt_before" ]; then
+  if [[ "$dlt_before" == error || "$dlt_after" == error ]]; then
+    fail "could not read the dead-letter topics"
+  elif [ "$dlt_after" == "$dlt_before" ]; then
     pass "no new dead letters"
   else
     fail "dead-letter topics grew from $dlt_before to $dlt_after records"
@@ -190,20 +304,27 @@ restart_one() {
 
 cd "$(dirname "$0")/.."
 
+section "Checkout"
+check_fresh_checkout
+
 if $CLEAN_START; then
   for round in $(seq 1 "$ROUNDS"); do clean_start "$round"; done
 else
   section "Using the running stack"
-  wait_healthy $(long_running_services) && pass "all services healthy" || fail "stack not healthy"
+  # shellcheck disable=SC2046 # one argument per service name
+  if wait_healthy $(long_running_services); then pass "all services healthy"; else fail "stack not healthy"; fi
 fi
 
 check_topics
 section "Consumer groups before restarts"
 check_groups
 
-[ ${#SERVICES[@]} -gt 0 ] || mapfile -t SERVICES < <(long_running_services)
+if [ ${#SERVICES[@]} -eq 0 ]; then
+  while IFS= read -r service; do SERVICES+=("$service"); done < <(long_running_services)
+fi
 for service in "${SERVICES[@]}"; do restart_one "$service"; done
 
 section "Result"
 echo "  $failures failed, $skips skipped"
+$STRICT || [ "$skips" -eq 0 ] || echo "  Skips are expected before M2; run with --strict at M2 and before the hand-in."
 [ "$failures" -eq 0 ]
