@@ -13,6 +13,7 @@
     <packaging>pom</packaging>
 
     <modules>
+        <module>analytics</module>
         <module>booking</module>
         <module>catalog</module>
         <module>gateway</module>
