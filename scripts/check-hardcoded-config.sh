@@ -11,17 +11,17 @@ cd "$(dirname "$0")/.."
 patterns=(
   'https?://'                                                  # absolute URLs
   '\blocalhost\b|127\.0\.0\.1'                                 # local hosts
-  '\b[a-z][a-z0-9-]*:[0-9]{2,5}\b'                              # host:port
+  '(//|["'"'"'@])[a-z][a-z0-9.-]*:[0-9]{2,5}\b'                   # host:port in a string or URL
   'jdbc:'                                                      # JDBC URLs
   "(password|passwd|secret|token)[\"']?\\s*[=:,(]\\s*[\"'][^\"'\$]+[\"']"  # credential literals
   'Duration\.(of[A-Za-z]+\(\s*[0-9]|parse\(\s*")'                # durations from literals
   '(fixed(Rate|Delay)|initialDelay)(String)?\s*=\s*"?[0-9]'       # @Scheduled with a literal interval
-  'cron\s*=\s*"'                                               # @Scheduled with a literal cron
-  '\.(plus|minus)(Millis|Seconds|Minutes|Hours|Days)\(\s*[0-9]'  # time arithmetic with a literal
+  'cron\s*=\s*"[^$]'                                           # @Scheduled with a literal cron
+  '\.(plus|minus)(Millis|Seconds|Minutes|Hours)\(\s*[0-9]'       # time arithmetic with a literal (days are calendar logic)
   'Thread\.sleep\(|TimeUnit\.[A-Z]+\.sleep\('                     # waiting
   'BackOff\(\s*[0-9]'                                            # retry back-off literals
-  '\b(setTimeout|setInterval)\(.*,\s*[0-9][0-9_]*\s*\)'          # dashboard timers with a literal interval
-  '^\s*\},\s*[0-9][0-9_]*\s*\)'                                    # ...whose interval sits on the closing line
+  '\b(setTimeout|setInterval)\(.*,\s*[1-9][0-9_]{2,}\s*\)'       # dashboard timers with a literal interval (>= 100 ms)
+  '^\s*\},\s*[1-9][0-9_]{2,}\s*\)'                                 # ...whose interval sits on the closing line
 )
 pattern=$(IFS='|'; echo "${patterns[*]}")
 

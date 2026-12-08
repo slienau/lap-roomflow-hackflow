@@ -179,46 +179,58 @@ hours_from_now() {
   date -u -d "+$1 hours" +%Y-%m-%dT%H:00:00Z 2>/dev/null || date -u -v+"$1"H +%Y-%m-%dT%H:00:00Z
 }
 
+# jq output without the \r a native jq.exe adds under Git Bash on Windows.
+jqr() { jq -r "$@" | tr -d '\r'; }
+
 # A SENSOR_READING for a room nobody knows: consumers must tolerate unknown references (events.md rule 6).
 publish_reading() {
-  local event
-  event=$(jq -cn --arg id "$(uuid)" --arg room "$(uuid)" --arg ts "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-    '{eventId: $id, eventType: "SENSOR_READING", timestamp: $ts, roomId: $room, peopleCount: 0}')
-  printf '%s|%s\n' "$(jq -r .roomId <<< "$event")" "$event" \
+  local room event
+  room=$(uuid)
+  event=$(jq -cn --arg id "$(uuid)" --arg room "$room" --arg ts "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+    '{eventId: $id, eventType: "SENSOR_READING", timestamp: $ts, roomId: $room, peopleCount: 0}' | tr -d '\r')
+  printf '%s|%s\n' "$room" "$event" \
     | kafka kafka-console-producer.sh --bootstrap-server localhost:9092 --topic sensors.occupancy \
         --reader-property parse.key=true --reader-property key.separator='|' > /dev/null 2>&1
 }
 
-# Creates a room through the gateway; prints its id or nothing.
+# Creates a room with a unique name (names are unique per building) through the gateway.
 create_room() {
   local building
-  building=$(curl -fsS "$GATEWAY/api/buildings" 2>/dev/null | jq -r '.[0].id // empty' 2>/dev/null) || return 0
+  building=$(curl -fsS --max-time 10 "$GATEWAY/api/buildings" 2>/dev/null | jqr '.[0].id // empty' 2>/dev/null) || return 0
   [ -n "$building" ] || return 0
-  curl -fsS -X POST "$GATEWAY/api/rooms" -H 'Content-Type: application/json' \
-    -d "$(jq -cn --arg b "$building" '{buildingId: $b, name: "restart-test", capacity: 10, type: "MEETING", equipment: []}')" \
-    2>/dev/null | jq -r '.id // empty' 2>/dev/null || true
+  curl -fsS --max-time 10 -X POST "$GATEWAY/api/rooms" -H 'Content-Type: application/json' \
+    -d "$(jq -cn --arg b "$building" --arg n "restart-test-$(uuid)" \
+      '{buildingId: $b, name: $n, capacity: 10, type: "MEETING", equipment: []}')" > /dev/null 2>&1 || true
 }
 
-# Creates a booking in a room through the gateway; prints its id or nothing.
+# Books a room that existed before the service was stopped, so booking-service already has it in its
+# replica (a room created a moment ago may not have reached the replica yet: UNKNOWN_ROOM).
+# Retries with another hour on a conflict with an existing booking.
 create_booking() {
-  local hours=$((24 + RANDOM % 200))
-  curl -fsS -X POST "$GATEWAY/api/bookings" -H 'Content-Type: application/json' \
-    -d "$(jq -cn --arg r "$1" --arg s "$(hours_from_now "$hours")" --arg e "$(hours_from_now $((hours + 1)))" \
-      '{roomId: $r, organizer: "restart.test@campus.example", title: "restart-test", start: $s, end: $e, expectedAttendees: 5}')" \
-    2>/dev/null | jq -r '.id // empty' 2>/dev/null || true
+  local room attempt hours
+  room=$(curl -fsS --max-time 10 "$GATEWAY/api/rooms" 2>/dev/null | jqr '.[0].id // empty' 2>/dev/null) || return 0
+  [ -n "$room" ] || return 0
+  for attempt in 1 2 3 4 5; do
+    hours=$((24 + RANDOM % 400))
+    if curl -fsS --max-time 10 -X POST "$GATEWAY/api/bookings" -H 'Content-Type: application/json' \
+        -d "$(jq -cn --arg r "$room" --arg s "$(hours_from_now "$hours")" --arg e "$(hours_from_now $((hours + 1)))" \
+          '{roomId: $r, organizer: "restart.test@campus.example", title: "restart-test", start: $s, end: $e, expectedAttendees: 5}')" \
+        > /dev/null 2>&1; then
+      return 0
+    fi
+    sleep 2
+  done
 }
 
-# Produces events on every topic the stopped service consumes; prints those topics.
+# Produces events on every topic the stopped service consumes. Failures only show up later as
+# "got no new events", so they never abort the run.
 generate_traffic() {
-  local topics room
+  local topics
   topics=$(consumed_topics "$1")
   [ -n "$topics" ] || return 0
-  if [[ " $topics " == *" sensors.occupancy "* ]]; then publish_reading; fi
-  if [[ " $topics " == *" catalog.rooms "* || " $topics " == *" bookings.events "* ]]; then
-    room=$(create_room)
-    if [ -n "$room" ] && [[ " $topics " == *" bookings.events "* ]]; then create_booking "$room" > /dev/null; fi
-  fi
-  echo "$topics"
+  if [[ " $topics " == *" sensors.occupancy "* ]]; then publish_reading || true; fi
+  if [[ " $topics " == *" catalog.rooms "* ]]; then create_room; fi
+  if [[ " $topics " == *" bookings.events "* ]]; then create_booking; fi
 }
 
 # --- Phases ---------------------------------------------------------------------
@@ -271,7 +283,7 @@ restart_one() {
 
   docker compose stop "$service" > /dev/null
   echo "  stopped; creating events it consumes, then waiting ${DOWNTIME}s"
-  generate_traffic "$service" > /dev/null
+  generate_traffic "$service"
   sleep "$DOWNTIME"
   docker compose start "$service" > /dev/null
 
