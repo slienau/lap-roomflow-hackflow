@@ -9,7 +9,6 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.util.List;
 import java.util.UUID;
-import org.jspecify.annotations.Nullable;
 
 /** Body of {@code POST /rooms} and {@code PUT /rooms/{id}}. */
 public record RoomRequest(
@@ -29,13 +28,8 @@ public record RoomRequest(
         @NotNull
         RoomType type,
 
-        @ArraySchema(schema = @Schema(example = "projector"),
-                arraySchema = @Schema(description = "May be empty; omitted means empty"))
-        @Nullable
+        // Required like every writable field (docs/api.md: PUT bodies contain all writable fields); may be [].
+        @ArraySchema(schema = @Schema(example = "projector"), arraySchema = @Schema(description = "May be empty"))
+        @NotNull
         List<@NotBlank String> equipment) {
-
-    /** Equipment as a list that is never null. */
-    public List<String> equipmentOrEmpty() {
-        return equipment == null ? List.of() : equipment;
-    }
 }

@@ -57,11 +57,13 @@ class RoomControllerTest {
     }
 
     @Test
-    void treatsMissingEquipmentAsEmpty() {
-        MvcTestResult created = post("/rooms", """
-                { "buildingId": "%s", "name": "Bare", "capacity": 4, "type": "MEETING" }""".formatted(buildingId));
-
-        assertThat(created).hasStatus(HttpStatus.CREATED).bodyJson().extractingPath("$.equipment").asArray().isEmpty();
+    void requiresEquipmentButAllowsEmptyList() {
+        assertThat(post("/rooms", """
+                { "buildingId": "%s", "name": "Bare", "capacity": 4, "type": "MEETING" }""".formatted(buildingId)))
+                .hasStatus(HttpStatus.BAD_REQUEST)
+                .bodyJson().extractingPath("$.errors[0].field").isEqualTo("equipment");
+        assertThat(post("/rooms", room("Bare", 4, "MEETING", "[]"))).hasStatus(HttpStatus.CREATED)
+                .bodyJson().extractingPath("$.equipment").asArray().isEmpty();
     }
 
     @Test
@@ -123,7 +125,8 @@ class RoomControllerTest {
     @Test
     void rejectsUnknownBuildingWithBadRequest() {
         MvcTestResult result = post("/rooms", """
-                { "buildingId": "%s", "name": "X", "capacity": 4, "type": "MEETING" }""".formatted(UUID.randomUUID()));
+                { "buildingId": "%s", "name": "X", "capacity": 4, "type": "MEETING", "equipment": [] }"""
+                .formatted(UUID.randomUUID()));
 
         assertThat(result).hasStatus(HttpStatus.BAD_REQUEST)
                 .bodyJson().extractingPath("$.errors[0].field").isEqualTo("buildingId");
@@ -148,7 +151,8 @@ class RoomControllerTest {
                 { "name": "Other Building", "address": "Via Roma 10" }"""));
 
         assertThat(post("/rooms", """
-                { "buildingId": "%s", "name": "A-101", "capacity": 30, "type": "LAB" }""".formatted(otherBuilding)))
+                { "buildingId": "%s", "name": "A-101", "capacity": 30, "type": "LAB", "equipment": [] }"""
+                .formatted(otherBuilding)))
                 .hasStatus(HttpStatus.CREATED);
     }
 

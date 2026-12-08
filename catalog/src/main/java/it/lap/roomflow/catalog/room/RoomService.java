@@ -27,7 +27,8 @@ public class RoomService {
     }
 
     @Transactional(readOnly = true)
-    public List<RoomResponse> search(@Nullable UUID buildingId, @Nullable Integer minCapacity, @Nullable RoomType type) {
+    public List<RoomResponse> search(
+            @Nullable UUID buildingId, @Nullable Integer minCapacity, @Nullable RoomType type) {
         return rooms.search(buildingId, minCapacity, type).stream().map(RoomResponse::from).toList();
     }
 
@@ -43,7 +44,7 @@ public class RoomService {
             throw duplicateName(request);
         }
         Room room = new Room(UUID.randomUUID(), request.buildingId(), request.name(), request.capacity(),
-                request.type(), request.equipmentOrEmpty());
+                request.type(), request.equipment());
         saveAndFlush(room, request);
         // ROOM_CREATED goes into the outbox here (#13).
         log.info("Room {} created in building {}", room.getId(), room.getBuildingId());
@@ -58,7 +59,7 @@ public class RoomService {
             throw duplicateName(request);
         }
         room.update(request.buildingId(), request.name(), request.capacity(), request.type(),
-                request.equipmentOrEmpty());
+                request.equipment());
         saveAndFlush(room, request);
         // ROOM_UPDATED goes into the outbox here (#13).
         log.info("Room {} updated", id);

@@ -1,5 +1,6 @@
 package it.lap.roomflow.catalog.error;
 
+import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -20,7 +21,7 @@ public class BusinessRuleException extends RuntimeException {
         this.code = null;
     }
 
-    public @Nullable String getCode() {
-        return code;
+    public Optional<String> getCode() {
+        return Optional.ofNullable(code);
     }
 }

@@ -65,7 +65,8 @@ class RoomFailureTest {
                 new ObjectOptimisticLockingFailureException(Room.class, roomId));
 
         assertThat(mvc.put().uri("/rooms/{id}", roomId).contentType(MediaType.APPLICATION_JSON).content("""
-                { "buildingId": "%s", "name": "A-102", "capacity": 30, "type": "LAB" }""".formatted(buildingId)))
+                { "buildingId": "%s", "name": "A-102", "capacity": 30, "type": "LAB", "equipment": [] }"""
+                .formatted(buildingId)))
                 .hasStatus(HttpStatus.NOT_FOUND)
                 .hasContentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON);
     }
@@ -78,7 +79,8 @@ class RoomFailureTest {
 
     private MvcTestResult createRoom() {
         return mvc.post().uri("/rooms").contentType(MediaType.APPLICATION_JSON).content("""
-                { "buildingId": "%s", "name": "A-101", "capacity": 30, "type": "LAB" }""".formatted(buildingId))
+                { "buildingId": "%s", "name": "A-101", "capacity": 30, "type": "LAB", "equipment": [] }"""
+                .formatted(buildingId))
                 .exchange();
     }
 }

@@ -90,9 +90,7 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     ProblemDetail handleBusinessRule(BusinessRuleException ex, HttpServletRequest request) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
         problem.setInstance(URI.create(request.getRequestURI()));
-        if (ex.getCode() != null) {
-            problem.setProperty("code", ex.getCode());
-        }
+        ex.getCode().ifPresent(code -> problem.setProperty("code", code));
         return problem;
     }
 

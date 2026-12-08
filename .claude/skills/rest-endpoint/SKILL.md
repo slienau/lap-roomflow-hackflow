@@ -22,7 +22,7 @@ Package by feature: `it.lap.roomflow.<service>.<feature>`, e.g. `catalog.buildin
 |---|---|
 | `<Entity>.java` | JPA entity (class, not record), `protected` no-arg constructor for JPA, no public setters; a package-private `update(...)` for PUT. |
 | `<Entity>Repository.java` | `JpaRepository<Entity, UUID>`, plus `@Query` methods the rules need. |
-| `<Entity>Request.java` | Record for the POST/PUT body. Bean Validation on each field (`@NotBlank`, `@Size`, `@Min/@Max`, `@NotNull`), `@Schema(example = …)` on each field. No `id`, no server-controlled fields. |
+| `<Entity>Request.java` | Record for the POST/PUT body. Bean Validation on each field (`@NotBlank`, `@Size`, `@Min/@Max`, `@NotNull`), `@Schema(example = …)` on each field. No `id`, no server-controlled fields. Every writable field is required (`@NotNull`), lists too (`[]` for none): api.md says PUT bodies contain all writable fields. |
 | `<Entity>Response.java` | Record returned to clients, with `id`; static `from(entity)` factory. Never return the entity itself. |
 | `<Entity>Service.java` | Business rules and `@Transactional` (read-only for reads). Throws `NotFoundException` / `BusinessRuleException`; never builds HTTP responses. Logs IDs at `INFO`. |
 | `<Entity>Controller.java` | HTTP only: mapping, `@Valid @RequestBody`, status codes, `Location`. springdoc `@Tag`, `@Operation(summary)`, one `@ApiResponse` per error status with an example. |
@@ -85,6 +85,8 @@ Insert rows another feature owns with `JdbcClient` when its API does not exist y
 
 ## Gotchas
 
+- `docs/guidelines.md`: no `null` from public methods, so an optional value on an exception or DTO getter is an `Optional`.
+- Jackson accepts `1.5` for an `int` by default and rounds it down; `spring.jackson.deserialization.accept-float-as-int: false` makes it a 400.
 - `MockMvcTester` header assertion is `headers().containsHeader(...)`, not `hasHeader`.
 - `TestcontainersConfiguration` must be `public` to be imported from a feature package's test.
 - Spring sets `instance` only in some paths; the advice sets it explicitly so every error body has it.

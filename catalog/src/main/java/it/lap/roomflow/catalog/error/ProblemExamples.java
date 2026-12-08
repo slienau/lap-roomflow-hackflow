@@ -38,7 +38,8 @@ public final class ProblemExamples {
               "type": "about:blank",
               "title": "Conflict",
               "status": 409,
-              "detail": "Building Main Building (00000000-0000-4000-a000-0000000000b1) still has rooms; delete them first",
+              "detail": "Building Main Building (00000000-0000-4000-a000-0000000000b1) still has rooms; \
+            delete them first",
               "instance": "/buildings/00000000-0000-4000-a000-0000000000b1",
               "code": "BUILDING_NOT_EMPTY"
             }""";
