@@ -1,0 +1,19 @@
+# Every value a deployment may change comes from an env var: ${VAR:default}.
+# Defaults match docker-compose.yml; secrets default to empty, never to a real value.
+spring:
+  application:
+    name: sensor-simulator
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:broker:9092}
+    consumer:
+      group-id: sensor-simulator   # fixed consumer group = compose service name (docs/events.md)
+      auto-offset-reset: earliest  # a new group reads the topics from the start
+      # Events are JSON strings without type headers (ADR 0009).
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health

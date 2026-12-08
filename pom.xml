@@ -14,5 +14,6 @@
 
     <modules>
         <module>catalog</module>
+        <module>simulator</module>
     </modules>
 </project>
