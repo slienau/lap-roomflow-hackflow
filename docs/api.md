@@ -52,7 +52,7 @@ All 4xx/5xx responses from services use [RFC 9457 Problem Details](https://www.r
 ```
 
 - `detail` is a human-readable sentence that explains the failure, e.g. `"Room A-101 is already booked from 10:00 to 11:30 (booking 7a2b…)"`.
-- `errors` is present only for validation failures and lists every invalid field.
+- `errors` is present only for validation failures and lists every invalid field. One exception: a value that cannot be read into its type (e.g. a malformed UUID, time or number, or an unknown enum value) stops reading the body, so that 400 lists only this field, as `{ "field": "start", "message": "has an invalid value" }`; the other fields are checked once it is fixed. A body that is not JSON at all gets a 400 without `errors`.
 - Business-rule rejections add a stable machine-readable `code`: `BOOKING_OVERLAP`, `CAPACITY_EXCEEDED`, `BUILDING_NOT_EMPTY`, `ILLEGAL_STATUS_TRANSITION`, `UNKNOWN_ROOM`.
 
 Implement this once per service in a `@RestControllerAdvice`; the project skill `rest-endpoint` describes the pattern.
