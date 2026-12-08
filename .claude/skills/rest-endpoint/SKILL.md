@@ -46,7 +46,7 @@ Once per service, in `<service>.error`:
 - `POST` → `201` + body + `Location` from `ServletUriComponentsBuilder.fromCurrentRequest().path("/{id}")`.
 - `PUT` → `200` + body (replaces all writable fields). `DELETE` → `204` (`@ResponseStatus(NO_CONTENT)`, `void`).
 - Unknown ID in the path → `404`; unknown ID **inside a body** → `400` (api.md). A path ID that is not a UUID → `400`: document it on every `/{id}` endpoint (`ProblemExamples.INVALID_ID`).
-- A rule checked before a write can race with a concurrent write (check "no rooms", then delete). Back it with a database constraint and turn the violation into the same 409: `delete(...)`, `flush()`, catch `DataIntegrityViolationException`, throw the `BusinessRuleException` (see `BuildingService.delete`). With two constraints on one insert, tell them apart by constraint name, because the failed transaction cannot run another query (`RoomService.saveAndFlush`).
+- A rule checked before a write can race with a concurrent write (check "no rooms", then delete). Back it with a database constraint and turn the violation into the same 409: `delete(...)`, `flush()`, catch `DataIntegrityViolationException`, throw the `BusinessRuleException` (see `BuildingService.delete`). With two constraints on one insert, tell them apart by constraint name, because the failed transaction cannot run another query (`RoomService.saveAndFlush`). A PUT racing a DELETE on the same row fails with `OptimisticLockingFailureException` (0 rows updated); the advice maps it to 404.
 
 ### Location behind the gateway
 

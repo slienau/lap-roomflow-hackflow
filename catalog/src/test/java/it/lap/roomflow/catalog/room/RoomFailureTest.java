@@ -7,6 +7,8 @@ import static org.mockito.BDDMockito.given;
 import it.lap.roomflow.catalog.TestcontainersConfiguration;
 import it.lap.roomflow.catalog.building.BuildingRepository;
 import java.sql.SQLException;
+import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -15,6 +17,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
@@ -50,6 +53,21 @@ class RoomFailureTest {
 
         assertThat(createRoom()).hasStatus(HttpStatus.BAD_REQUEST)
                 .bodyJson().extractingPath("$.errors[0].field").isEqualTo("buildingId");
+    }
+
+    @Test
+    void returnsNotFoundWhenRoomIsDeletedDuringUpdate() {
+        UUID roomId = UUID.randomUUID();
+        given(rooms.findById(roomId)).willReturn(
+                Optional.of(new Room(roomId, buildingId, "A-101", 30, RoomType.LAB, List.of())));
+        given(buildings.existsById(buildingId)).willReturn(true);
+        given(rooms.saveAndFlush(any())).willThrow(
+                new ObjectOptimisticLockingFailureException(Room.class, roomId));
+
+        assertThat(mvc.put().uri("/rooms/{id}", roomId).contentType(MediaType.APPLICATION_JSON).content("""
+                { "buildingId": "%s", "name": "A-102", "capacity": 30, "type": "LAB" }""".formatted(buildingId)))
+                .hasStatus(HttpStatus.NOT_FOUND)
+                .hasContentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON);
     }
 
     private void failInsertWith(String databaseMessage) {
