@@ -3,6 +3,7 @@ name: roomflow-review
 description: Review a PR or branch against the RoomFlow grading rubric, its issue and the contracts, plus /code-review for bugs, and post the findings on the PR. `--handin` audits the whole repo for the hand-in and runs the demo live.
 argument-hint: "[<pr-number>|<branch>] [--handin]"
 disable-model-invocation: true
+model: opus
 effort: high
 ---
 
@@ -33,7 +34,7 @@ Done when the diff is non-empty and you know whether a PR exists. An empty diff 
 
 Send both in one message.
 
-- **Rubric review:** an Agent call, `subagent_type: general-purpose`, `effort: high`. Give it the diff command, the PR head ref (if any), the issue text, the paths of the work package and contract docs, [rubric.md](rubric.md) and `docs/code-review.md`. Its brief:
+- **Rubric review:** an Agent call, `subagent_type: general-purpose`, `model: opus`, `effort: high`. Give it the diff command, the PR head ref (if any), the issue text, the paths of the work package and contract docs, [rubric.md](rubric.md) and `docs/code-review.md`. Its brief:
   > Review this diff against `docs/code-review.md` sections 1–5 and the rubric. Report every:
   > (a) acceptance criterion from the issue or work package that the diff claims or should close but misses, quoting the criterion;
   > (b) violation of a documented rule, citing the doc and rule;
