@@ -204,17 +204,19 @@ create_room() {
 }
 
 # Books a room that existed before the service was stopped, so booking-service already has it in its
-# replica (a room created a moment ago may not have reached the replica yet: UNKNOWN_ROOM).
-# Retries with another hour on a conflict with an existing booking.
+# replica (a room created a moment ago may not have reached the replica yet: UNKNOWN_ROOM). The
+# script's own restart-test rooms are skipped whatever order the list comes in, and one attendee fits
+# any room (no CAPACITY_EXCEEDED). Retries with another hour on a conflict with an existing booking.
 create_booking() {
-  local room attempt hours
-  room=$(curl -fsS --max-time 10 "$GATEWAY/api/rooms" 2>/dev/null | jqr '.[0].id // empty' 2>/dev/null) || return 0
+  local room hours
+  room=$(curl -fsS --max-time 10 "$GATEWAY/api/rooms" 2>/dev/null \
+    | jqr 'map(select(.name | startswith("restart-test-") | not)) | .[0].id // empty' 2>/dev/null) || return 0
   [ -n "$room" ] || return 0
-  for attempt in 1 2 3 4 5; do
+  for _ in 1 2 3 4 5; do
     hours=$((24 + RANDOM % 400))
     if curl -fsS --max-time 10 -X POST "$GATEWAY/api/bookings" -H 'Content-Type: application/json' \
         -d "$(jq -cn --arg r "$room" --arg s "$(hours_from_now "$hours")" --arg e "$(hours_from_now $((hours + 1)))" \
-          '{roomId: $r, organizer: "restart.test@campus.example", title: "restart-test", start: $s, end: $e, expectedAttendees: 5}')" \
+          '{roomId: $r, organizer: "restart.test@campus.example", title: "restart-test", start: $s, end: $e, expectedAttendees: 1}')" \
         > /dev/null 2>&1; then
       return 0
     fi

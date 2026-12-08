@@ -11,7 +11,7 @@ cd "$(dirname "$0")/.."
 patterns=(
   'https?://'                                                  # absolute URLs
   '\blocalhost\b|127\.0\.0\.1'                                 # local hosts
-  '(//|["'"'"'@])[a-z][a-z0-9.-]*:[0-9]{2,5}\b'                   # host:port in a string or URL
+  '(//|["'"'"'`@:=])[a-z][a-z.-][a-z0-9.-]*:[0-9]{2,5}\b'        # host:port in a string, URL, template or ${VAR:default}
   'jdbc:'                                                      # JDBC URLs
   "(password|passwd|secret|token)[\"']?\\s*[=:,(]\\s*[\"'][^\"'\$]+[\"']"  # credential literals
   'Duration\.(of[A-Za-z]+\(\s*[0-9]|parse\(\s*")'                # durations from literals
