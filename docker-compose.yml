@@ -147,6 +147,7 @@ services:
       CHECKIN_WINDOW: ${CHECKIN_WINDOW:-PT15M}
       NO_SHOW_SWEEP_INTERVAL: ${NO_SHOW_SWEEP_INTERVAL:-PT10S}
       NO_SHOW_GRACE: ${NO_SHOW_GRACE:-PT2M}
+      KAFKA_RETRY_BACKOFF: ${KAFKA_RETRY_BACKOFF:-PT2S}
     depends_on:
       booking-db:
         condition: service_healthy
@@ -163,6 +164,7 @@ services:
       DB_USER: analytics
       DB_PASSWORD: ${ANALYTICS_DB_PASSWORD:-analytics}
       KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:-broker:9092}
+      KAFKA_RETRY_BACKOFF: ${KAFKA_RETRY_BACKOFF:-PT2S}
       SIMULATOR_INTERVAL: ${SIMULATOR_INTERVAL:-PT5S}
       CAMPUS_TIMEZONE: ${CAMPUS_TIMEZONE:-Europe/Berlin}
     depends_on:
@@ -214,6 +216,7 @@ services:
     environment:
       GATEWAY_URL: ${GATEWAY_URL:-http://gateway:8080}
       CAMPUS_TIMEZONE: ${CAMPUS_TIMEZONE:-Europe/Berlin}
+      DASHBOARD_REFRESH_INTERVAL: ${DASHBOARD_REFRESH_INTERVAL:-PT5S}
     depends_on:
       gateway:
         condition: service_healthy

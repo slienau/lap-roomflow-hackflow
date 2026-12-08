@@ -1,17 +1,426 @@
+/* Inter is bundled with the page (no request to a font service), so every machine shows the same typeface. */
+@import '@fontsource-variable/inter';
+
+/* Nordic Cyan palette and rules: docs/design/README.md */
+:root {
+  --charcoal: #191d20;
+  --slate: #324b50;
+  --graphite: #5f696e;
+  --mist: #dfe5e7;
+  --porcelain: #f5f7f8;
+  --white: #ffffff;
+  --cyan: #b9dce4;
+  --warning: #dcc18b;
+  --warning-tint: #f6eedc;
+  --live: #5cc08f;
+}
+
+* {
+  box-sizing: border-box;
+}
+
 body {
-  font-family: system-ui, sans-serif;
-  margin: 2rem;
-  color: #1f2933;
+  margin: 0;
+  font-family: 'Inter Variable', Inter, system-ui, sans-serif;
+  font-size: 15px;
+  /* Slightly tighter tracking and two of Inter's alternates: lowercase l with a tail, round punctuation. */
+  letter-spacing: -0.011em;
+  font-feature-settings: 'cv05', 'ss03';
+  -webkit-font-smoothing: antialiased;
+  color: var(--charcoal);
+  background: var(--porcelain);
 }
 
-.ok {
-  color: #1d7a3a;
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
 }
 
-.error {
-  background: #fde8e8;
-  border: 1px solid #f05252;
-  color: #9b1c1c;
-  padding: 0.5rem 1rem;
-  border-radius: 4px;
+button:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--slate);
+  outline-offset: 2px;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+.app {
+  display: flex;
+  flex-wrap: wrap;
+  min-height: 100vh;
+}
+
+/* Sidebar */
+.sidebar {
+  flex: 1 1 220px;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  padding: 24px 14px 20px;
+  background: var(--charcoal);
+  color: var(--white);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 8px 20px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.brand-mark {
+  flex: 0 0 38px;
+  height: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 11px;
+  background: var(--cyan);
+  color: var(--charcoal);
+}
+
+.brand-name {
+  display: block;
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.brand-sub,
+.nav-heading {
+  display: block;
+  font-size: 12px;
+  color: #a9b3b7;
+}
+
+.nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.nav-heading {
+  padding: 0 12px 6px;
+  font-weight: 600;
+}
+
+.nav-link {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 10px;
+  color: var(--mist);
+  text-decoration: none;
+}
+
+.nav-link:hover {
+  color: var(--white);
+}
+
+.nav-link.is-current {
+  background: var(--cyan);
+  color: var(--charcoal);
+  font-weight: 600;
+}
+
+.sidebar-note {
+  margin-top: auto;
+  padding: 0 12px;
+}
+
+.greeting {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.sidebar-status {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.05);
+  font-size: 13px;
+  color: var(--mist);
+}
+
+/* Beside the content the sidebar stays in view while the page scrolls, so its status lines at the
+   bottom are never cut off. On narrow screens it stacks above the content and scrolls away. */
+@media (min-width: 800px) {
+  .sidebar {
+    position: sticky;
+    top: 0;
+    align-self: flex-start;
+    height: 100vh;
+    overflow-y: auto;
+  }
+}
+
+/* Content */
+.content {
+  flex: 999 1 560px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 32px;
+}
+
+.page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+h1 {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.subtitle {
+  margin: 4px 0 0;
+  color: var(--graphite);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 20px;
+}
+
+.column {
+  flex: 2 1 360px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.card {
+  min-width: 0;
+  padding: 24px;
+  background: var(--white);
+  border: 1px solid var(--mist);
+  border-radius: 12px;
+}
+
+.row > .card {
+  flex: 2 1 360px;
+}
+
+.row > .card-wide {
+  flex: 3 1 440px;
+}
+
+.column > .card {
+  flex: 1 1 auto;
+}
+
+.card.is-stale {
+  opacity: 0.7;
+}
+
+.card-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.placeholder {
+  margin: 16px 0 0;
+  font-size: 13px;
+  color: var(--graphite);
+}
+
+#kpis .placeholder {
+  margin: 0;
+}
+
+/* Live marker */
+.live-pill {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border: 1px solid var(--mist);
+  border-radius: 999px;
+  background: var(--porcelain);
+  font-size: 13px;
+  color: var(--graphite);
+}
+
+.live-pill strong {
+  color: var(--charcoal);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--live);
+  animation: live-pulse 2.4s infinite;
+}
+
+@keyframes live-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(92, 192, 143, 0.55);
+  }
+  70% {
+    box-shadow: 0 0 0 7px rgba(92, 192, 143, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(92, 192, 143, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .live-dot {
+    animation: none;
+  }
+}
+
+/* Error banner */
+.banner {
+  padding: 12px 16px;
+  border: 1px solid var(--warning);
+  border-radius: 12px;
+  background: var(--warning-tint);
+}
+
+/* Filter */
+.filter {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+.filter-summary {
+  font-size: 14px;
+  color: var(--graphite);
+}
+
+.filter-button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--mist);
+  border-radius: 10px;
+  background: var(--white);
+  font-weight: 600;
+}
+
+.filter-count {
+  min-width: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--cyan);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 20px;
+  text-align: center;
+}
+
+.filter-panel {
+  position: absolute;
+  top: 52px;
+  right: 0;
+  z-index: 5;
+  width: 380px;
+  max-width: calc(100vw - 64px);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 18px;
+  background: var(--white);
+  border: 1px solid var(--mist);
+  border-radius: 12px;
+  box-shadow: 0 12px 32px rgba(25, 29, 32, 0.12);
+}
+
+.filter-group-title {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.filter-group-title span {
+  font-weight: 400;
+  color: var(--graphite);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.chip {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--mist);
+  border-radius: 999px;
+  background: var(--white);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.chip[aria-pressed='true'] {
+  border-color: var(--cyan);
+  background: var(--cyan);
+  font-weight: 600;
+}
+
+.filter-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 12px;
+  border-top: 1px solid var(--mist);
+}
+
+.link-button {
+  min-height: 36px;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: var(--slate);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+.primary-button {
+  min-height: 36px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--charcoal);
+  color: var(--white);
+  font-size: 14px;
+  font-weight: 600;
 }

@@ -47,13 +47,13 @@ Both reviews look at the **scope** from step 1, not at more. In a follow-up revi
 
 Send both in one message, both in the foreground (`run_in_background: false` on every Agent call in this step, including the fallback bug review; if the `code-review` skill hands back only a background agent name, wait for its result before step 4): step 4 needs both results, and in CI the session exits as soon as your turn ends, taking a background agent with it.
 
-- **Rubric review:** an Agent call, `subagent_type: general-purpose`, `model: opus`, `effort: high`. Give it the diff command, the PR head ref (if any), the issue text, the paths of the work package and contract docs, [rubric.md](rubric.md) and `docs/code-review.md`. Its brief:
-  > Review this diff against `docs/code-review.md` sections 1–5, its section "Reviewing Claude-written code", and the rubric. Report every:
+- **Rubric review:** an Agent call, `subagent_type: general-purpose`, `model: opus`, `effort: high`. Give it the diff command, the PR head ref (if any), the issue text, the paths of the work package and contract docs, [rubric.md](rubric.md), `docs/code-review.md` and `docs/guidelines.md`. Its brief:
+  > Review this diff against `docs/code-review.md` sections 1–5, its section "Reviewing Claude-written code", the rules in `docs/guidelines.md`, and the rubric. Report every:
   > (a) acceptance criterion from the issue or work package that the diff claims or should close but misses, quoting the criterion;
-  > (b) violation of a documented rule, citing the doc and rule;
+  > (b) violation of a documented rule, in production and test code alike, citing the doc and rule;
   > (c) demo step (rubric.md) that the diff touches, and whether it still works afterwards;
-  > (d) change to `docs/events.md`, `contracts/`, `docs/api.md` or a public endpoint shape when the PR is not labelled `contract-change`;
-  > (e) behaviour change without the matching doc change.
+  > (d) change to `docs/events.md`, `contracts/`, `docs/api.md` or a public endpoint shape when the PR is not labelled `contract-change`, including a rule the PR writes into another doc (e.g. its work package) that narrows or contradicts one of them;
+  > (e) mismatch between code and docs, both ways: behaviour changed without the matching doc change, and any sentence the PR adds to a doc that the code does not hold, checked with invalid and edge-case input too.
   > Each finding: `path:line` on the new side of the diff (or "no line"), criterion, tier, evidence, fix. Verify each one against the code before reporting it. Report "no findings" per item when there are none. Leave out taste, wording and theoretical edge cases that cost nothing in the grade, the demo, a documented rule or an acceptance criterion.
 - **Bug review:** invoke the built-in `code-review` skill with args `high <pr-number>` in PR mode, or `high <branch>` for a local branch, so both reviews look at the same code. That skill reviews the whole PR, so use it for a full review only; in a follow-up review send the Agent call described at the end of this item instead, with the scope's diff. No `--comment`: its findings are posted with the rest in step 5. Where that skill is not available (some CI runners), send a second Agent call with the same model and effort instead, brief: "Find every correctness bug this diff adds or re-exposes: wrong conditions, null handling, transactions, concurrency, edge cases. Each: `path:line`, failure scenario, fix."
 

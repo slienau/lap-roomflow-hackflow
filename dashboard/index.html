@@ -6,11 +6,97 @@
     <title>RoomFlow dashboard</title>
   </head>
   <body>
-    <main id="app">
-      <h1>RoomFlow dashboard</h1>
-      <p>Placeholder: checks the path browser → Nginx → gateway → catalog-service.</p>
-      <div id="status">Calling <code>/api/docs/catalog</code> …</div>
-    </main>
+    <div class="app">
+      <nav class="sidebar" aria-label="Sections">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 8c2-3 14-3 16 0" /><path d="M4 12h16" /><path d="M4 16h16" /><path d="M6 20h12" /></svg>
+          </span>
+          <span>
+            <span class="brand-name">RoomFlow</span>
+            <span class="brand-sub">Campus Rooms</span>
+          </span>
+        </div>
+        <div class="nav">
+          <div class="nav-heading">Dashboard</div>
+          <a class="nav-link is-current" href="#overview" aria-current="true">Overview</a>
+          <a class="nav-link" href="#occupancy">Live Occupancy</a>
+          <a class="nav-link" href="#bookings-per-day">Bookings</a>
+          <a class="nav-link" href="#booked-vs-used">Booked vs Used</a>
+        </div>
+        <div class="sidebar-note">
+          <div class="greeting" id="greeting"></div>
+        </div>
+        <div class="sidebar-status">
+          <div id="refresh-note"></div>
+          <div id="timezone-note"></div>
+        </div>
+      </nav>
+
+      <main class="content" id="overview">
+        <header class="page-header">
+          <div>
+            <h1>Overview</h1>
+            <p class="subtitle">Campus utilisation at a glance</p>
+          </div>
+          <div class="filter">
+            <span class="filter-summary" id="filter-summary"></span>
+            <button type="button" class="filter-button" id="filter-button" aria-expanded="false" aria-controls="filter-panel">
+              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16" /><path d="M7 12h10" /><path d="M10 18h4" /></svg>
+              Filter
+              <span class="filter-count" id="filter-count" hidden></span>
+            </button>
+            <div class="filter-panel" id="filter-panel" hidden>
+              <div>
+                <div class="filter-group-title">Building <span>Whole page</span></div>
+                <div class="chips" id="building-choices"></div>
+              </div>
+              <div class="filter-actions">
+                <button type="button" class="link-button" id="filter-reset">Reset</button>
+                <button type="button" class="primary-button" id="filter-done">Done</button>
+              </div>
+            </div>
+          </div>
+        </header>
+
+        <div class="banner" id="banner" role="status" hidden></div>
+
+        <section class="card" id="kpis" aria-label="Key figures">
+          <p class="placeholder" id="kpis-probe">Key figures appear here.</p>
+        </section>
+
+        <div class="row">
+          <section class="card card-wide" id="occupancy">
+            <div class="card-header">
+              <h2>Live Occupancy</h2>
+              <span class="live-pill"><span class="live-dot" aria-hidden="true"></span><strong>Live</strong>Last Updated<strong id="last-updated">–</strong></span>
+            </div>
+            <p class="placeholder">Room occupancy appears here.</p>
+          </section>
+          <div class="column">
+            <section class="card" id="bookings-per-day">
+              <div class="card-header"><h2>Bookings Over Time</h2></div>
+              <p class="placeholder">Bookings created per day appear here.</p>
+            </section>
+            <section class="card" id="top-rooms">
+              <div class="card-header"><h2>Top Rooms</h2></div>
+              <p class="placeholder">The most booked rooms appear here.</p>
+            </section>
+          </div>
+        </div>
+
+        <div class="row">
+          <section class="card card-wide" id="booked-vs-used">
+            <div class="card-header"><h2>Booked vs Used</h2></div>
+            <p class="placeholder">Booked and used hours per room appear here.</p>
+          </section>
+          <section class="card" id="recent-bookings">
+            <div class="card-header"><h2>Recent Bookings</h2></div>
+            <p class="placeholder">Recent bookings appear here.</p>
+          </section>
+        </div>
+      </main>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
