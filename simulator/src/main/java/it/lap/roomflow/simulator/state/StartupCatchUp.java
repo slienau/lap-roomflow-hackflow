@@ -43,7 +43,8 @@ public class StartupCatchUp {
         checkCaughtUp();
     }
 
-    void processed(TopicPartition partition, long offset) {
+    /** Called for every record that was applied or dead-lettered. */
+    public void processed(TopicPartition partition, long offset) {
         pending.computeIfPresent(partition, (p, last) -> offset >= last ? null : last);
         checkCaughtUp();
     }

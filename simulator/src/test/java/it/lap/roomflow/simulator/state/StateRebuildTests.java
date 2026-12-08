@@ -1,6 +1,7 @@
 package it.lap.roomflow.simulator.state;
 
 import it.lap.roomflow.simulator.SimulatorApplication;
+import it.lap.roomflow.simulator.TestcontainersConfiguration;
 import org.apache.kafka.clients.producer.KafkaProducer;
 import org.apache.kafka.clients.producer.ProducerConfig;
 import org.apache.kafka.clients.producer.ProducerRecord;
@@ -15,6 +16,8 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.kafka.KafkaContainer;
 
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -32,8 +35,10 @@ class StateRebuildTests {
     private static final String BOOKING_ID = "7a2b9c4d-1e3f-4a5b-8c6d-9e0f1a2b3c4d";
     private static final Duration TIMEOUT = Duration.ofSeconds(30);
 
+    // Own container instead of the TestcontainersConfiguration bean: the broker must outlive both
+    // application contexts, as it does across a real restart.
     @Container
-    static final KafkaContainer kafka = new KafkaContainer("apache/kafka:4.4.0");
+    static final KafkaContainer kafka = new KafkaContainer(TestcontainersConfiguration.KAFKA_IMAGE);
 
     private static KafkaProducer<String, String> producer;
 
@@ -97,9 +102,11 @@ class StateRebuildTests {
         }
     }
 
-    static ConfigurableApplicationContext startSimulator(KafkaContainer kafka) {
-        return new SpringApplicationBuilder(SimulatorApplication.class)
-                // Command-line args, because default properties would lose against application.yaml.
-                .run("--spring.kafka.bootstrap-servers=" + kafka.getBootstrapServers(), "--server.port=0");
+    static ConfigurableApplicationContext startSimulator(KafkaContainer kafka, String... extraArgs) {
+        List<String> args = new ArrayList<>(List.of(
+                "--spring.kafka.bootstrap-servers=" + kafka.getBootstrapServers(), "--server.port=0"));
+        args.addAll(List.of(extraArgs));
+        // Command-line args, because default properties would lose against application.yaml.
+        return new SpringApplicationBuilder(SimulatorApplication.class).run(args.toArray(String[]::new));
     }
 }

@@ -10,11 +10,14 @@ import org.testcontainers.kafka.KafkaContainer;
  * {@link ServiceConnection} points Spring Kafka at this container.
  */
 @TestConfiguration(proxyBeanMethods = false)
-class TestcontainersConfiguration {
+public class TestcontainersConfiguration {
+
+    /** Same tag as docker-compose.yml; also used by tests that start their own broker. */
+    public static final String KAFKA_IMAGE = "apache/kafka:4.4.0";
 
     @Bean
     @ServiceConnection
     KafkaContainer kafkaContainer() {
-        return new KafkaContainer("apache/kafka:4.4.0");
+        return new KafkaContainer(KAFKA_IMAGE);
     }
 }
