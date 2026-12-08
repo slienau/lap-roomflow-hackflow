@@ -50,6 +50,15 @@ Consumes:
 
 Capacity changes (`ROOM_UPDATED`) do not touch existing bookings; they only affect new requests.
 
+Room replica details (decided in #16; the project skill `kafka-consumer` describes the pattern):
+
+- Every event carries the full room snapshot, so `ROOM_CREATED`, `ROOM_UPDATED` and `ROOM_DELETED` all upsert the row; `ROOM_DELETED` also sets `deleted = true`. A `ROOM_DELETED` for a room the replica has never seen still creates the row, marked deleted. Rows are never removed.
+- `updated_at` is the event's `timestamp`. An event older than the stored `updated_at` is marked processed but changes nothing; so is a non-delete event with the same timestamp as a stored deletion, because events with equal timestamps have no order and a deletion is final. Per-room ordering ([consumer rule 5](../events.md#consumer-rules)) normally rules that out; the check protects against a record replayed by hand from `catalog.rooms.DLT`, which could otherwise make a deleted room bookable again.
+- `type` is an enum of the specification's three room types (`LECTURE`, `LAB`, `MEETING`). `equipment` is not stored; no booking rule uses it.
+- An unknown `eventType` or `type` fails JSON parsing, so like invalid JSON it goes to `catalog.rooms.DLT` after the first attempt. Booking does not upsert unknown event types, because a new type is a contract change.
+- A missing `eventId`, `eventType`, `timestamp`, `room`, `room.id`, `room.buildingId`, `room.type`, `room.name` or `room.capacity`, a blank `room.name`, or a `room.capacity` below 1 is retried like any other failure and dead-lettered after the 3rd attempt, as [consumer rule 4](../events.md#consumer-rules) requires. A value that cannot be bound (e.g. an `eventId` that is not a UUID or an unparseable `timestamp`) fails parsing and, like invalid JSON, is dead-lettered after the first attempt.
+- The pauses between the 3 attempts are `KAFKA_RETRY_BACKOFF` (default `PT2S`) and five times that, so 2 s and 10 s: a `booking-db` restart does not dead-letter valid events.
+
 ## Check-in and no-show
 
 Decided here because Booking owns the status ([ADR 0005](../adr/0005-check-in-evaluated-by-booking.md)).
@@ -62,7 +71,7 @@ Decided here because Booking owns the status ([ADR 0005](../adr/0005-check-in-ev
 
 ## Configuration
 
-`CHECKIN_WINDOW`, `NO_SHOW_SWEEP_INTERVAL`, `NO_SHOW_GRACE` (see [`architecture.md`](../architecture.md#shared-configuration-variables)), plus datasource and Kafka settings.
+`CHECKIN_WINDOW`, `NO_SHOW_SWEEP_INTERVAL`, `NO_SHOW_GRACE` (see [`architecture.md`](../architecture.md#shared-configuration-variables)), `KAFKA_RETRY_BACKOFF` (first pause between consumer retries, default `PT2S`, [above](#events)), plus datasource and Kafka settings.
 
 ## Acceptance criteria
 

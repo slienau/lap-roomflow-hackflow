@@ -8,7 +8,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * Walking-skeleton listener: logs every record booking consumes, proving the wiring.
- * Replaced by the real consumers (room replica, check-in) in later issues.
+ * {@code catalog.rooms} is consumed by the room replica (#16); this logger goes away with the check-in consumer (#21).
  *
  * <p>It uses its own consumer group, not the service's fixed group from application.yaml:
  * offsets it commits must not make the real consumers skip events they have never processed
@@ -20,7 +20,7 @@ class RoomflowEventLogger {
     private static final Logger log = LoggerFactory.getLogger(RoomflowEventLogger.class);
 
     @KafkaListener(groupId = "${spring.application.name}-skeleton-logger",
-            topics = {"catalog.rooms", "sensors.occupancy"})
+            topics = "sensors.occupancy")
     void onEvent(ConsumerRecord<String, String> record) {
         log.info("Received topic={} partition={} offset={} key={} value={}",
                 record.topic(), record.partition(), record.offset(), record.key(), record.value());
