@@ -1,6 +1,7 @@
 import './style.css'
 import { renderBanner } from './banner.ts'
 import { loadConfig } from './config.ts'
+import { createBuildingFilter } from './filter.ts'
 import { formatTime, greeting } from './format.ts'
 import { startPoller } from './poller.ts'
 import { kpiProbe } from './widgets/kpi-probe.ts'
@@ -31,10 +32,11 @@ async function start(): Promise<void> {
 
   const lastUpdated = element('last-updated')
   let lastSuccess: string | null = null
-  startPoller({
-    widgets: [kpiProbe(element('kpis'), element('kpis-probe'))],
+  const filter = createBuildingFilter(() => poller.pollNow())
+  const poller = startPoller({
+    widgets: [filter.widget, kpiProbe(element('kpis'), element('kpis-probe'))],
     intervalMs: refreshMs,
-    getBuildingId: () => '',
+    getBuildingId: filter.getBuildingId,
     onRound: (failed) => {
       if (failed.length === 0) {
         lastSuccess = formatTime(new Date(), campusTimezone)

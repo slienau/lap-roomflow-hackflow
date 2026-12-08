@@ -194,7 +194,6 @@ h2 {
 }
 
 .card {
-  flex: 2 1 360px;
   min-width: 0;
   padding: 24px;
   background: var(--white);
@@ -202,8 +201,16 @@ h2 {
   border-radius: 12px;
 }
 
-.card-wide {
+.row > .card {
+  flex: 2 1 360px;
+}
+
+.row > .card-wide {
   flex: 3 1 440px;
+}
+
+.column > .card {
+  flex: 1 1 auto;
 }
 
 .card.is-stale {
