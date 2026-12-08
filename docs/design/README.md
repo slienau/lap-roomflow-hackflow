@@ -25,7 +25,7 @@ Status colours: Available `#81B5A0` (occupancy under 50 %, Checked In), Warning 
 - A status colour never stands alone: a number, a word or an icon sits next to it.
 - Titles, labels and status words use Title Case; sentences, captions and the error banner use sentence case.
 - Cards are white on porcelain with a 1 px Silver Mist border and a 12 px radius. No shadows on cards, no gradients.
-- Font: Inter, with tabular figures for numbers. Page title 28 / 700, card title 18 / 600, KPI value 32 / 600, body 15, captions 13.
+- Font: Inter, bundled with the page (`@fontsource-variable/inter`), with slightly tightened tracking and tabular figures for numbers. Page title 28 / 700, card title 18 / 600, KPI value 32 / 600, body 15, captions 13.
 
 ## Layout decisions
 

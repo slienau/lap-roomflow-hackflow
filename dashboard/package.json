@@ -12,5 +12,8 @@
   "devDependencies": {
     "typescript": "7.0.2",
     "vite": "8.4.2"
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "5.3.1"
   }
 }

@@ -1,3 +1,6 @@
+/* Inter is bundled with the page (no request to a font service), so every machine shows the same typeface. */
+@import '@fontsource-variable/inter';
+
 /* Nordic Cyan palette and rules: docs/design/README.md */
 :root {
   --charcoal: #191d20;
@@ -18,8 +21,12 @@
 
 body {
   margin: 0;
-  font-family: Inter, system-ui, sans-serif;
+  font-family: 'Inter Variable', Inter, system-ui, sans-serif;
   font-size: 15px;
+  /* Slightly tighter tracking and two of Inter's alternates: lowercase l with a tail, round punctuation. */
+  letter-spacing: -0.011em;
+  font-feature-settings: 'cv05', 'ss03';
+  -webkit-font-smoothing: antialiased;
   color: var(--charcoal);
   background: var(--porcelain);
 }
