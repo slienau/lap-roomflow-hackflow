@@ -4,7 +4,7 @@
 
 ## Responsibility
 
-Publishes one plausible occupancy reading per existing room every `SIMULATOR_INTERVAL` on `sensors.occupancy`. To be plausible it must know rooms and bookings, which it learns from events ([ADR 0006](../adr/0006-simulator-consumes-events.md)). No REST API besides the actuator health endpoint.
+Publishes one plausible occupancy reading per existing room every `SIMULATOR_INTERVAL` on `sensors.occupancy` (plus, only if the [demo-history stretch](#stretch-demo-history) is built, one-time historical readings). To be plausible it must know rooms and bookings, which it learns from events ([ADR 0006](../adr/0006-simulator-consumes-events.md)). No REST API besides the actuator health endpoint.
 
 ## State
 
@@ -27,7 +27,7 @@ On every start the simulator **seeks both topics to the beginning** and rebuilds
    - Attended: the first reading at or after `start` is ≥ 1, so check-in happens well inside the window; afterwards `round(expectedAttendees × uniform(0.7, 1.0))`, capped at room capacity, varying slightly between ticks.
 4. **Demo override:** a booking title containing `[no-show]` is always a no-show; `[attend]` always attends. This makes demo step 4 deterministic.
 
-Each reading has a fresh `eventId`, `timestamp = now`, key = `roomId` ([`events.md`](../events.md)).
+Each live reading has a fresh `eventId`, `timestamp = now`, key = `roomId` ([`events.md`](../events.md)). Historical readings of the demo-history stretch differ, see below.
 
 ## Configuration
 
@@ -37,7 +37,7 @@ Each reading has a fresh `eventId`, `timestamp = now`, key = `roomId` ([`events.
 
 Empty 7- and 14-day charts make a weak demo. Option, decided at M2 and only if the required demo runs end to end: Booking seeds a few days of past bookings, and the simulator backfills matching historical readings with past timestamps once at first start.
 
-**Decision:** open, taken at M2 ([#31](https://github.com/slienau/lap-roomflow-hackflow/issues/31)). Go only if all three hold: `demo/demo.sh` runs all 6 steps green; the booking owner has time for the seed; the backfill's catch-up time, measured on a clean start, is under 1 minute. Otherwise the fallback from [PLAN.md](../PLAN.md) applies: create bookings early on demo day.
+**Decision:** open, taken at M2 ([#31](https://github.com/slienau/lap-roomflow-hackflow/issues/31)). Go only if all three hold: `demo/demo.sh` runs all 6 steps green; the booking owner has time for the seed; and on a fresh `docker compose up`, **booking and analytics** both catch up with the historical readings within 1 minute, measured by running demo step 4 right after `up`. Otherwise the fallback from [PLAN.md](../PLAN.md) applies: create bookings early on demo day.
 
 What each chart needs ([analytics.md](./analytics.md#computation-rules)):
 
@@ -47,20 +47,23 @@ What each chart needs ([analytics.md](./analytics.md#computation-rules)):
 | Booked vs used, top rooms, utilisation (7 days) | Past non-cancelled bookings, plus readings with `peopleCount ≥ 1` inside them: each adds `SIMULATOR_INTERVAL` of used time. |
 | No-show rate (7 days) | Past bookings with status `CHECKED_IN` or `NO_SHOW`. |
 
-**Booking (seed):** a Flyway migration that inserts past bookings relative to the first start (`now() - interval …`, not fixed dates, so they are never stale) over the last 5–10 days, with statuses already `CHECKED_IN`/`NO_SHOW`, plus one outbox row each, so `BOOKING_CREATED` events with past `createdAt` reach analytics and the simulator. Like catalog's seed, it runs once (Flyway history).
+**Booking (seed):** a Flyway migration that inserts past bookings relative to the first start (`now() - interval …`, not fixed dates, so they are never stale) over the last 5–10 days, with statuses already `CHECKED_IN`/`NO_SHOW` and `[history]` in the title, plus one outbox row each, so `BOOKING_CREATED` events with past `createdAt` reach analytics and the simulator. Like catalog's seed, it runs once (Flyway history). Historical readings arrive after live ones of the same room, so booking must store `room_last_reading` as the maximum (`GREATEST`), never let it go back.
 
-**Simulator (backfill), once caught up and before the first live tick:**
-- Only on a first start, i.e. `sensors.occupancy` is empty (every partition has beginning offset = end offset). After `docker compose down -v` that is true; after a restart it is not, so the backfill never runs twice.
-- For every `CHECKED_IN` booking that has already ended, one reading per `SIMULATOR_INTERVAL` in `[start, end)`, with `timestamp` at that past instant and `peopleCount` from the attended rule above. No zero readings: they change no chart. `NO_SHOW` bookings get no readings.
-- `eventId` is a name-based UUID of (roomId, timestamp), so if the backfill is ever published twice, the consumers' `processed_event` tables drop the copies.
-- Published before the first live reading, so each room's readings stay in timestamp order, which booking's `room_last_reading` relies on.
+**Simulator (historical readings):**
+- Per booking, when the simulator applies a booking with `[history]` in the title, status `CHECKED_IN` and `end` in the past: one reading per `SIMULATOR_INTERVAL` in `[start, end)`, with `timestamp` at that past instant and `peopleCount` from the attended rule above. No zero readings: they change no chart. `NO_SHOW` bookings get no readings. This works whenever the seed arrives, before or after the first live tick, so it does not depend on start order (the simulator does not wait for booking).
+- Only `[history]` bookings: a real booking that already ended got live readings, and backfilling it would count its used time twice.
+- `eventId` is a name-based UUID of (roomId, timestamp). The simulator replays `bookings.events` on every start, so it publishes the same readings again after each restart (also after a crash halfway through); the consumers' `processed_event` tables drop the copies.
 - No contract change: these are ordinary `SENSOR_READING` events.
 
-**Cost and risk:** the readings add up quickly. 12 rooms × 5 days × 2 attended hours = 120 h = 86,400 readings at `PT5S`. Analytics processes them ahead of the live readings in the same partitions, so the live occupancy bars lag until it has caught up. Keep the seed small and measure that delay before deciding. Effort: about half a day for the simulator (backfill and a Testcontainers test), and a few hours for the booking seed.
+**Cost and risk:** the readings add up quickly, and both consumers of `sensors.occupancy` work through them ahead of live readings in the same partition (3 partitions, so every room shares one with seed rooms):
+- Analytics: the live occupancy bars lag.
+- Booking: worse, because no check-in happens until it reaches the live readings. With `CHECKIN_WINDOW=PT1M`, the `[attend]` booking of demo step 4 turns `NO_SHOW` by the fallback (`W + NO_SHOW_GRACE`) about 3 minutes after its start if booking is still behind.
+
+So keep the seed small: about 20,000 readings, e.g. 28 attended hours at `PT5S` (12 rooms × 5 days × 2 hours would already be 86,400). The same volume is published again, and deduplicated, after every simulator restart. Measure the catch-up as in the go criterion before deciding; if it is close, demo.sh can wait for it before step 4. Effort: about half a day for the simulator (historical readings and a Testcontainers test), and a few hours for the booking seed.
 
 ## Acceptance criteria
 
-- [ ] With 12 seed rooms, exactly 12 readings per interval appear on `sensors.occupancy`.
+- [ ] With 12 seed rooms, exactly 12 live readings per interval appear on `sensors.occupancy` (historical readings of the demo-history stretch not counted).
 - [ ] Changing `SIMULATOR_INTERVAL` in `.env` changes the rate without a rebuild.
 - [ ] A new room starts receiving readings within one interval after it is created; a deleted room stops.
 - [ ] Bookings titled `[attend]` end `CHECKED_IN`, bookings titled `[no-show]` end `NO_SHOW`.
