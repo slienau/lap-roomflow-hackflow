@@ -1,6 +1,7 @@
 package it.lap.roomflow.simulator.reading;
 
 import it.lap.roomflow.simulator.SimulatorApplication;
+import it.lap.roomflow.simulator.TestcontainersConfiguration;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.clients.consumer.KafkaConsumer;
@@ -42,7 +43,7 @@ class ReadingPublisherTests {
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     @Container
-    static final KafkaContainer kafka = new KafkaContainer("apache/kafka:4.4.0");
+    static final KafkaContainer kafka = new KafkaContainer(TestcontainersConfiguration.KAFKA_IMAGE);
 
     private static KafkaProducer<String, String> producer;
     private static KafkaConsumer<String, String> readings;

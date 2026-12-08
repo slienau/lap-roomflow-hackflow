@@ -98,6 +98,25 @@ class SimulationStateTests {
         assertThatThrownBy(() -> state.apply(event)).isInstanceOf(InvalidEventException.class);
     }
 
+    @Test
+    void rejectsUnknownEventType() {
+        RoomEvent event = jsonMapper.readValue(contract("room-created.json")
+                .replace("ROOM_CREATED", "ROOM_DELETE"), RoomEvent.class);
+
+        assertThatThrownBy(() -> state.apply(event)).isInstanceOf(InvalidEventException.class);
+    }
+
+    @Test
+    void rejectsValuesOutsideTheContract() {
+        RoomEvent zeroCapacity = jsonMapper.readValue(contract("room-created.json")
+                .replace("\"capacity\": 120", "\"capacity\": 0"), RoomEvent.class);
+        BookingEvent endBeforeStart = jsonMapper.readValue(contract("booking-created.json")
+                .replace("2026-12-09T11:30:00Z", "2026-12-09T09:00:00Z"), BookingEvent.class);
+
+        assertThatThrownBy(() -> state.apply(zeroCapacity)).isInstanceOf(InvalidEventException.class);
+        assertThatThrownBy(() -> state.apply(endBeforeStart)).isInstanceOf(InvalidEventException.class);
+    }
+
     private BookingStatus status() {
         return state.booking(BOOKING_ID).orElseThrow().status();
     }
