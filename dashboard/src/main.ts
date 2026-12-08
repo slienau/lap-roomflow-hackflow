@@ -43,7 +43,8 @@ async function start(): Promise<void> {
     intervalMs: refreshMs,
     getBuildingId: filter.getBuildingId,
     onRound: (failed) => {
-      if (failed.length === 0) {
+      // The time belongs to the analytics data on screen; an outage of another service must not freeze it.
+      if (!failed.includes('analytics')) {
         lastSuccess = formatTime(new Date(), campusTimezone)
         lastUpdated.textContent = lastSuccess
       }
