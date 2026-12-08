@@ -80,12 +80,14 @@ Once the workflow is on `main`, `main` is protected: changes only through a PR, 
 
 This is the repository ruleset **Protect main** (Settings → Rules → Rulesets), applying to the default branch with no bypass, admins included:
 
-- pull request required, 0 approvals;
-- required checks, from GitHub Actions: `Maven verify (all services)`, `Dashboard build`, `Compose config` (the job `name`s in `.github/workflows/ci.yml`; renaming a job means updating the ruleset in the same change, or every PR stays blocked);
+- pull request required, 0 approvals (the Copilot-only setting "extra approval for unattributed changes" is on by default but has no effect at 0 approvals);
+- required checks, from GitHub Actions: `Maven verify (all services)`, `Dashboard build`, `Compose config` (the job `name`s in `.github/workflows/ci.yml`);
 - the branch need not be up to date with `main` before merging;
 - no force pushes, no deletion.
 
-Rulesets on a private repository need a paid GitHub plan, so the repository is public.
+**Renaming a CI job.** The ruleset lives in GitHub, not in the repo, and only the repo admin (slienau) can edit it. A PR that renames a job never reports the old check name, so it would wait forever. Order: the admin first removes the old name from the required checks, the rename PR is merged, then the admin adds the new name. In between, that check is not enforced.
+
+The repository is private. Rulesets on a private repository need GitHub Pro, which the owner's account has through the GitHub Student Developer Pack.
 
 ## OpenAPI export
 
