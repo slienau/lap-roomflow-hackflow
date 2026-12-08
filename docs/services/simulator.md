@@ -12,6 +12,10 @@ In memory only: rooms (id, capacity, deleted) from `catalog.rooms` and bookings 
 
 On every start the simulator **seeks both topics to the beginning** and rebuilds this state (fixed consumer group `sensor-simulator`, seek on partition assignment). It starts publishing once it has caught up to the end offsets at startup.
 
+- Caught up means: every partition assigned at startup has been read up to the end offset it had at assignment time. A record that fails and goes to the dead-letter topic also counts as read, so an invalid last record cannot keep the simulator from publishing.
+- Because the simulator re-reads everything on every start, an invalid record that stays on a topic is dead-lettered again after each restart. Harmless (the `.DLT` topics are only inspected by humans), but expect repeats there.
+- Applying a snapshot twice gives the same state, so no `processed_event` table is needed ([consumer rule 1](../events.md#consumer-rules)).
+
 ## Reading rules (per room, per tick)
 
 1. Deleted rooms get no readings.

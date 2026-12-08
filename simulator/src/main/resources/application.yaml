@@ -11,6 +11,11 @@ spring:
       # Events are JSON strings without type headers (ADR 0009).
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
       value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+    producer:
+      # Readings (#30) and dead letters are plain strings too (ADR 0009).
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      acks: all
 
 management:
   endpoints:
