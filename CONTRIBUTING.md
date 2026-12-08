@@ -67,7 +67,7 @@ docker compose config -q
 docker compose up --build -d && docker compose ps # everything (healthy)
 ```
 
-Then try your change **through the gateway** (`http://localhost:8000/api/...`) or the dashboard, not only in tests, and, once the PR is open, run `/roomflow-review` in Claude Code on your branch ([code-review.md](docs/code-review.md#the-flow)).
+Then try your change **through the gateway** (`http://localhost:8000/api/...`) or the dashboard, not only in tests, Once the PR is ready for review, the **Roomflow review** check reviews it automatically ([code-review.md](docs/code-review.md#the-flow)); run `/roomflow-review` in Claude Code to see its findings earlier.
 
 ### Pull requests
 

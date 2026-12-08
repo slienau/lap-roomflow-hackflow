@@ -1,0 +1,66 @@
+name: roomflow-review
+
+# Runs the project skill /roomflow-review (.claude/skills/roomflow-review) on every
+# non-draft PR and posts its findings as one comment-only review. The check fails
+# only on tier-1 findings (a broken demo step or hand-in item); everything else is
+# a comment for the author and the human reviewer. See docs/code-review.md.
+
+on:
+  pull_request:
+    types: [opened, reopened, ready_for_review, synchronize]
+
+concurrency:
+  group: roomflow-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    name: Roomflow review
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: read
+      id-token: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      ROOMFLOW_REVIEW_RESULT: ${{ runner.temp }}/roomflow-review-result.json
+    steps:
+      - name: Check credentials
+        env:
+          OAUTH: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          if [ -z "$OAUTH" ] && [ -z "$API_KEY" ]; then
+            echo "::error::Set the repository secret CLAUDE_CODE_OAUTH_TOKEN (claude setup-token) or ANTHROPIC_API_KEY."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0   # the skill diffs against origin/<base>
+
+      - uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          github_token: ${{ github.token }}
+          prompt: /roomflow-review ${{ github.event.pull_request.number }}
+          claude_args: |
+            --model opus
+            --allowedTools "Read,Grep,Glob,Write,Agent,Skill,Bash(git fetch *),Bash(git diff *),Bash(git show *),Bash(git log *),Bash(git rev-parse *),Bash(git update-ref *),Bash(gh pr view *),Bash(gh pr diff *),Bash(gh issue view *),Bash(gh issue list *),Bash(gh api *),Bash(python3 *),Bash(jq *)"
+
+      - name: Fail on tier-1 findings
+        run: |
+          if [ ! -f "$ROOMFLOW_REVIEW_RESULT" ]; then
+            echo "::error::The review wrote no result file; see the step above."
+            exit 1
+          fi
+          cat "$ROOMFLOW_REVIEW_RESULT"
+          tier1=$(jq -r '.tier1' "$ROOMFLOW_REVIEW_RESULT")
+          if [ "$tier1" != "0" ]; then
+            echo "::error::$tier1 tier-1 finding(s): a demo step or hand-in item breaks. See the roomflow-review comments on the PR."
+            exit 1
+          fi

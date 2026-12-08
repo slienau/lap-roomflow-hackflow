@@ -76,6 +76,10 @@ Part of the walking skeleton. A GitHub Actions workflow runs on every PR and on 
 - `npm ci && npm run build` for the dashboard;
 - `docker compose config` to validate the compose file.
 
+A second workflow, `.github/workflows/roomflow-review.yml` (check **Roomflow review**), runs the `/roomflow-review` project skill with `anthropics/claude-code-action` on every non-draft PR (opened, ready for review, every push; a newer push cancels the running review). It posts its findings as one comment-only review as `github-actions[bot]` and fails only on tier-1 findings ([code-review.md](../code-review.md#the-flow)). It needs the repository secret `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`, billed to that person's Claude plan) or `ANTHROPIC_API_KEY`; without one the check fails with a message saying so. One run takes several minutes and uses Opus at high effort, so drafts are skipped: open a PR as draft while it is still moving.
+
+It becomes a required check only after the secret is set and the workflow is on `main`: the admin then adds `Roomflow review` to the required checks of the ruleset below. Until then it reports but does not block.
+
 Once the workflow is on `main`, `main` is protected: changes only through a PR with one approving review and green CI, no direct pushes.
 
 This is the repository ruleset **Protect main** (Settings → Rules → Rulesets), applying to the default branch with no bypass, admins included:

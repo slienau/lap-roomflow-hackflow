@@ -31,7 +31,7 @@ How the five of us use Claude Code so that five parallel sessions produce one co
 2. **Plan mode** (Shift+Tab). Check the plan against the acceptance criteria before accepting. For bigger features, `/feature-dev` runs a guided explore → architect → implement → review flow.
 3. **Test first for business rules.** The `tdd` skill works well for the booking rules and consumer idempotency.
 4. **Verify in Docker**, not just with `mvn test`: `docker compose up --build <service>` and call it through the gateway.
-5. **Review:** open the PR, run `/roomflow-review` (rubric, issue and contracts, plus `/code-review high` for bugs; posts its findings on the PR), fix what is real, then request a human reviewer ([code-review.md](./code-review.md)).
+5. **Review:** optionally run `/roomflow-review` locally first (rubric, issue and contracts, plus `/code-review high` for bugs). Open the PR; the **Roomflow review** workflow runs the same skill and posts its findings on the PR. Fix what is real, then request a human reviewer ([code-review.md](./code-review.md)).
 6. `/clear` before the next task. Long sessions drift.
 
 ## Project skills
@@ -44,7 +44,7 @@ Shared skills in `.claude/skills/` make every session reproduce the same pattern
 | `outbox-producer` | Outbox table, relay, key = `roomId`, envelope fields | P1 | catalog's room events |
 | `rest-endpoint` | Controller + Bean Validation + Problem Details advice + springdoc annotations | P1 | catalog's room endpoints |
 | `spring-service` | Dockerfile, healthcheck, env-based config, Flyway, compose entry | P5 | the walking skeleton |
-| `roomflow-review` | Review of a PR against the grading rubric, its issue, the contracts and the demo steps, plus `/code-review high`; posts one review on the PR. `--handin` audits the whole repo and runs `demo/demo.sh` live | P2 | the spec's evaluation section and [code-review.md](./code-review.md) |
+| `roomflow-review` | Review of a PR against the grading rubric, its issue, the contracts and the demo steps, plus `/code-review high`; posts one review on the PR. Runs automatically on every PR (`.github/workflows/roomflow-review.yml`). `--handin` audits the whole repo and runs `demo/demo.sh` live | P2 | the spec's evaluation section and [code-review.md](./code-review.md) |
 
 ## Other useful skills
 

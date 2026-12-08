@@ -42,7 +42,7 @@ Send both in one message.
   > (d) change to `docs/events.md`, `contracts/`, `docs/api.md` or a public endpoint shape when the PR is not labelled `contract-change`;
   > (e) behaviour change without the matching doc change.
   > Each finding: `path:line` on the new side of the diff (or "no line"), criterion, tier, evidence, fix. Verify each one against the code before reporting it. Report "no findings" per item when there are none.
-- **Bug review:** invoke the built-in `code-review` skill with args `high <pr-number>` in PR mode, or `high` for a local branch. No `--comment`: its findings are posted with the rest in step 5.
+- **Bug review:** invoke the built-in `code-review` skill with args `high <pr-number>` in PR mode, or `high` for a local branch. No `--comment`: its findings are posted with the rest in step 5. Where that skill is not available (some CI runners), send a second Agent call with the same model and effort instead, brief: "Find every correctness bug this diff adds or re-exposes: wrong conditions, null handling, transactions, concurrency, edge cases. Each: `path:line`, failure scenario, fix."
 
 ## 4. Merge the findings
 
@@ -65,11 +65,15 @@ With a PR, post everything as **one** review with event `COMMENT`. The human rev
    A finding is already posted when an earlier one names the same problem at the same place, even under a different slug; drop it, and reuse the earlier slug when the problem persists elsewhere. Earlier findings the current code no longer has are listed as resolved. Nothing new and nothing resolved → post nothing and say so in chat.
 2. **Inline comments** for findings on a line in the diff's new side; every other finding goes into the body. Comment text: prefix per rubric.md (`nit:`, `question:`, or none), `**Tier n · <criterion>**`, the problem, the doc link, the fix; a GitHub `suggestion` block for a small, certain fix.
 3. **Body:** starts with `<!-- roomflow-review -->` and `## roomflow-review`, then the summary from step 4, then the findings without a line (each with its fingerprint), then the resolved ones. Link docs as `https://github.com/{owner}/{repo}/blob/main/<path>`.
-4. Write the payload to a file in the scratchpad and post it:
+4. Write the payload to a temporary file (the session's scratchpad, or `$RUNNER_TEMP` in CI) and post it:
    ```bash
    gh api repos/{owner}/{repo}/pulls/<n>/reviews --method POST --input <payload.json>
    ```
    Payload: `{"commit_id": "<headRefOid>", "event": "COMMENT", "body": "...", "comments": [{"path": "...", "line": <n>, "side": "RIGHT", "body": "..."}]}`. A `422` names a line outside the diff: move that finding into the body and post again.
 5. In chat: the counts per tier, the worst finding, and the review URL.
 
-Done when the review is posted (or printed, without a PR) and every finding from both reviews appears in it exactly once.
+## 6. Result for CI
+
+When the environment variable `ROOMFLOW_REVIEW_RESULT` is set (the workflow `.github/workflows/roomflow-review.yml` sets it), write the counts of **all current findings**, including those already posted by earlier runs and still present, to that path: `{"tier1": n, "tier2": n, "tier3": n, "tier4": n, "review_url": "..."}`. The workflow fails the check when `tier1` is not 0.
+
+Done when the review is posted (or printed, without a PR), every finding from both reviews appears in it exactly once, and, in CI, the result file exists.
