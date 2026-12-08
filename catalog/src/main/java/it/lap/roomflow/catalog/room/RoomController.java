@@ -43,7 +43,7 @@ public class RoomController {
     @ApiResponse(responseCode = "200", description = "Matching rooms, sorted by name")
     @ApiResponse(responseCode = "400", description = "A filter has the wrong type", content = @Content(
             mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class),
-            examples = @ExampleObject(name = "invalid filter", value = ProblemExamples.INVALID_ID)))
+            examples = @ExampleObject(name = "invalid filter", value = ProblemExamples.INVALID_FILTER)))
     @GetMapping
     public List<RoomResponse> search(
             @Parameter(description = "Only rooms in this building", example = "00000000-0000-4000-a000-0000000000b1")

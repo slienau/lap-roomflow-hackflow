@@ -1,5 +1,6 @@
 package it.lap.roomflow.catalog.room;
 
+import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 import java.util.UUID;
@@ -21,7 +22,7 @@ public record RoomResponse(
         @Schema(example = "LECTURE")
         RoomType type,
 
-        @Schema(example = "[\"projector\", \"microphone\", \"whiteboard\"]")
+        @ArraySchema(schema = @Schema(example = "projector"))
         List<String> equipment) {
 
     static RoomResponse from(Room room) {

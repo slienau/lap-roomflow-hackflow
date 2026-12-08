@@ -43,6 +43,15 @@ public final class ProblemExamples {
               "code": "BUILDING_NOT_EMPTY"
             }""";
 
+    public static final String INVALID_FILTER = """
+            {
+              "type": "about:blank",
+              "title": "Bad Request",
+              "status": 400,
+              "detail": "Failed to convert 'type' with value: 'KITCHEN'",
+              "instance": "/rooms"
+            }""";
+
     public static final String ROOM_VALIDATION = """
             {
               "type": "about:blank",

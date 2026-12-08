@@ -7,6 +7,10 @@ spring:
     url: ${DB_URL:jdbc:postgresql://catalog-db:5432/catalog}
     username: ${DB_USER:catalog}
     password: ${DB_PASSWORD:}
+  jackson:
+    deserialization:
+      # "capacity": 1.5 is a 400, not silently rounded down to 1.
+      accept-float-as-int: false
   jpa:
     open-in-view: false
     hibernate:

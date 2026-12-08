@@ -107,6 +107,14 @@ class RoomControllerTest {
     }
 
     @Test
+    void rejectsFractionalCapacityInsteadOfRoundingIt() {
+        assertThat(post("/rooms", """
+                { "buildingId": "%s", "name": "Half", "capacity": 1.5, "type": "MEETING" }""".formatted(buildingId)))
+                .hasStatus(HttpStatus.BAD_REQUEST)
+                .bodyJson().extractingPath("$.errors[0].field").isEqualTo("capacity");
+    }
+
+    @Test
     void namesTheFieldWithAnUnknownRoomType() {
         assertThat(post("/rooms", room("Kitchen", 4, "KITCHEN", "[]"))).hasStatus(HttpStatus.BAD_REQUEST)
                 .bodyJson().extractingPath("$.errors[0].field").isEqualTo("type");
