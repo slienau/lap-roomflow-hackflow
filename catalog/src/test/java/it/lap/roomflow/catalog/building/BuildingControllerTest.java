@@ -49,6 +49,18 @@ class BuildingControllerTest {
     }
 
     @Test
+    void locationPointsAtGatewayWhenCalledThroughIt() {
+        MvcTestResult created = mvc.post().uri("/buildings").contentType(MediaType.APPLICATION_JSON)
+                .header("X-Forwarded-Host", "localhost:8000")
+                .header("X-Forwarded-Prefix", "/api")
+                .content("""
+                        { "name": "Gateway Building", "address": "Via Roma 4" }""")
+                .exchange();
+
+        assertThat(created.getResponse().getHeader("Location")).startsWith("http://localhost:8000/api/buildings/");
+    }
+
+    @Test
     void listsEveryInvalidFieldAsProblemDetails() {
         MvcTestResult result = post("/buildings", """
                 { "name": "%s", "address": " " }""".formatted("x".repeat(101)));

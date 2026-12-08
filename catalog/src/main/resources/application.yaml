@@ -20,8 +20,13 @@ spring:
       acks: all
 
 server:
-  # Behind the gateway, Location headers use the client's host and /api prefix (X-Forwarded-* headers).
-  forward-headers-strategy: framework
+  request:
+    header:
+      forwarded:
+        # Behind the gateway, Location headers use the client's host and the /api prefix
+        # (X-Forwarded-Host, X-Forwarded-Prefix, sent by the gateway).
+        strategy: framework
+        use-prefix: true
 
 management:
   endpoints:

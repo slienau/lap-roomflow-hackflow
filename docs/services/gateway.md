@@ -11,6 +11,7 @@ The single synchronous entry point required by the spec: it routes `/api/*` from
 - Spring Cloud Gateway, **Server Web MVC** variant (starter `org.springframework.cloud:spring-cloud-starter-gateway-server-webmvc`). It runs on the servlet stack like every other service, so Spring Security is configured the same way when the Keycloak extension is added. Check the current docs via Context7 before changing routes.
 - Routes and prefix stripping are listed in [`api.md`](../api.md#paths), configured under `spring.cloud.gateway.server.webmvc.routes` with `StripPrefix=1`.
 - Route targets come from env vars (`CATALOG_URL`, `BOOKING_URL`, `ANALYTICS_URL`).
+- `trusted-proxies: ".*"` makes the gateway send `X-Forwarded-Host/-Proto/-Prefix` to the services, so their `Location` headers point at `/api/...` on the gateway. Each service honours them with `server.request.header.forwarded.strategy: framework` and `use-prefix: true` (see the `rest-endpoint` skill).
 - Built as part of the [walking skeleton](./infrastructure.md#walking-skeleton).
 
 ## Acceptance criteria
