@@ -112,6 +112,24 @@ services:
       retries: 10
     restart: unless-stopped
 
+  # --- Spring services (container port 8080, no host ports) --------------------
+
+  catalog-service:
+    build: ./catalog
+    environment:
+      DB_URL: jdbc:postgresql://catalog-db:5432/catalog
+      DB_USER: catalog
+      DB_PASSWORD: ${CATALOG_DB_PASSWORD:-catalog}
+      KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:-broker:9092}
+    depends_on:
+      catalog-db:
+        condition: service_healthy
+      broker:
+        condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
 volumes:
   catalog-db-data:
   booking-db-data:
