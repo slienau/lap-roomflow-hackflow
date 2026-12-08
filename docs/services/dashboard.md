@@ -13,12 +13,13 @@ A single-page app, built in a multi-stage Dockerfile and served by Nginx on port
 - **Refresh:** polls all endpoints every `DASHBOARD_REFRESH_INTERVAL` (default `PT5S`; clamped to the 5 to 10 s the assignment allows). Show a "last updated" time and a non-blocking error banner when a poll fails; the banner names the unavailable service and disappears once it answers again.
 - **Runtime configuration:** a browser cannot read environment variables, so Nginx serves `CAMPUS_TIMEZONE` and `DASHBOARD_REFRESH_INTERVAL` as `/config.json` (a `location` in `nginx/default.conf.template`, filled by the same template mechanism as `GATEWAY_URL`), and the SPA fetches it when it starts. Both variables need a value (the Dockerfile sets defaults), or Nginx does not start. In `npm run dev`, Vite serves the same document from the repository's `.env`.
 - **Building filter:** a *Filter* button opens a panel with one choice per building from `GET /api/buildings` ("All Buildings" + each building; the list is reloaded with every poll). The selected `buildingId` is passed to every analytics call and kept in the URL query.
+- **Room Status filter:** a second group in the same panel (All, Occupied, Free) narrows the Live Occupancy list in the browser; it sends no request and is not kept in the URL. A "No Signal" state for stale readings is planned separately (#72).
 - **Design:** layout, palette and wording follow [`docs/design/`](../design/README.md).
 
 | Element | Endpoint | Visual |
 |---|---|---|
 | KPI tiles: rooms, bookings today, rooms occupied now, no-show rate 7 d | `/api/analytics/kpis` | 4 number tiles |
-| Live occupancy | `/api/analytics/occupancy` | Horizontal bars `peopleCount / capacity`, green < 50 %, amber 50–90 %, red > 90 % |
+| Live occupancy | `/api/analytics/occupancy` | Horizontal bars `peopleCount / capacity`, green < 50 %, amber 50–90 %, red > 90 %; exact percentage on hover, "Nearly Full" tag over 90 %, counters for occupied and free rooms |
 | Bookings over time | `/api/analytics/bookings-per-day?days=14` | Line chart |
 | Booked vs used | `/api/analytics/booked-vs-used?days=7` | Grouped bars per room |
 | Top rooms | `/api/analytics/top-rooms?days=7&limit=5` | Table with utilisation % |
