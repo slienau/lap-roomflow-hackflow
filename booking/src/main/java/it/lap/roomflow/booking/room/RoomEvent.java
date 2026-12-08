@@ -8,7 +8,7 @@ import java.util.UUID;
 /**
  * An event on {@code catalog.rooms} with the fields the replica stores (docs/events.md#event-bodies).
  * Unknown fields such as {@code room.equipment} are ignored. An unknown {@code eventType} or {@code room.type}
- * fails JSON parsing and is dead-lettered without retry.
+ * fails JSON parsing, so it is dead-lettered without retry like any other unparseable record.
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 record RoomEvent(UUID eventId, RoomEventType eventType, Instant timestamp, Room room) {

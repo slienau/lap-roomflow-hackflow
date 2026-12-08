@@ -29,9 +29,9 @@ spring:
 
 roomflow:
   kafka:
-    # Pause between the 3 attempts of a failing record before it goes to <topic>.DLT (docs/events.md, rule 4).
-    # Deliberately no env var: nobody tunes it, and the attempt count is part of the contract.
-    retry-backoff: PT1S
+    # First pause between the 3 attempts of a failing record (then 5x as long) before it goes to <topic>.DLT
+    # (docs/events.md, rule 4). PT2S gives 2 s + 10 s, enough for a booking-db restart.
+    retry-backoff: ${KAFKA_RETRY_BACKOFF:PT2S}
 
 management:
   endpoints:

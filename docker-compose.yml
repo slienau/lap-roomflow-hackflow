@@ -147,6 +147,7 @@ services:
       CHECKIN_WINDOW: ${CHECKIN_WINDOW:-PT15M}
       NO_SHOW_SWEEP_INTERVAL: ${NO_SHOW_SWEEP_INTERVAL:-PT10S}
       NO_SHOW_GRACE: ${NO_SHOW_GRACE:-PT2M}
+      KAFKA_RETRY_BACKOFF: ${KAFKA_RETRY_BACKOFF:-PT2S}
     depends_on:
       booking-db:
         condition: service_healthy

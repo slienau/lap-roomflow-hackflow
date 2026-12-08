@@ -86,6 +86,19 @@ class RoomReplicaServiceTests {
     }
 
     @Test
+    void ignoresStaleReplayAfterDelete() {
+        service.apply(event("room-updated.json"));
+        service.apply(event("room-deleted.json"));
+        // ROOM_CREATED dead-lettered earlier and replayed by hand after the room was deleted.
+        service.apply(event("room-created.json"));
+
+        assertThat(replica().isDeleted()).isTrue();
+        assertThat(replica().getCapacity()).isEqualTo(100);
+        assertThat(replica().getUpdatedAt()).isEqualTo(Instant.parse("2026-12-09T16:00:00Z"));
+        assertThat(processedEventCount()).isEqualTo(3);
+    }
+
+    @Test
     void invalidEventLeavesNoTrace() {
         RoomEvent invalid = event("room-created.json");
         RoomEvent withoutRoom = new RoomEvent(invalid.eventId(), invalid.eventType(), invalid.timestamp(), null);

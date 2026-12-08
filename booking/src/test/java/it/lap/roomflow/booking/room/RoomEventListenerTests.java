@@ -32,10 +32,11 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * The catalog.rooms listener end to end against real Kafka and PostgreSQL: replication, retries and
  * dead letters (docs/events.md#consumer-rules, rule 4). Every test uses its own room id as key, so tests
- * never depend on each other's records on the shared topic.
+ * never depend on each other's records on the shared topic. Short retry pauses keep the retry tests fast;
+ * this class has its own context anyway because of the spies.
  */
 @Import(TestcontainersConfiguration.class)
-@SpringBootTest
+@SpringBootTest(properties = "roomflow.kafka.retry-backoff=PT0.1S")
 class RoomEventListenerTests {
 
     private static final Duration TIMEOUT = Duration.ofSeconds(30);
@@ -53,7 +54,8 @@ class RoomEventListenerTests {
     @Autowired
     private ConsumerFactory<String, String> consumerFactory;
 
-    @Autowired
+    /** Counts parse attempts: a record that is not retried is parsed exactly once. */
+    @MockitoSpyBean
     private JsonMapper jsonMapper;
 
     private Consumer<String, String> deadLetters;
@@ -93,12 +95,13 @@ class RoomEventListenerTests {
         await().atMost(TIMEOUT).until(() -> rooms.findById(roomId).isPresent());
         awaitDeadLetter(roomId);
         assertThat(deadLetteredValues(roomId)).containsExactly("{not json");
+        verify(jsonMapper, times(1)).readValue("{not json", RoomEvent.class);
         // Parsing failed before the service was reached; the valid event behind it was applied once.
         verify(service, times(1)).apply(any());
     }
 
     @Test
-    void deadLettersContractViolationWithoutRetry() throws Exception {
+    void deadLettersUnknownRoomTypeWithoutRetry() throws Exception {
         UUID roomId = UUID.randomUUID();
         String unknownType = ContractExamples.readWithFreshIds("room-created.json", roomId)
                 .replace("\"LECTURE\"", "\"AUDITORIUM\"");
@@ -106,7 +109,24 @@ class RoomEventListenerTests {
         send(roomId, unknownType);
 
         awaitDeadLetter(roomId);
+        verify(jsonMapper, times(1)).readValue(unknownType, RoomEvent.class);
         verify(service, never()).apply(any());
+        assertThat(rooms.findById(roomId)).isEmpty();
+    }
+
+    @Test
+    void retriesContractViolationThreeTimesThenDeadLetters() throws Exception {
+        UUID roomId = UUID.randomUUID();
+        String zeroCapacity = ContractExamples.readWithFreshIds("room-created.json", roomId)
+                .replace("\"capacity\": 120", "\"capacity\": 0");
+        UUID eventId = jsonMapper.readValue(zeroCapacity, RoomEvent.class).eventId();
+
+        send(roomId, zeroCapacity);
+
+        awaitDeadLetter(roomId);
+        // events.md rule 4 exempts only unparseable JSON from retries.
+        verify(service, times(3)).apply(argThat(event -> eventId.equals(event.eventId())));
+        assertThat(deadLetteredValues(roomId)).containsExactly(zeroCapacity);
         assertThat(rooms.findById(roomId)).isEmpty();
     }
 

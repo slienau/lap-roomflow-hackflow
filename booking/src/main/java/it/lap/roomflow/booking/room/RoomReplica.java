@@ -49,6 +49,11 @@ public class RoomReplica {
         this.updatedAt = changedAt;
     }
 
+    /** Whether the stored snapshot is from after {@code timestamp}; false for a row not written yet. */
+    boolean isNewerThan(Instant timestamp) {
+        return updatedAt != null && updatedAt.isAfter(timestamp);
+    }
+
     public UUID getId() {
         return id;
     }

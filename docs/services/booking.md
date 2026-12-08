@@ -53,10 +53,11 @@ Capacity changes (`ROOM_UPDATED`) do not touch existing bookings; they only affe
 Room replica details (decided in #16; the project skill `kafka-consumer` describes the pattern):
 
 - Every event carries the full room snapshot, so `ROOM_CREATED`, `ROOM_UPDATED` and `ROOM_DELETED` all upsert the row; `ROOM_DELETED` also sets `deleted = true`. A `ROOM_DELETED` for a room the replica has never seen still creates the row, marked deleted. Rows are never removed.
-- `updated_at` is the event's `timestamp`. There is no "newer than stored" check: per-room ordering and `processed_event` already make the last applied snapshot the newest ([consumer rule 5](../events.md#consumer-rules)).
+- `updated_at` is the event's `timestamp`. An event older than the stored `updated_at` is marked processed but changes nothing. Per-room ordering ([consumer rule 5](../events.md#consumer-rules)) normally rules that out; the check protects against a record replayed by hand from `catalog.rooms.DLT`, which could otherwise make a deleted room bookable again.
 - `type` is an enum of the specification's three room types (`LECTURE`, `LAB`, `MEETING`). `equipment` is not stored; no booking rule uses it.
-- Contract violations are dead-lettered after the first attempt, like invalid JSON: an unknown `eventType` or `type`, or a missing or invalid `eventId`, `timestamp`, `room.id`, `room.buildingId`, `room.name` or `room.capacity` (≥ 1). Booking does not upsert unknown event types, because a new type is a contract change. *Booking's decision; not yet in [`events.md`](../events.md).*
-- The pause between the 3 attempts is 1 s (`roomflow.kafka.retry-backoff` in `application.yaml`, deliberately not an env var). So a `booking-db` outage longer than about 2 s dead-letters valid events; they have to be replayed from `catalog.rooms.DLT` by hand. *Booking's decision; not yet in [`events.md`](../events.md).*
+- An unknown `eventType` or `type` fails JSON parsing, so like invalid JSON it goes to `catalog.rooms.DLT` after the first attempt. Booking does not upsert unknown event types, because a new type is a contract change.
+- A missing or invalid `eventId`, `timestamp`, `room.id`, `room.buildingId`, `room.name` or `room.capacity` (≥ 1) is retried like any other failure and dead-lettered after the 3rd attempt, as [consumer rule 4](../events.md#consumer-rules) requires.
+- The pauses between the 3 attempts are `KAFKA_RETRY_BACKOFF` (default `PT2S`) and five times that, so 2 s and 10 s: a `booking-db` restart does not dead-letter valid events.
 
 ## Check-in and no-show
 
