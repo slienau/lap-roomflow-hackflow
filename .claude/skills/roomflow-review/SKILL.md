@@ -16,8 +16,10 @@ If the arguments contain `--handin`, follow [handin.md](handin.md) instead of th
 
 ## 1. Pin the target
 
-- A number → PR mode for that PR: `gh pr view <n> --json number,headRefName,headRefOid,baseRefName,body,labels,url`. Fetch its head without checking it out: `git fetch origin pull/<n>/head:refs/roomflow-review/pr-<n>`; read files with `git show refs/roomflow-review/pr-<n>:<path>`.
-- A branch name, or nothing → that branch (default: the current one) against `main`, diff `git diff main...<branch>`. Then look for its PR (`gh pr view <branch>`); if one exists, continue in PR mode for it.
+Diff against `origin/<base>` after `git fetch origin`, never against a local `main`: other worktrees leave it stale, and the diff then carries commits that are not part of the change.
+
+- A number → PR mode for that PR: `gh pr view <n> --json number,headRefName,headRefOid,baseRefName,body,labels,url`. Fetch its head without checking it out: `git fetch origin <baseRefName> pull/<n>/head:refs/roomflow-review/pr-<n>`. Diff: `git diff origin/<baseRefName>...refs/roomflow-review/pr-<n>`; read files with `git show refs/roomflow-review/pr-<n>:<path>`.
+- A branch name, or nothing → that branch (default: the current one). Look for its PR (`gh pr view <branch>`); if one exists, continue in PR mode for it. Otherwise diff `git diff origin/main...<branch>`.
 
 Done when the diff is non-empty and you know whether a PR exists. An empty diff ends the skill with a one-line note.
 
@@ -44,6 +46,7 @@ Send both in one message.
 ## 4. Merge the findings
 
 - Assign each bug from `/code-review` a criterion and tier (rubric.md); drop duplicates, keeping the better-evidenced one.
+- Re-check every `path:line` against the diff hunks (`@@ -a,b +c,d @@`: new-side lines run from `c`). Subagents miscount; a comment on the wrong line misleads the author.
 - Order by tier, then file. Each finding: `path:line`, `Tier n · <criterion>`, what is wrong and why (with the doc that defines the rule), the fix.
 - Add the **summary**: acceptance criteria met / open, demo steps touched and their state, the definition of done from `docs/code-review.md` checked item by item (unknown items marked as unverified).
 
@@ -53,9 +56,14 @@ No PR → print the report in chat and stop.
 
 With a PR, post everything as **one** review with event `COMMENT`. The human reviewer gives the verdict, as `docs/code-review.md` describes.
 
-1. **Dedupe against earlier runs.** Every inline comment ends with a fingerprint `<!-- roomflow-review:<criterion>:<path>:<slug> -->` (slug = 2–4 words naming the problem, stable across runs). Read the existing ones: `gh api --paginate repos/{owner}/{repo}/pulls/<n>/comments --jq '.[].body'`. Drop findings whose fingerprint is already there; list the earlier fingerprints that no longer apply as resolved in the review body.
+1. **Dedupe against earlier runs.** Every finding, inline or in the body, ends with a fingerprint `<!-- roomflow-review:<criterion>:<path or none>:<slug> -->` (slug = 2–4 words naming the problem). Read the earlier ones with their text:
+   ```bash
+   gh api --paginate repos/{owner}/{repo}/pulls/<n>/comments --jq '.[] | select(.body | contains("roomflow-review:")) | {path, line, body}'
+   gh api --paginate repos/{owner}/{repo}/pulls/<n>/reviews --jq '.[] | select(.body | contains("<!-- roomflow-review -->")) | .body'
+   ```
+   A finding is already posted when an earlier one names the same problem at the same place, even under a different slug; drop it, and reuse the earlier slug when the problem persists elsewhere. Earlier findings the current code no longer has are listed as resolved. Nothing new and nothing resolved → post nothing and say so in chat.
 2. **Inline comments** for findings on a line in the diff's new side; every other finding goes into the body. Comment text: prefix per rubric.md (`nit:`, `question:`, or none), `**Tier n · <criterion>**`, the problem, the doc link, the fix; a GitHub `suggestion` block for a small, certain fix.
-3. **Body:** starts with `<!-- roomflow-review -->` and `## roomflow-review`, then the summary from step 4, then the findings without a line, then resolved fingerprints.
+3. **Body:** starts with `<!-- roomflow-review -->` and `## roomflow-review`, then the summary from step 4, then the findings without a line (each with its fingerprint), then the resolved ones. Link docs as `https://github.com/{owner}/{repo}/blob/main/<path>`.
 4. Write the payload to a file in the scratchpad and post it:
    ```bash
    gh api repos/{owner}/{repo}/pulls/<n>/reviews --method POST --input <payload.json>
