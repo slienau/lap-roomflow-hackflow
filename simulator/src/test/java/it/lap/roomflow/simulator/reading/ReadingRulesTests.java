@@ -5,7 +5,6 @@ import it.lap.roomflow.simulator.state.BookingStatus;
 import it.lap.roomflow.simulator.state.Room;
 import org.junit.jupiter.api.Test;
 
-import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.SplittableRandom;
@@ -14,13 +13,14 @@ import java.util.random.RandomGenerator;
 import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class ReadingRulesTests {
 
     private static final Instant NOW = Instant.parse("2026-12-09T10:30:00Z");
     private static final Room ROOM = new Room(UUID.randomUUID(), 50, false);
 
-    private final ReadingRules rules = new ReadingRules(new SimulatorProperties(Duration.ofSeconds(5), 0.2));
+    private final ReadingRules rules = new ReadingRules(new SimulatorProperties(0.2));
 
     @Test
     void emptyRoomIsMostlyZeroWithOccasionalPassersBy() {
@@ -98,6 +98,20 @@ class ReadingRulesTests {
 
         assertThat(rules.peopleCount(ROOM, List.of(booking), booking.start(), new SplittableRandom(5)))
                 .isPositive();
+    }
+
+    @Test
+    void checkedInBookingKeepsAttendingEvenIfItWouldNowBeANoShow() {
+        ReadingRules everyoneNoShow = new ReadingRules(new SimulatorProperties(1.0));
+        Booking booking = booking("Meeting", 20, BookingStatus.CHECKED_IN);
+
+        assertThat(everyoneNoShow.peopleCount(ROOM, List.of(booking), NOW, new SplittableRandom(1))).isPositive();
+    }
+
+    @Test
+    void rejectsNoShowProbabilityOutsideZeroToOne() {
+        assertThatThrownBy(() -> new SimulatorProperties(20))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     private static Booking booking(String title, int expectedAttendees, BookingStatus status) {

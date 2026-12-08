@@ -43,7 +43,8 @@ class ReadingPublisher {
         this.clock = clock;
     }
 
-    @Scheduled(fixedRateString = "${simulator.interval}")
+    // fixedDelay, not fixedRate: after a stall (e.g. broker unreachable) missed ticks are not made up in a burst.
+    @Scheduled(fixedDelayString = "${simulator.interval}")
     void tick() {
         if (!catchUp.isCaughtUp()) {
             log.debug("Not caught up with rooms and bookings yet, skipping tick");
@@ -52,8 +53,13 @@ class ReadingPublisher {
         Instant now = clock.instant();
         List<Room> rooms = state.activeRooms();
         for (Room room : rooms) {
-            int peopleCount = rules.peopleCount(room, state.bookingsOf(room.id()), now, random);
-            publish(SensorReading.of(room.id(), peopleCount, now));
+            try {
+                int peopleCount = rules.peopleCount(room, state.bookingsOf(room.id()), now, random);
+                publish(SensorReading.of(room.id(), peopleCount, now));
+            } catch (RuntimeException e) {
+                // One failing room must not cost the other rooms their reading in this tick.
+                log.warn("Could not publish reading for roomId={}: {}", room.id(), e.getMessage());
+            }
         }
         if (!started) {
             started = true;

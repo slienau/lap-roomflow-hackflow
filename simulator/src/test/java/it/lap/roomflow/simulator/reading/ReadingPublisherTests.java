@@ -26,6 +26,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -87,9 +88,10 @@ class ReadingPublisherTests {
                 .run("--spring.kafka.bootstrap-servers=" + kafka.getBootstrapServers(), "--server.port=0",
                         "--simulator.interval=PT1S")) {
 
-            // Three complete ticks with three readings each.
+            // Three complete ticks with three readings each. The newest tick may still be arriving
+            // (its readings sit on different partitions), so only finished ticks are checked.
             await().atMost(TIMEOUT).until(() -> completeTicks(Set.of(attendRoom, noShowRoom, emptyRoom)) >= 3);
-            Map<Instant, List<JsonNode>> byTick = readingsByTick();
+            Map<Instant, List<JsonNode>> byTick = finishedTicks();
             assertThat(byTick.values()).allSatisfy(tick -> assertThat(tick).hasSize(3));
 
             JsonNode reading = byTick.values().iterator().next().getFirst();
@@ -106,8 +108,9 @@ class ReadingPublisherTests {
             sendRoom("ROOM_CREATED", newRoom, 10);
             sendRoom("ROOM_DELETED", emptyRoom, 30);
             await().atMost(TIMEOUT).until(() -> completeTicks(Set.of(attendRoom, noShowRoom, newRoom)) >= 2);
-            Instant lastTick = readingsByTick().keySet().stream().max(Instant::compareTo).orElseThrow();
-            assertThat(readingsByTick().get(lastTick)).extracting(r -> r.get("roomId").asString())
+            Map<Instant, List<JsonNode>> finished = finishedTicks();
+            Instant lastFinished = finished.keySet().stream().max(Instant::compareTo).orElseThrow();
+            assertThat(finished.get(lastFinished)).extracting(r -> r.get("roomId").asString())
                     .containsExactlyInAnyOrder(attendRoom.toString(), noShowRoom.toString(), newRoom.toString());
         }
     }
@@ -119,6 +122,13 @@ class ReadingPublisherTests {
                 .map(tick -> tick.stream().map(r -> r.get("roomId").asString()).collect(Collectors.toSet()))
                 .filter(expected::equals)
                 .count();
+    }
+
+    /** All ticks except the newest one, which may not have all its readings yet. */
+    private static Map<Instant, List<JsonNode>> finishedTicks() {
+        Map<Instant, List<JsonNode>> ticks = new HashMap<>(readingsByTick());
+        ticks.keySet().stream().max(Instant::compareTo).ifPresent(ticks::remove);
+        return ticks;
     }
 
     private static Map<Instant, List<JsonNode>> readingsByTick() {

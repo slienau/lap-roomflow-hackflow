@@ -40,7 +40,8 @@ public class ReadingRules {
             return random.nextDouble() < PASSER_BY_PROBABILITY ? random.nextInt(1, 3) : 0;
         }
         Booking booking = inProgress.get();
-        if (isNoShow(booking)) {
+        // A checked-in booking has attended, even if NO_SHOW_PROBABILITY changed since (restart with a new .env).
+        if (booking.status() != BookingStatus.CHECKED_IN && isNoShow(booking)) {
             return 0;
         }
         // At least 1, so the first reading after start already triggers the check-in.

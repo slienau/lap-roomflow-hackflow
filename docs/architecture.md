@@ -128,7 +128,7 @@ Only Booking changes a booking's status. Clients may only set `CANCELLED`; `CHEC
 
 | Variable | Default | Used by | Meaning |
 |---|---|---|---|
-| `CHECKIN_WINDOW` | `PT15M` | booking, simulator | Length of the check-in window after a booking's start. Set to `PT1M` for the live demo. |
+| `CHECKIN_WINDOW` | `PT15M` | booking | Length of the check-in window after a booking's start. Set to `PT1M` for the live demo. |
 | `NO_SHOW_SWEEP_INTERVAL` | `PT10S` | booking | How often the no-show scheduler runs. |
 | `NO_SHOW_GRACE` | `PT2M` | booking | How long after a check-in window ends the scheduler waits for a reading before it decides `NO_SHOW` anyway (only matters when no readings arrive). |
 | `SIMULATOR_INTERVAL` | `PT5S` | simulator, analytics | Interval between two readings of the same room. |
