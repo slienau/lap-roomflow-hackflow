@@ -1,0 +1,55 @@
+# Every value a deployment may change comes from an env var: ${VAR:default}.
+# Defaults match docker-compose.yml. Routes as listed in docs/api.md#paths.
+spring:
+  application:
+    name: gateway
+  cloud:
+    gateway:
+      server:
+        webmvc:
+          routes:
+            # Services implement paths without /api: StripPrefix=1 drops it.
+            - id: catalog
+              uri: ${CATALOG_URL:http://catalog-service:8080}
+              predicates:
+                - Path=/api/buildings/**,/api/rooms/**
+              filters:
+                - StripPrefix=1
+            - id: booking
+              uri: ${BOOKING_URL:http://booking-service:8080}
+              predicates:
+                - Path=/api/bookings/**
+              filters:
+                - StripPrefix=1
+            - id: analytics
+              uri: ${ANALYTICS_URL:http://analytics-service:8080}
+              predicates:
+                - Path=/api/analytics/**
+              filters:
+                - StripPrefix=1
+            # OpenAPI: /api/docs/{service} maps to /v3/api-docs. StripPrefix would leave
+            # /docs/{service}, so these routes replace the whole path with SetPath.
+            - id: catalog-docs
+              uri: ${CATALOG_URL:http://catalog-service:8080}
+              predicates:
+                - Path=/api/docs/catalog
+              filters:
+                - SetPath=/v3/api-docs
+            - id: booking-docs
+              uri: ${BOOKING_URL:http://booking-service:8080}
+              predicates:
+                - Path=/api/docs/booking
+              filters:
+                - SetPath=/v3/api-docs
+            - id: analytics-docs
+              uri: ${ANALYTICS_URL:http://analytics-service:8080}
+              predicates:
+                - Path=/api/docs/analytics
+              filters:
+                - SetPath=/v3/api-docs
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health

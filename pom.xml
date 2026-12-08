@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Aggregator only: `./mvnw verify` here builds and tests every service.
+  No shared parent and no shared dependencies; each service folder is a standalone Maven project.
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>it.lap.roomflow</groupId>
+    <artifactId>roomflow</artifactId>
+    <version>0.0.1-SNAPSHOT</version>
+    <packaging>pom</packaging>
+
+    <modules>
+        <module>analytics</module>
+        <module>booking</module>
+        <module>catalog</module>
+        <module>gateway</module>
+        <module>simulator</module>
+    </modules>
+</project>

@@ -2,18 +2,24 @@
 
 A microservice system that lets a university campus manage its rooms, book them, and see how they are actually used. Occupancy sensors (simulated) report how many people are in each room; RoomFlow compares bookings with real usage and shows the result on a live dashboard.
 
-> **Status: planning (Phase 0).** No code yet. This README will be completed for the hand-in (architecture, topics and events, how to run the demo).
+> **Status: walking skeleton (M0).** All containers start and talk to each other; no domain features yet. This README will be completed for the hand-in (architecture, topics and events, how to run the demo).
 
-## Quick start (target)
+## Quick start
+
+Needs Docker (Docker Desktop, OrbStack, …). No `.env` is required: every setting has a default; copy `.env.example` to `.env` to override.
 
 ```bash
-docker compose up --build
+docker compose up --build -d
+docker compose ps          # every container healthy, kafka-init exited 0
 ```
+
+Build and test all services (Java 21, Docker for Testcontainers): `./mvnw verify`.
 
 | URL | What |
 |---|---|
 | http://localhost:8080 | Dashboard |
 | http://localhost:8000/api | API gateway |
+| http://localhost:8090 | Kafka UI (topics, consumer groups, DLTs) |
 | http://localhost:8025 | MailHog (e-mails, extension after M2) |
 | http://localhost:8180 | Keycloak (extension after M2) |
 

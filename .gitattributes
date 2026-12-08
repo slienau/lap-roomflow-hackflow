@@ -1,0 +1,4 @@
+# Shell scripts must keep LF endings, or they break inside Linux containers
+mvnw        text eol=lf
+*.sh        text eol=lf
+*.cmd       text eol=crlf

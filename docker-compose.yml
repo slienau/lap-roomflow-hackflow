@@ -1,0 +1,227 @@
+# RoomFlow: the whole system. `docker compose up --build` starts everything.
+# Every setting is ${VAR:-default}; .env.example documents them all.
+# Only dashboard (8080), gateway (8000) and kafka-ui (8090) publish host ports.
+
+services:
+
+  # --- Kafka -------------------------------------------------------------------
+
+  broker:
+    image: apache/kafka:4.4.0
+    hostname: broker
+    environment:
+      # Single node in KRaft mode: broker and controller in one process.
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://broker:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@broker:9093
+      # Fixed cluster id, so the storage formatted in the kafka-data volume matches on every start.
+      CLUSTER_ID: 5L6g3nShT-eMCtK--X86sw
+      # Topics and consumer offsets live in a named volume, like the databases: the service
+      # databases and the events they were built from survive `docker compose down` together.
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      # One broker, so every internal topic has replication factor 1.
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_SHARE_COORDINATOR_STATE_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_SHARE_COORDINATOR_STATE_TOPIC_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      # Topics come only from kafka-init, so a typo in a topic name fails loudly.
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 > /dev/null 2>&1"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+      start_period: 20s
+    restart: unless-stopped
+
+  kafka-init:
+    image: apache/kafka:4.4.0
+    entrypoint: ["/bin/bash", "/scripts/create-topics.sh"]
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:-broker:9092}
+    volumes:
+      - ./kafka/create-topics.sh:/scripts/create-topics.sh:ro
+    depends_on:
+      broker:
+        condition: service_healthy
+    restart: "no"
+
+  kafka-ui:
+    image: kafbat/kafka-ui:v1.5.1
+    ports:
+      - "8090:8080"
+    environment:
+      KAFKA_CLUSTERS_0_NAME: roomflow
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: ${KAFKA_BOOTSTRAP_SERVERS:-broker:9092}
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/actuator/health > /dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    depends_on:
+      kafka-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  # --- Databases (one per owning service) --------------------------------------
+
+  catalog-db:
+    image: postgres:18.7-alpine
+    environment:
+      POSTGRES_DB: catalog
+      POSTGRES_USER: catalog
+      POSTGRES_PASSWORD: ${CATALOG_DB_PASSWORD:-catalog}
+    volumes:
+      - catalog-db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U catalog -d catalog"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  booking-db:
+    image: postgres:18.7-alpine
+    environment:
+      POSTGRES_DB: booking
+      POSTGRES_USER: booking
+      POSTGRES_PASSWORD: ${BOOKING_DB_PASSWORD:-booking}
+    volumes:
+      - booking-db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U booking -d booking"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  analytics-db:
+    image: postgres:18.7-alpine
+    environment:
+      POSTGRES_DB: analytics
+      POSTGRES_USER: analytics
+      POSTGRES_PASSWORD: ${ANALYTICS_DB_PASSWORD:-analytics}
+    volumes:
+      - analytics-db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U analytics -d analytics"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  # --- Spring services (container port 8080, no host ports) --------------------
+
+  catalog-service:
+    build: ./catalog
+    environment:
+      DB_URL: jdbc:postgresql://catalog-db:5432/catalog
+      DB_USER: catalog
+      DB_PASSWORD: ${CATALOG_DB_PASSWORD:-catalog}
+      KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:-broker:9092}
+    depends_on:
+      catalog-db:
+        condition: service_healthy
+      broker:
+        condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  booking-service:
+    build: ./booking
+    environment:
+      DB_URL: jdbc:postgresql://booking-db:5432/booking
+      DB_USER: booking
+      DB_PASSWORD: ${BOOKING_DB_PASSWORD:-booking}
+      KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:-broker:9092}
+      CHECKIN_WINDOW: ${CHECKIN_WINDOW:-PT15M}
+      NO_SHOW_SWEEP_INTERVAL: ${NO_SHOW_SWEEP_INTERVAL:-PT10S}
+      NO_SHOW_GRACE: ${NO_SHOW_GRACE:-PT2M}
+    depends_on:
+      booking-db:
+        condition: service_healthy
+      broker:
+        condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  analytics-service:
+    build: ./analytics
+    environment:
+      DB_URL: jdbc:postgresql://analytics-db:5432/analytics
+      DB_USER: analytics
+      DB_PASSWORD: ${ANALYTICS_DB_PASSWORD:-analytics}
+      KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:-broker:9092}
+      SIMULATOR_INTERVAL: ${SIMULATOR_INTERVAL:-PT5S}
+      CAMPUS_TIMEZONE: ${CAMPUS_TIMEZONE:-Europe/Berlin}
+    depends_on:
+      analytics-db:
+        condition: service_healthy
+      broker:
+        condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  sensor-simulator:
+    build: ./simulator
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:-broker:9092}
+      SIMULATOR_INTERVAL: ${SIMULATOR_INTERVAL:-PT5S}
+      CHECKIN_WINDOW: ${CHECKIN_WINDOW:-PT15M}
+      NO_SHOW_PROBABILITY: ${NO_SHOW_PROBABILITY:-0.2}
+    depends_on:
+      broker:
+        condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  # --- Entry points (the only host ports besides kafka-ui) ----------------------
+
+  gateway:
+    build: ./gateway
+    ports:
+      - "8000:8080"
+    environment:
+      CATALOG_URL: ${CATALOG_URL:-http://catalog-service:8080}
+      BOOKING_URL: ${BOOKING_URL:-http://booking-service:8080}
+      ANALYTICS_URL: ${ANALYTICS_URL:-http://analytics-service:8080}
+      AUTH_ENABLED: ${AUTH_ENABLED:-false}
+    depends_on:
+      catalog-service:
+        condition: service_healthy
+      booking-service:
+        condition: service_healthy
+      analytics-service:
+        condition: service_healthy
+    restart: unless-stopped
+
+  dashboard:
+    build: ./dashboard
+    ports:
+      - "8080:80"
+    environment:
+      GATEWAY_URL: ${GATEWAY_URL:-http://gateway:8080}
+      CAMPUS_TIMEZONE: ${CAMPUS_TIMEZONE:-Europe/Berlin}
+    depends_on:
+      gateway:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  kafka-data:
+  catalog-db-data:
+  booking-db-data:
+  analytics-db-data:

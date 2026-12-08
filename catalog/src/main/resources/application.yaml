@@ -1,0 +1,26 @@
+# Every value a deployment may change comes from an env var: ${VAR:default}.
+# Defaults match docker-compose.yml; secrets default to empty, never to a real value.
+spring:
+  application:
+    name: catalog-service
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://catalog-db:5432/catalog}
+    username: ${DB_USER:catalog}
+    password: ${DB_PASSWORD:}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate   # Flyway owns the schema
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:broker:9092}
+    producer:
+      # Events are JSON strings without type headers (ADR 0009).
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      acks: all
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
