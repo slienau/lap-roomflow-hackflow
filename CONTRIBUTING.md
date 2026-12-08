@@ -78,7 +78,7 @@ Then try your change **through the gateway** (`http://localhost:8000/api/...`) o
 - **Contract changes** (anything in [`docs/events.md`](docs/events.md), [`contracts/`](contracts/), [`docs/api.md`](docs/api.md), or a public endpoint shape) go into their own PR labelled `contract-change`, reviewed by the owner of every affected service, and announced in the team chat.
 - **Merge with "Squash and merge"**, so `main` has one commit per PR. Delete the branch afterwards.
 
-`main` must always build and start. GitHub can't enforce branch protection on this private repository with a free plan, so the rules "only through a PR", "CI green" and "one approval" are a team agreement: don't push to `main` directly, and don't merge a red PR.
+`main` must always build and start. The repository ruleset **Protect main** enforces this: changes land only through a PR, the three CI checks must pass, and nobody (admins included) can push or force-push to `main` directly ([infrastructure.md](docs/services/infrastructure.md#ci)). The ruleset requires 0 approvals, so the one human review is a team agreement: don't merge without it.
 
 ## Getting help
 

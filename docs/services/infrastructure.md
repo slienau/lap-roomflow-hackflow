@@ -76,7 +76,7 @@ Part of the walking skeleton. A GitHub Actions workflow runs on every PR and on 
 - `npm ci && npm run build` for the dashboard;
 - `docker compose config` to validate the compose file.
 
-`main` takes changes only through a PR with green CI, no direct pushes. This is a team agreement, not enforced: GitHub offers no branch protection or rulesets for private repositories on the free plan ([CONTRIBUTING.md](../../CONTRIBUTING.md#pull-requests)).
+Once the workflow is on `main`, `main` is protected: changes only through a PR, CI must pass, no direct pushes. Human review is agreed, not enforced.
 
 ## OpenAPI export
 
