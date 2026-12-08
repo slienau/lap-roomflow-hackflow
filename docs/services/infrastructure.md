@@ -76,7 +76,18 @@ Part of the walking skeleton. A GitHub Actions workflow runs on every PR and on 
 - `npm ci && npm run build` for the dashboard;
 - `docker compose config` to validate the compose file.
 
-Once the workflow is on `main`, `main` is protected: changes only through a PR, CI must pass, no direct pushes. Human review is agreed, not enforced.
+Once the workflow is on `main`, `main` is protected: changes only through a PR with one approving review and green CI, no direct pushes.
+
+This is the repository ruleset **Protect main** (Settings → Rules → Rulesets), applying to the default branch with no bypass, admins included:
+
+- pull request required, 1 approval from someone other than the author (GitHub does not count an author's own review, and nobody can bypass, so the admin's PRs need a teammate too); stale approvals are not dismissed on new pushes; the Copilot-only setting "extra approval for unattributed changes" is on, so a PR with unattributed Copilot-generated changes needs a second approval;
+- required checks, from GitHub Actions: `Maven verify (all services)`, `Dashboard build`, `Compose config` (the job `name`s in `.github/workflows/ci.yml`);
+- the branch need not be up to date with `main` before merging;
+- no force pushes, no deletion.
+
+**Renaming a CI job.** The ruleset lives in GitHub, not in the repo, and only the repo admin (slienau) can edit it. A PR that renames a job never reports the old check name, so it would wait forever. Order: the admin first removes the old name from the required checks, the rename PR is merged, then the admin adds the new name. In between, that check is not enforced.
+
+**Visibility (temporary).** Rulesets on a private repository need GitHub Pro, so the repository is public for now. The owner (slienau) is applying for Pro through the GitHub Student Developer Pack; once it is active, the repository goes back to private and the ruleset stays. Until then, everything in the repo, including the assignment PDF, is publicly visible.
 
 ## OpenAPI export
 
