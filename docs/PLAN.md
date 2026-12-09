@@ -78,7 +78,7 @@ Times assume 09:00–18:00. Stand-ups (10 min) at **09:00, 13:30, 17:00**; each 
 |---|---|---|
 | 09:00–12:00 | Open [extension](#extensions) issues ([keycloak](./services/keycloak.md), [live-updates](./services/live-updates.md)); optional demo history; more tests; dashboard polish. | |
 | 12:00 | **M3: code freeze.** Only bug fixes after this. | |
-| 12:00–15:00 | README (architecture, topics, events, how to run the demo), OpenAPI export, cleanup. `/roomflow-review --handin` on `main`. | README reviewed by someone who did not write it; `/roomflow-review --handin` shows no red item. |
+| 12:00–15:00 | Final pass over the README ([#126](https://github.com/slienau/lap-roomflow-hackflow/issues/126); the complete version is on `main` since day 2 and every PR keeps it current), OpenAPI export, cleanup. `/roomflow-review --handin` on `main`. | README reviewed by someone who did not write it; `/roomflow-review --handin` shows no red item. |
 | 15:00–17:00 | Demo rehearsal twice on a **clean clone** on a different laptop; timebox to 5 minutes. | **M4:** hand-in. |
 
 ## Working agreement
