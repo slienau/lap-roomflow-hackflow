@@ -334,12 +334,30 @@ class ChartsEndpointsTests {
         mockMvc.perform(get("/analytics/bookings-per-day").param("days", "0"))
                 .andExpect(status().isBadRequest())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
-                .andExpect(jsonPath("$.status").value(400));
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.errors[0].field").value("days"))
+                .andExpect(jsonPath("$.errors[0].message").isNotEmpty());
+
+        mockMvc.perform(get("/analytics/booked-vs-used").param("days", "366"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.errors[0].field").value("days"))
+                .andExpect(jsonPath("$.errors[0].message").isNotEmpty());
 
         mockMvc.perform(get("/analytics/top-rooms").param("limit", "0"))
                 .andExpect(status().isBadRequest())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
-                .andExpect(jsonPath("$.status").value(400));
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.errors[0].field").value("limit"))
+                .andExpect(jsonPath("$.errors[0].message").isNotEmpty());
+
+        mockMvc.perform(get("/analytics/top-rooms").param("limit", "101"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.errors[0].field").value("limit"))
+                .andExpect(jsonPath("$.errors[0].message").isNotEmpty());
 
         mockMvc.perform(get("/analytics/booked-vs-used").param("buildingId", "not-a-uuid"))
                 .andExpect(status().isBadRequest())

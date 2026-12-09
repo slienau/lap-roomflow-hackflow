@@ -21,8 +21,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 class ChartsService {
 
-    private static final int MAX_DAYS = 365;
-    private static final int MAX_LIMIT = 100;
     private static final double SECONDS_PER_HOUR = 3600.0;
 
     private final ChartsQueryRepository repository;
@@ -40,8 +38,6 @@ class ChartsService {
 
     @Transactional(readOnly = true)
     List<BookingsPerDayResponse> getBookingsPerDay(int days, @Nullable UUID buildingId) {
-        validateDays(days);
-
         LocalDate today = ZonedDateTime.ofInstant(clock.instant(), campusTimezone).toLocalDate();
         LocalDate firstDay = today.minusDays(days - 1L);
         Instant windowStart = firstDay.atStartOfDay(campusTimezone).toInstant();
@@ -60,8 +56,6 @@ class ChartsService {
 
     @Transactional(readOnly = true)
     List<BookedVsUsedResponse> getBookedVsUsed(int days, @Nullable UUID buildingId) {
-        validateDays(days);
-
         Instant now = clock.instant();
         Instant windowStart = now.minus(Duration.ofDays(days));
         return repository.findBookedVsUsed(windowStart, now, buildingId);
@@ -69,9 +63,6 @@ class ChartsService {
 
     @Transactional(readOnly = true)
     List<TopRoomResponse> getTopRooms(int days, int limit, @Nullable UUID buildingId) {
-        validateDays(days);
-        validateLimit(limit);
-
         Instant now = clock.instant();
         Instant windowStart = now.minus(Duration.ofDays(days));
         return repository.findTopRooms(windowStart, now, limit, buildingId).stream()
@@ -88,17 +79,5 @@ class ChartsService {
                             utilisation);
                 })
                 .toList();
-    }
-
-    private static void validateDays(int days) {
-        if (days < 1 || days > MAX_DAYS) {
-            throw new IllegalArgumentException("days must be between 1 and " + MAX_DAYS);
-        }
-    }
-
-    private static void validateLimit(int limit) {
-        if (limit < 1 || limit > MAX_LIMIT) {
-            throw new IllegalArgumentException("limit must be between 1 and " + MAX_LIMIT);
-        }
     }
 }

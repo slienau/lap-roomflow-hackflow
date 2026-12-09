@@ -7,6 +7,8 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import java.util.List;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
@@ -42,7 +44,7 @@ class ChartsController {
     })
     List<BookingsPerDayResponse> getBookingsPerDay(
             @Parameter(description = "Number of days to include (1-365)")
-            @RequestParam(defaultValue = "14") int days,
+            @RequestParam(defaultValue = "14") @Min(1) @Max(365) int days,
             @Parameter(description = "Optional building ID filter")
             @RequestParam(required = false) @Nullable UUID buildingId) {
         return service.getBookingsPerDay(days, buildingId);
@@ -59,7 +61,7 @@ class ChartsController {
     })
     List<BookedVsUsedResponse> getBookedVsUsed(
             @Parameter(description = "Lookback window in days (1-365)")
-            @RequestParam(defaultValue = "7") int days,
+            @RequestParam(defaultValue = "7") @Min(1) @Max(365) int days,
             @Parameter(description = "Optional building ID filter")
             @RequestParam(required = false) @Nullable UUID buildingId) {
         return service.getBookedVsUsed(days, buildingId);
@@ -76,9 +78,9 @@ class ChartsController {
     })
     List<TopRoomResponse> getTopRooms(
             @Parameter(description = "Lookback window in days (1-365)")
-            @RequestParam(defaultValue = "7") int days,
+            @RequestParam(defaultValue = "7") @Min(1) @Max(365) int days,
             @Parameter(description = "Maximum number of rooms to return (1-100)")
-            @RequestParam(defaultValue = "5") int limit,
+            @RequestParam(defaultValue = "5") @Min(1) @Max(100) int limit,
             @Parameter(description = "Optional building ID filter")
             @RequestParam(required = false) @Nullable UUID buildingId) {
         return service.getTopRooms(days, limit, buildingId);
