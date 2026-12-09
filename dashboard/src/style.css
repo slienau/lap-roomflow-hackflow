@@ -623,7 +623,8 @@ h2 {
   margin-top: 16px;
 }
 
-.room-list:not(:empty) + .room-list-compact {
+.room-list:not(:empty) + .room-list-compact,
+.room-hint:not([hidden]) ~ .room-list-compact {
   margin-top: 10px;
 }
 

@@ -167,6 +167,7 @@ export function liveOccupancy(getRoomStatus: () => RoomStatus, staleAfterMs: num
   const lists = document.getElementById('rooms') as HTMLElement
   const list = document.getElementById('room-list') as HTMLElement
   const compactList = document.getElementById('room-list-compact') as HTMLElement
+  const hint = document.getElementById('room-list-hint') as HTMLElement
   const empty = document.getElementById('room-list-empty') as HTMLElement
   const countOccupied = document.getElementById('count-occupied') as HTMLElement
   const countFree = document.getElementById('count-free') as HTMLElement
@@ -274,6 +275,8 @@ export function liveOccupancy(getRoomStatus: () => RoomStatus, staleAfterMs: num
     const compactRows = rowsOf(true)
     arrange(list, barRows)
     arrange(compactList, compactRows)
+    // With every room in the compact list, the card has no bar at all; say where they will appear.
+    hint.hidden = !(status === '' && barRows.length === 0 && compactRows.length > 0)
     settle(lists, [...barRows, ...compactRows], before)
     // Rooms that left the answer (deleted, or outside the building) lose their row for good.
     const knownIds = new Set(rooms.map((room) => room.roomId))
