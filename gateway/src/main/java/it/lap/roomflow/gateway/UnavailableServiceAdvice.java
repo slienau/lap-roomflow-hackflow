@@ -11,7 +11,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.client.ResourceAccessException;
 
 /**
- * A service that is down, restarting or not answering is an expected failure, not a bug: the gateway answers
+ * A service that is down or restarting is an expected failure, not a bug: the gateway answers
  * 503 Problem Details instead of 500 (docs/api.md#status-codes). Nginx answers 502 when the gateway itself is down.
  */
 @RestControllerAdvice
