@@ -114,6 +114,6 @@ Spring Boot's scheduler has **one thread** by default, and the outbox relay bloc
 - [ ] With the simulator running, one booking ends `CHECKED_IN` and another `NO_SHOW` (demo step 4).
 - [x] Replaying the same `catalog.rooms` or `sensors.occupancy` event twice changes nothing (test using `contracts/events/`).
 - [ ] `docker compose restart booking-service` during traffic loses no events, and an attended booking whose window ends during the restart still ends `CHECKED_IN`.
-- [ ] A reading and the no-show sweep hitting the same booking at once publish exactly one status event (integration test).
-- [ ] A no-show booking followed back-to-back by an attended one stays `NO_SHOW`.
+- [x] A reading and the no-show sweep hitting the same booking at once publish exactly one status event (integration test).
+- [x] A no-show booking followed back-to-back by an attended one stays `NO_SHOW`.
 
