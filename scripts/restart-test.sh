@@ -5,7 +5,9 @@
 #   3. stopping and starting any single service loses no events: events are created while it is
 #      down, and afterwards every consumer group is back at lag 0 and no dead-letter topic grew
 #   4. booking-service only: an [attend] booking whose check-in window ends while booking-service is
-#      down still ends CHECKED_IN (docs/services/booking.md#acceptance-criteria; needs CHECKIN_WINDOW=PT1M)
+#      down still ends CHECKED_IN (docs/services/booking.md#acceptance-criteria). Needs the running
+#      booking-service to have a CHECKIN_WINDOW of at most 2 minutes written as PTnM or PTnS (e.g. PT1M);
+#      otherwise a SKIP (a FAIL with --strict). At M2: CHECKIN_WINDOW=PT1M scripts/restart-test.sh --strict
 #
 # Usage: scripts/restart-test.sh [--strict] [--fresh-images] [--rounds N] [--skip-clean-start] [service ...]
 #   --strict            for M2 and the hand-in: a missing consumer group, failed test traffic or a
@@ -16,7 +18,7 @@
 #   service ...         services to restart (default: every long-running service in docker-compose.yml)
 # Env: DOWNTIME (s a service stays stopped, default 15), WAIT_TIMEOUT (s to become healthy, default 300),
 #      LAG_TIMEOUT (s for a consumer group to reach lag 0, default 120), GATEWAY (default http://localhost:8000),
-#      CHECKIN_WINDOW (as for docker compose; PT1M enables check 4).
+#      CHECKIN_WINDOW (passed to docker compose on a clean start; PT1M enables check 4).
 # Needs docker compose, curl and jq. Destructive: `down -v` deletes all RoomFlow volumes. Run from the repo root.
 set -euo pipefail
 # Git Bash on Windows rewrites absolute paths like /opt/kafka/bin/... into C:/Program Files/Git/opt/...
@@ -39,7 +41,7 @@ while [ $# -gt 0 ]; do
     --fresh-images) FRESH_IMAGES=true ;;
     --rounds) ROUNDS="$2"; shift ;;
     --skip-clean-start) CLEAN_START=false ;;
-    -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,22p' "$0"; exit 0 ;;
     -*) echo "Unknown option $1" >&2; exit 2 ;;
     *) SERVICES+=("$1") ;;
   esac
@@ -245,11 +247,15 @@ seconds_from_now() {
   date -u -d "+$1 seconds" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -v+"$1"S +%Y-%m-%dT%H:%M:%SZ
 }
 
-# CHECKIN_WINDOW as booking-service gets it from compose, in seconds; empty if it is not a plain PTnM/PTnS.
+# CHECKIN_WINDOW of the running booking-service container, in seconds; empty if it is not a plain PTnM/PTnS.
+# Read from the container, not from `docker compose config`: with --skip-clean-start, `docker compose start`
+# brings back the container with the environment it was created with, whatever the shell says now.
 checkin_window_seconds() {
-  local window
-  window=$(docker compose config --format json 2>/dev/null \
-    | jqr '.services["booking-service"].environment.CHECKIN_WINDOW // empty' 2>/dev/null) || return 0
+  local id window
+  id=$(docker compose ps -q booking-service 2>/dev/null | head -1)
+  [ -n "$id" ] || return 0
+  window=$(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$id" 2>/dev/null \
+    | tr -d '\r' | sed -n 's/^CHECKIN_WINDOW=//p' | head -1) || return 0
   if [[ "$window" =~ ^PT([0-9]+)M$ ]]; then echo $(( BASH_REMATCH[1] * 60 ))
   elif [[ "$window" =~ ^PT([0-9]+)S$ ]]; then echo "${BASH_REMATCH[1]}"
   fi
@@ -267,7 +273,7 @@ prepare_checkin_booking() {
   local window rooms room response
   window=$(checkin_window_seconds)
   if [ -z "$window" ] || [ "$window" -gt 120 ]; then
-    gap "check-in across the restart not tested: run with CHECKIN_WINDOW=PT1M (window is ${window:-unknown} s)"
+    gap "check-in across the restart not tested: booking-service needs CHECKIN_WINDOW=PT1M (a clean start with CHECKIN_WINDOW=PT1M in the shell); its window is ${window:-not PTnM/PTnS} s"
     return
   fi
   rooms=$(curl -fsS --max-time 10 "$GATEWAY/api/rooms" 2>/dev/null \
@@ -277,7 +283,7 @@ prepare_checkin_booking() {
       -d "$(jq -cn --arg r "$room" --arg s "$(seconds_from_now "$BOOKING_LEAD")" --arg e "$(seconds_from_now 900)" \
         '{roomId: $r, organizer: "restart.test@campus.example", title: "restart-test [attend]", start: $s, end: $e, expectedAttendees: 1}')" \
       2>/dev/null) || continue   # e.g. BOOKING_OVERLAP in this room: try the next one
-    CHECKIN_BOOKING=$(jqr '.id // empty' <<< "$response")
+    CHECKIN_BOOKING=$(jqr '.id // empty' <<< "$response" 2>/dev/null) || CHECKIN_BOOKING=""
     CHECKIN_WINDOW_END=$(( $(date -u +%s) + BOOKING_LEAD + window ))
     [ -n "$CHECKIN_BOOKING" ] && break
   done
