@@ -123,10 +123,10 @@ Where the assignment leaves room, the team decided as follows. The binding versi
 - **No-show** is decided by Booking, not by the simulator: once the window has ended and Booking has processed a reading of that room from after the window, so a lagging consumer never marks an attended booking as no-show. If no readings arrive at all, the booking turns `NO_SHOW` after `NO_SHOW_GRACE` ([ADR 0005](docs/adr/0005-check-in-evaluated-by-booking.md)).
 - **Eventual consistency of the room replica:** Booking never calls Catalog. A room created a moment ago reaches Booking's replica through `catalog.rooms` shortly afterwards; until then a booking for it is rejected with `400 UNKNOWN_ROOM`, and the demo script retries. This is the deliberate price of rule 2 above.
 - **Deleting a room** cancels its bookings that have not checked in yet and have not ended (`reason = ROOM_DELETED`); checked-in bookings stay as they are.
-- **Only active bookings block a room:** overlap and capacity are checked against `CONFIRMED` and `CHECKED_IN` bookings. Intervals include their start and exclude their end, so back-to-back bookings are allowed.
+- **Only active bookings block a room:** overlap is checked only against `CONFIRMED` and `CHECKED_IN` bookings, and capacity compares a booking's `expectedAttendees` with the room's capacity. Intervals include their start and exclude their end, so back-to-back bookings are allowed.
 - **The simulator learns rooms and bookings from events** and plans plausible readings: zero outside bookings (with occasional passers-by), 70–100 % of the expected attendees for attended bookings, zero for no-shows. `[attend]` and `[no-show]` in a booking's title force the outcome for the demo ([ADR 0006](docs/adr/0006-simulator-consumes-events.md)).
 - **Analytics numbers** ([GLOSSARY.md](GLOSSARY.md)): bookings per day count created bookings, cancelled ones included; utilisation is occupied time inside non-cancelled bookings divided by booked time, so it never exceeds 100 %; day buckets use `CAMPUS_TIMEZONE`.
-- **Authentication** (extension) happens only at the gateway, and reads are public ([ADR 0007](docs/adr/0007-auth-at-the-gateway.md)).
+- **Authentication** (extension, not built yet): per [ADR 0007](docs/adr/0007-auth-at-the-gateway.md) it happens only at the gateway, with reads public. Until it is built, `AUTH_ENABLED` is `false` and no Keycloak container runs.
 
 ## Verifying it
 
