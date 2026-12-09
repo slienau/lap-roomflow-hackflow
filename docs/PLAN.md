@@ -20,10 +20,10 @@ Extensions carry no explicit weight. They never get priority over a red required
 |---|---|---|---|
 | P1 | Julia | [catalog](./services/catalog.md), [gateway](./services/gateway.md) | Catalog is small; gateway routing is part of the walking skeleton. |
 | P2 | Sebastian | [booking](./services/booking.md) | Critical path, most business rules. Strongest backend dev. |
-| P3 | Niladri | [analytics](./services/analytics.md) | Helps P2 with check-in/no-show tests on day 2 if ahead. |
+| P3 | Niladri | [analytics](./services/analytics.md), [notification](./services/notification.md) | Helps P2 with check-in/no-show tests on day 2 if ahead. |
 | P4 | Magnus | [dashboard + demo script](./services/dashboard.md) | Works against mock JSON until analytics is up. |
 | P5 | Matheus | [infrastructure](./services/infrastructure.md), [simulator](./services/simulator.md) | Owns compose and CI after the skeleton. |
-| _tbd_ | _tbd_ | **Extensions:** [keycloak](./services/keycloak.md), [notification](./services/notification.md) | Starts after M2; assigned then. |
+| _tbd_ | _tbd_ | **Extension:** [keycloak](./services/keycloak.md) | [Notification](./services/notification.md) is owned by P3 (Niladri); keycloak starts after M2. |
 
 Names were assigned after the walking skeleton (M0). Each owner is responsible for their package's acceptance criteria. Anyone may implement in any folder after talking to the owner.
 

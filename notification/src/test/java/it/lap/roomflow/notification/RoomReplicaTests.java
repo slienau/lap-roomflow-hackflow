@@ -7,6 +7,7 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
+import it.lap.roomflow.notification.room.RoomEvent;
 import it.lap.roomflow.notification.room.RoomReplicaService;
 import it.lap.roomflow.notification.room.RoomRepository;
 import java.time.Duration;
@@ -27,6 +28,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.testcontainers.kafka.KafkaContainer;
+import tools.jackson.databind.json.JsonMapper;
 
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest(properties = "roomflow.kafka.retry-backoff=PT0.05S")
@@ -46,6 +48,9 @@ class RoomReplicaTests {
 
     @MockitoSpyBean
     private RoomReplicaService roomReplicaService;
+
+    @MockitoSpyBean
+    private JsonMapper jsonMapper;
 
     @Test
     void createsUpdatesAndDeletesRoomWhilePreservingNameLookup() {
@@ -120,9 +125,86 @@ class RoomReplicaTests {
             assertThat(record.key()).isEqualTo(roomId.toString());
             assertThat(record.value()).isEqualTo(malformedPayload);
         });
+        verify(jsonMapper, times(1)).readValue(malformedPayload, RoomEvent.class);
 
         await().atMost(Duration.ofSeconds(15))
                 .untilAsserted(() -> assertThat(roomRepository.findNameById(roomId)).contains("Valid Room"));
+    }
+
+    @Test
+    void retriesContractViolationThreeTimesThenDeadLetters() {
+        UUID roomId = UUID.randomUUID();
+        UUID invalidEventId = UUID.randomUUID();
+        String invalidPayload = roomJsonWithCapacity(
+                invalidEventId, "ROOM_CREATED", "2026-12-09T08:00:00Z", roomId, "Invalid Room", 0);
+
+        kafkaTemplate.send("catalog.rooms", roomId.toString(), invalidPayload);
+
+        List<ConsumerRecord<String, String>> dltRecords = pollDlt("catalog.rooms.DLT", invalidPayload);
+        assertThat(dltRecords).anySatisfy(record -> {
+            assertThat(record.key()).isEqualTo(roomId.toString());
+            assertThat(record.value()).isEqualTo(invalidPayload);
+        });
+        verify(jsonMapper, times(3)).readValue(invalidPayload, RoomEvent.class);
+        assertThat(countById("processed_event", "event_id", invalidEventId)).isZero();
+        assertThat(countById("room", "id", roomId)).isZero();
+    }
+
+    @Test
+    void deadLettersUnknownEventTypeWithoutRetries() {
+        UUID roomId = UUID.randomUUID();
+        UUID unknownEventId = UUID.randomUUID();
+        String unknownTypePayload = roomJson(
+                unknownEventId, "ROOM_UNKNOWN", "2026-12-09T08:00:00Z", roomId, "Unknown Type Room");
+
+        kafkaTemplate.send("catalog.rooms", roomId.toString(), unknownTypePayload);
+
+        List<ConsumerRecord<String, String>> dltRecords = pollDlt("catalog.rooms.DLT", unknownTypePayload);
+        assertThat(dltRecords).anySatisfy(record -> {
+            assertThat(record.key()).isEqualTo(roomId.toString());
+            assertThat(record.value()).isEqualTo(unknownTypePayload);
+        });
+        verify(jsonMapper, times(1)).readValue(unknownTypePayload, RoomEvent.class);
+        assertThat(countById("processed_event", "event_id", unknownEventId)).isZero();
+    }
+
+    @Test
+    void ignoresStaleRoomEventArrivingAfterNewerOne() {
+        UUID roomId = UUID.randomUUID();
+        UUID newerEventId = UUID.randomUUID();
+        UUID olderEventId = UUID.randomUUID();
+        UUID sentinelEventId = UUID.randomUUID();
+
+        kafkaTemplate.send("catalog.rooms", roomId.toString(),
+                roomJson(newerEventId, "ROOM_UPDATED", "2026-12-09T09:00:00Z", roomId, "Newer Name"));
+
+        await().atMost(Duration.ofSeconds(15))
+                .untilAsserted(() -> assertThat(roomRepository.findNameById(roomId)).contains("Newer Name"));
+
+        kafkaTemplate.send("catalog.rooms", roomId.toString(),
+                roomJson(olderEventId, "ROOM_UPDATED", "2026-12-09T08:00:00Z", roomId, "Older Name"));
+        kafkaTemplate.send("catalog.rooms", roomId.toString(),
+                roomJson(sentinelEventId, "ROOM_CREATED", "2026-12-09T09:05:00Z", UUID.randomUUID(), "Sentinel"));
+
+        await().atMost(Duration.ofSeconds(15))
+                .untilAsserted(() -> assertThat(countById("processed_event", "event_id", sentinelEventId)).isEqualTo(1));
+
+        assertThat(roomRepository.findNameById(roomId)).contains("Newer Name");
+    }
+
+    @Test
+    void createsDeletedRowWhenRoomDeletedArrivesForUnknownRoom() {
+        UUID roomId = UUID.randomUUID();
+        UUID eventId = UUID.randomUUID();
+
+        kafkaTemplate.send("catalog.rooms", roomId.toString(),
+                roomJson(eventId, "ROOM_DELETED", "2026-12-09T09:00:00Z", roomId, "Ghost Room"));
+
+        await().atMost(Duration.ofSeconds(15)).untilAsserted(() -> {
+            assertThat(countById("room", "id", roomId)).isEqualTo(1);
+            assertThat(isRoomDeleted(roomId)).isTrue();
+            assertThat(roomRepository.findNameById(roomId)).contains("Ghost Room");
+        });
     }
 
     @Test
@@ -190,6 +272,11 @@ class RoomReplicaTests {
     }
 
     private static String roomJson(UUID eventId, String eventType, String timestamp, UUID roomId, String name) {
+        return roomJsonWithCapacity(eventId, eventType, timestamp, roomId, name, 20);
+    }
+
+    private static String roomJsonWithCapacity(
+            UUID eventId, String eventType, String timestamp, UUID roomId, String name, int capacity) {
         return """
                 {
                   "eventId": "%s",
@@ -199,11 +286,11 @@ class RoomReplicaTests {
                     "id": "%s",
                     "buildingId": "00000000-0000-4000-a000-0000000000b1",
                     "name": "%s",
-                    "capacity": 20,
+                    "capacity": %d,
                     "type": "MEETING",
                     "equipment": []
                   }
                 }
-                """.formatted(eventId, eventType, timestamp, roomId, name);
+                """.formatted(eventId, eventType, timestamp, roomId, name, capacity);
     }
 }
