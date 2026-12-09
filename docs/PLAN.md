@@ -1,6 +1,6 @@
 # RoomFlow Team Plan
 
-5 people, 3 days, Spring Boot + Kafka. Goal: the full required scope, rock solid. Two extensions (Keycloak at the gateway, Notification + MailHog) form a separate work package that starts only after the required scope is done (M2). SSE live updates are out of scope.
+5 people, 3 days, Spring Boot + Kafka. Goal: the full required scope, rock solid. The assignment's three extensions (Notification + MailHog, Keycloak at the gateway, live dashboard updates) are separate work packages ([Extensions](#extensions)).
 
 ## What is graded
 
@@ -12,7 +12,19 @@
 | Microservice decomposition, Docker Compose deployment | 20 % | [architecture.md](./architecture.md), [infrastructure](./services/infrastructure.md) |
 | Code quality, README, demo | 10 % | README, [demo script](./services/dashboard.md#demo-script) |
 
-Extensions carry no explicit weight. They never get priority over a red required item.
+## Extensions
+
+The assignment lists three extensions for large teams. Each one is its own work package:
+
+| Extension | Work package | Owner |
+|---|---|---|
+| Notification service with MailHog | [notification](./services/notification.md) | P3 (Niladri) |
+| Keycloak authentication at the gateway | [keycloak](./services/keycloak.md) | _tbd_ |
+| Live dashboard updates over Server-Sent Events | [live-updates](./services/live-updates.md) | _tbd_ |
+
+- **Start:** an extension issue can start as soon as the issues it depends on are closed. No milestone has to be reached first.
+- **Priority:** extensions carry no explicit weight. They never get priority over a red required item.
+- **Safety:** an extension must not be able to break the required demo. `AUTH_ENABLED=false` and `LIVE_UPDATES_ENABLED=false` switch Keycloak checks and live updates off.
 
 ## Team and ownership
 
@@ -23,7 +35,7 @@ Extensions carry no explicit weight. They never get priority over a red required
 | P3 | Niladri | [analytics](./services/analytics.md), [notification](./services/notification.md) | Helps P2 with check-in/no-show tests on day 2 if ahead. |
 | P4 | Magnus | [dashboard + demo script](./services/dashboard.md) | Works against mock JSON until analytics is up. |
 | P5 | Matheus | [infrastructure](./services/infrastructure.md), [simulator](./services/simulator.md) | Owns compose and CI after the skeleton. |
-| _tbd_ | _tbd_ | **Extension:** [keycloak](./services/keycloak.md) | [Notification](./services/notification.md) is owned by P3 (Niladri); keycloak starts after M2. |
+| _tbd_ | _tbd_ | **Extensions:** [keycloak](./services/keycloak.md), [live-updates](./services/live-updates.md) | [Notification](./services/notification.md) is owned by P3 (Niladri). Start rule: [Extensions](#extensions). |
 
 Names were assigned after the walking skeleton (M0). Each owner is responsible for their package's acceptance criteria. Anyone may implement in any folder after talking to the owner.
 
@@ -37,7 +49,7 @@ Names were assigned after the walking skeleton (M0). Each owner is responsible f
   - A card moves to *Done* when its issue closes, which the merge of the linked PR does.
 - The board does not do these, so you do them by hand: assigning the issue, moving it to *In progress*, and closing a parent issue. The owner closes the parent issue once its last sub-issue is closed.
 - Milestones: M0–M4 from the timeline below, plus an undated `Extensions` milestone.
-- Labels: one per service (`catalog`, `booking`, `analytics`, `dashboard`, `simulator`, `gateway`, `infra`, `keycloak`, `notification`), plus `extension`, `contract-change`, `bug`, `blocked`.
+- Labels: one per service (`catalog`, `booking`, `analytics`, `dashboard`, `simulator`, `gateway`, `infra`, `keycloak`, `notification`, `live-updates`), plus `extension`, `contract-change`, `bug`, `blocked`.
 - To pick up a sub-issue, assign yourself and move it to *In progress*.
 
 ## Timeline
@@ -58,13 +70,13 @@ Times assume 09:00–18:00. Stand-ups (10 min) at **09:00, 13:30, 17:00**; each 
 |---|---|---|
 | 09:00–13:30 | Check-in/no-show, room-delete cascade, DLT and idempotency tests, analytics KPIs, dashboard on live data. | All required acceptance criteria green per package. |
 | 13:30–17:00 | Demo script, restart tests for every service, fixes. Decide on the demo-history stretch ([simulator](./services/simulator.md#stretch-demo-history)). | |
-| 17:00 | **M2: feature freeze for required scope.** `demo/demo.sh` runs all 6 spec steps on a clean `docker compose up --build`; `/roomflow-review --handin` lists what is still red. | If not green: day 3 morning fixes it before any extension work. |
+| 17:00 | **M2: feature freeze for required scope.** `demo/demo.sh` runs all 6 spec steps on a clean `docker compose up --build`; `/roomflow-review --handin` lists what is still red. | If not green: day 3 morning fixes it first; a red required item comes before extension work. |
 
 ### Day 3: extensions, hardening, hand-in
 
 | When | What | Done when |
 |---|---|---|
-| 09:00–12:00 | Extensions package ([keycloak](./services/keycloak.md), [notification](./services/notification.md)) once M2 is green; optional demo history; more tests; dashboard polish. | |
+| 09:00–12:00 | Open [extension](#extensions) issues ([keycloak](./services/keycloak.md), [live-updates](./services/live-updates.md)); optional demo history; more tests; dashboard polish. | |
 | 12:00 | **M3: code freeze.** Only bug fixes after this. | |
 | 12:00–15:00 | README (architecture, topics, events, how to run the demo), OpenAPI export, cleanup. `/roomflow-review --handin` on `main`. | README reviewed by someone who did not write it; `/roomflow-review --handin` shows no red item. |
 | 15:00–17:00 | Demo rehearsal twice on a **clean clone** on a different laptop; timebox to 5 minutes. | **M4:** hand-in. |
@@ -87,7 +99,7 @@ The full workflow (issues, branches, commits, PRs, merging) is in [CONTRIBUTING.
 | Integration problems discovered late | Walking skeleton first, built together; merge + clean start at every stand-up; CI on every PR. |
 | The skeleton, built by five people, takes too long | One driver, one Claude session; the skeleton stays minimal (no domain code). |
 | Booking (P2) becomes the bottleneck | Booking rules written test-first; P3 helps on day 2; Catalog owner reviews early. |
-| Keycloak eats a day (issuer/hostname, healthchecks) | Moved to the extensions package after M2; `AUTH_ENABLED=false` by default; known gotchas in [keycloak](./services/keycloak.md). |
+| Keycloak eats a day (issuer/hostname, healthchecks) | Its own extension package; `AUTH_ENABLED=false` by default; known gotchas in [keycloak](./services/keycloak.md). |
 | Spring Boot 4 APIs differ from what people (and Claude) remember | Check Spring Kafka, Gateway and Boot APIs through Context7 ([ADR 0002](./adr/0002-spring-boot-for-all-services.md)). |
 | 15-minute check-in window breaks the 5-minute demo | `CHECKIN_WINDOW=PT1M` for the demo; `[attend]`/`[no-show]` title hints. |
 | Empty charts in the demo | Demo-history stretch: no-go at M2 ([simulator](./services/simulator.md#stretch-demo-history)). Create bookings early on demo day. |
@@ -106,8 +118,13 @@ Settled on day 1 (2026-12-08) and written into the linked docs.
 6. `PUT /bookings/{id}` cannot change `roomId` (400). Events are keyed by `roomId`, so a move would put snapshots of one booking on two partitions and break per-booking ordering. To move a booking, cancel it and create a new one ([booking](./services/booking.md)).
 7. The check-in window starts at the booking's start; readings before the start never count ([booking](./services/booking.md#check-in-and-no-show)).
 8. `DELETE /bookings/{id}` cancels the booking; nothing is hard-deleted ([ADR 0008](./adr/0008-delete-booking-means-cancel.md)).
-9. Keycloak and Notification are an extensions package that starts after M2; their containers join compose as they are built, and `AUTH_ENABLED` defaults to `false` until the gateway checks tokens.
+9. Keycloak and Notification are an extensions package that starts after M2 (the M2 gate was dropped on day 2, see 14); their containers join compose as they are built, and `AUTH_ENABLED` defaults to `false` until the gateway checks tokens.
 10. Every service runs as exactly one instance ([architecture](./architecture.md#cross-cutting-conventions)).
 11. The demo script retries `400 UNKNOWN_ROOM` for up to 5 s after creating a room ([dashboard](./services/dashboard.md#demo-script)).
 12. Demo history: no-go at M2; bookings are created early on demo day instead ([simulator](./services/simulator.md#stretch-demo-history)).
 13. Work is tracked in GitHub Issues with a project board ([above](#tracking-work-with-github-issues)).
+
+Settled on day 2 (2026-12-09):
+
+14. An extension issue can start as soon as the issues it depends on are closed; the rule "extensions start only after M2" is dropped. Extensions still never get priority over a red required item ([Extensions](#extensions)).
+15. Live dashboard updates become the third extension: change signals over Server-Sent Events from analytics, with the data still loaded over REST ([ADR 0010](./adr/0010-live-updates-as-change-signals.md), [live-updates](./services/live-updates.md)).
