@@ -48,7 +48,7 @@ Each service folder has a `CLAUDE.md` with its own build, test and log commands.
 5. **Verify locally** (see [Before you open a PR](#before-you-open-a-pr)).
 6. **Open a PR** against `main` (see [Pull requests](#pull-requests)).
 7. **Get one human review** ([code-review.md](docs/code-review.md)), then **you merge** your own PR once CI is green and the review is approved.
-8. Delete the branch, close the Claude session (`/clear` before the next task).
+8. Close the Claude session (`/clear` before the next task). GitHub deletes the remote branch on merge; remove your local branch and worktree.
 
 ### Commits
 
@@ -77,7 +77,7 @@ Then try your change **through the gateway** (`http://localhost:8000/api/...`) o
 - **Body:** what and why in a few lines, how you tested it, anything the reviewer should look at closely, and `Closes #<issue>`.
 - **Draft PRs** are welcome for early feedback; mark *Ready for review* when you want the review.
 - **Contract changes** (anything in [`docs/events.md`](docs/events.md), [`contracts/`](contracts/), [`docs/api.md`](docs/api.md), or a public endpoint shape) go into their own PR labelled `contract-change`, reviewed by the owner of every affected service, and announced in the team chat.
-- **Merge with "Squash and merge"**, so `main` has one commit per PR. Delete the branch afterwards.
+- **Merge with "Squash and merge"**, so `main` has one commit per PR. GitHub deletes the head branch automatically after the merge (repository setting *Automatically delete head branches*).
 
 `main` must always build and start. The repository ruleset **Protect main** enforces this: changes land only through a PR, the three CI checks must pass, and nobody (admins included) can push or force-push to `main` directly ([infrastructure.md](docs/services/infrastructure.md#ci)). The ruleset requires 0 approvals, so the one human review is a team agreement: don't merge without it.
 
