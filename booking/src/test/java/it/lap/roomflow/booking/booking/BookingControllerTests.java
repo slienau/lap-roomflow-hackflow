@@ -205,7 +205,7 @@ class BookingControllerTests extends BookingApiTestSupport {
                 ContractExamples.readWithFreshIds("room-created.json", roomId)).get();
 
         // The replica is filled asynchronously from catalog.rooms; Booking never asks Catalog (spec rule 2).
-        await().atMost(Duration.ofSeconds(30)).until(() -> rooms.existsByIdAndDeletedFalse(roomId));
+        await().atMost(Duration.ofSeconds(30)).until(() -> rooms.existsById(roomId));
 
         assertThat(post(body(roomId, at(10), at(11), 80))).hasStatus(HttpStatus.CREATED);
     }

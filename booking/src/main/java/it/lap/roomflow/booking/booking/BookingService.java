@@ -1,5 +1,6 @@
 package it.lap.roomflow.booking.booking;
 
+import it.lap.roomflow.booking.room.RoomReplica;
 import it.lap.roomflow.booking.room.RoomReplicaRepository;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validator;
@@ -9,6 +10,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -23,6 +25,11 @@ import org.springframework.transaction.annotation.Transactional;
  *
  * <p>Requests are validated here in one pass, Bean Validation included, so a 400 lists every invalid field
  * (docs/api.md#error-body) instead of reporting the clock and replica checks only after the field constraints pass.
+ * Only a valid request is checked against the business rules, in this order, and the first one broken is the 409:
+ * {@code ILLEGAL_STATUS_TRANSITION} (PUT only), {@code CAPACITY_EXCEEDED}, {@code BOOKING_OVERLAP}.
+ *
+ * <p>Creating or changing a booking locks the room's replica row first, so the bookings of one room are checked and
+ * written one request at a time (docs/services/booking.md#api, Concurrency). Lock order is room first, then booking.
  */
 @Service
 public class BookingService {
@@ -87,6 +94,7 @@ public class BookingService {
         validation.startNotPast(start, now);
         validation.roomBookable(request.roomId());
         validation.rejectIfInvalid();
+        checkBusinessRules(validation.room(), start, end, request.expectedAttendees(), null);
 
         Booking booking = bookings.save(new Booking(request.roomId(), request.organizer(), request.title(), start, end,
                 request.expectedAttendees(), now));
@@ -122,6 +130,8 @@ public class BookingService {
         }
         validation.rejectIfInvalid();
         requireConfirmed(booking);
+        // PUT replaces the whole booking, so even an unchanged one must fit the room's current capacity.
+        checkBusinessRules(validation.room(), start, end, request.expectedAttendees(), id);
 
         int changed = bookings.updateConfirmed(id, request.organizer(), request.title(), start, end,
                 request.expectedAttendees(), now);
@@ -141,6 +151,25 @@ public class BookingService {
         }
         log.info("Booking {} cancelled by the user", id);
         return get(id);
+    }
+
+    /**
+     * Capacity, then overlap with every other active booking of the room ({@code bookingId} is the booking being
+     * changed, or null). Runs after {@link Validation#roomBookable} locked the room row: the overlap query is a
+     * statement of its own after the lock, so under READ COMMITTED it sees the booking of a request that held the
+     * lock before and committed.
+     */
+    private void checkBusinessRules(RoomReplica room, Instant start, Instant end, int expectedAttendees,
+            UUID bookingId) {
+        if (expectedAttendees > room.getCapacity()) {
+            throw new CapacityExceededException(room, expectedAttendees);
+        }
+        Optional<Booking> conflicting = bookings.findActiveOverlapping(room.getId(), start, end).stream()
+                .filter(other -> !other.getId().equals(bookingId))
+                .findFirst();
+        if (conflicting.isPresent()) {
+            throw new BookingOverlapException(room, conflicting.get());
+        }
     }
 
     private void requireExists(UUID id) {
@@ -169,6 +198,7 @@ public class BookingService {
 
         private final List<FieldViolation> violations = new ArrayList<>();
         private UUID unknownRoomId;
+        private RoomReplica room;
 
         Validation(Iterable<? extends ConstraintViolation<?>> constraintViolations) {
             constraintViolations.forEach(violation ->
@@ -191,11 +221,23 @@ public class BookingService {
             }
         }
 
+        /** Looks the room up and locks its row until the transaction ends (lock order: room, then booking). */
         void roomBookable(UUID roomId) {
-            if (roomId != null && !rooms.existsByIdAndDeletedFalse(roomId)) {
+            if (roomId == null) {
+                return;
+            }
+            rooms.findBookableForUpdate(roomId).ifPresentOrElse(found -> room = found, () -> {
                 unknownRoomId = roomId;
                 add("roomId", "must be an existing room");
+            });
+        }
+
+        /** The locked room; only after {@link #roomBookable} found it and {@link #rejectIfInvalid} passed. */
+        RoomReplica room() {
+            if (room == null) {
+                throw new IllegalStateException("The room was not looked up");
             }
+            return room;
         }
 
         void rejectIfInvalid() {

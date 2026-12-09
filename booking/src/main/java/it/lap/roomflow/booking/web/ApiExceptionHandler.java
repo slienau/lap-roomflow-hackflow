@@ -1,6 +1,8 @@
 package it.lap.roomflow.booking.web;
 
 import it.lap.roomflow.booking.booking.BookingNotFoundException;
+import it.lap.roomflow.booking.booking.BookingOverlapException;
+import it.lap.roomflow.booking.booking.CapacityExceededException;
 import it.lap.roomflow.booking.booking.FieldViolation;
 import it.lap.roomflow.booking.booking.IllegalStatusTransitionException;
 import it.lap.roomflow.booking.booking.InvalidBookingException;
@@ -114,6 +116,16 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     ProblemDetail handleIllegalStatusTransition(IllegalStatusTransitionException ex, HttpServletRequest request) {
         ProblemDetail problem = problemWithCode(HttpStatus.CONFLICT, "ILLEGAL_STATUS_TRANSITION", ex.getMessage());
         return withInstance(problem, request);
+    }
+
+    @ExceptionHandler
+    ProblemDetail handleCapacityExceeded(CapacityExceededException ex, HttpServletRequest request) {
+        return withInstance(problemWithCode(HttpStatus.CONFLICT, "CAPACITY_EXCEEDED", ex.getMessage()), request);
+    }
+
+    @ExceptionHandler
+    ProblemDetail handleBookingOverlap(BookingOverlapException ex, HttpServletRequest request) {
+        return withInstance(problemWithCode(HttpStatus.CONFLICT, "BOOKING_OVERLAP", ex.getMessage()), request);
     }
 
     /** A 400 listing every invalid field, sorted by field so the order does not depend on the validator. */
