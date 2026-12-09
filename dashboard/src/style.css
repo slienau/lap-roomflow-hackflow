@@ -250,8 +250,76 @@ h2 {
   color: var(--graphite);
 }
 
-#kpis .placeholder {
-  margin: 0;
+/* KPI tiles */
+.kpi-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+}
+
+.kpi-tile {
+  flex: 1 1 200px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 20px;
+  background: var(--white);
+  border: 1px solid var(--mist);
+  border-radius: 12px;
+}
+
+.kpi-row.is-stale .kpi-tile {
+  opacity: 0.7;
+}
+
+.kpi-label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--graphite);
+}
+
+.kpi-value {
+  margin-top: 4px;
+  font-size: 32px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.kpi-sub {
+  min-height: 16px;
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--graphite);
+}
+
+.kpi-icon {
+  flex: 0 0 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--mist);
+  border-radius: 10px;
+  background: var(--porcelain);
+  color: var(--slate);
+}
+
+.kpi-tile.is-highlight {
+  background: var(--cyan);
+  border-color: var(--cyan);
+}
+
+.kpi-tile.is-highlight .kpi-label,
+.kpi-tile.is-highlight .kpi-sub {
+  color: var(--slate);
+}
+
+.kpi-tile.is-highlight .kpi-icon {
+  border-color: var(--white);
+  background: var(--white);
 }
 
 /* Live marker */
@@ -423,4 +491,210 @@ h2 {
   color: var(--white);
   font-size: 14px;
   font-weight: 600;
+}
+
+/* Live Occupancy */
+.occupancy-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 14px;
+  font-size: 13px;
+}
+
+.counters,
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.legend {
+  gap: 12px;
+  color: var(--graphite);
+}
+
+.legend span,
+.counter {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.counter {
+  gap: 8px;
+  padding: 5px 12px;
+  border: 1px solid var(--mist);
+  border-radius: 999px;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.dot.is-occupied {
+  background: var(--slate);
+}
+
+.dot.is-free {
+  border: 1.5px solid var(--graphite);
+}
+
+.swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+.is-low {
+  --level: #81b5a0;
+}
+
+.is-mid {
+  --level: #dcc18b;
+}
+
+.is-high {
+  --level: #ce8d8d;
+}
+
+.swatch,
+.room-bar span {
+  background: var(--level);
+}
+
+.room-list {
+  /* One grid for all rows: the name column is as wide as the longest name plus the tag, so every
+     bar starts at the same place and names never run into the bars. It may shrink on narrow screens. */
+  display: grid;
+  grid-template-columns: 28px minmax(0, max-content) minmax(60px, 1fr) max-content;
+  column-gap: 12px;
+  margin-top: 16px;
+}
+
+.room-list.is-stale {
+  opacity: 0.7;
+}
+
+.room {
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
+  align-items: center;
+  padding: 9px 0;
+  border-top: 1px solid rgba(223, 229, 231, 0.7);
+}
+
+.room-icon {
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--mist);
+  border-radius: 8px;
+  background: var(--porcelain);
+  color: var(--graphite);
+}
+
+.room.is-occupied .room-icon {
+  border-color: var(--slate);
+  background: var(--slate);
+  color: var(--white);
+}
+
+.room .icon-occupied,
+.room.is-occupied .icon-free {
+  display: none;
+}
+
+.room.is-occupied .icon-occupied {
+  display: block;
+}
+
+.room-name {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.room-name [data-part='name'] {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.room-tag {
+  flex: 0 0 auto;
+  padding: 2px 8px;
+  border: 1px solid #ce8d8d;
+  border-radius: 999px;
+  background: #f3e1e1;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.room-tag.is-off {
+  /* Keeps its place while hidden: the bars must not jump each time a room crosses 90 %. */
+  visibility: hidden;
+}
+
+@media (max-width: 700px) {
+  .room-tag.is-off {
+    display: none;
+  }
+}
+
+.room-bar {
+  position: relative;
+  height: 10px;
+  border-radius: 5px;
+  background: var(--porcelain);
+  box-shadow: inset 0 0 0 1px var(--mist);
+  overflow: hidden;
+}
+
+.room-bar span {
+  display: block;
+  height: 100%;
+  border-radius: 5px;
+  transition: width 0.4s ease;
+}
+
+.room-bar::after {
+  /* Slanted dividers split the bar into segments of a round number of people; the widget sets
+     --segment to that share of the room's capacity. */
+  content: '';
+  position: absolute;
+  inset: -2px 0;
+  background: repeating-linear-gradient(
+    to right,
+    transparent 0 calc(var(--segment, 10%) - 1px),
+    rgba(255, 255, 255, 0.6) calc(var(--segment, 10%) - 1px) var(--segment, 10%)
+  );
+  transform: skewX(-24deg);
+}
+
+.room-count {
+  text-align: right;
+  font-size: 17px;
+  color: var(--graphite);
+  font-variant-numeric: tabular-nums;
+}
+
+.room-count strong {
+  color: var(--charcoal);
+  font-weight: 700;
+}
+
+.campus-line {
+  margin: 4px 0 0;
+  font-size: 14px;
+  color: var(--mist);
 }
