@@ -34,7 +34,7 @@ Services implement paths without the `/api` prefix.
 | `404 Not Found` | The resource in the path does not exist. |
 | `409 Conflict` | A business rule rejects the request: booking overlap, capacity exceeded, deleting a building that still has rooms, illegal status transition. |
 | `500` | Bugs only. Never used for expected failures. |
-| `503 Service Unavailable` | Returned by the gateway when the target service is down or restarting (connection refused, host not found). Problem Details body; retry later. (Nginx in front of the gateway answers `502` when the gateway itself is down.) |
+| `503 Service Unavailable` | Returned by the gateway when the target service is down or restarting (connection refused, host not found), or, with auth on, when Keycloak cannot be reached to check a token ([keycloak.md](./services/keycloak.md#how-the-gateway-checks-tokens)). Problem Details body; retry later. (Nginx in front of the gateway answers `502` when the gateway itself is down.) |
 
 ## Error body
 
