@@ -55,12 +55,13 @@ done
 TOPICS=(catalog.rooms bookings.events sensors.occupancy catalog.rooms.DLT bookings.events.DLT sensors.occupancy.DLT)
 DLT_TOPICS=(catalog.rooms.DLT bookings.events.DLT sensors.occupancy.DLT)
 # Fixed consumer groups and the topics they read (docs/events.md#topics); notification joins with the extensions.
-CONSUMER_GROUPS=(booking-service analytics-service sensor-simulator)
+CONSUMER_GROUPS=(booking-service analytics-service sensor-simulator notification-service)
 consumed_topics() {
   case "$1" in
     booking-service) echo "catalog.rooms sensors.occupancy" ;;
     analytics-service) echo "catalog.rooms bookings.events sensors.occupancy" ;;
     sensor-simulator) echo "catalog.rooms bookings.events" ;;
+    notification-service) echo "catalog.rooms bookings.events" ;;
   esac
 }
 ONE_SHOT=(kafka-init)
