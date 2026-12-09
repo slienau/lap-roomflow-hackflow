@@ -12,13 +12,17 @@ Source of truth for Bookings. Enforces overlap and capacity rules against a loca
 
 | Method | Path | Notes |
 |---|---|---|
-| `GET` | `/bookings?roomId=&from=&to=` | Filters optional. `from`/`to` select bookings that **overlap** `[from, to)`. |
-| `POST` | `/bookings` | Body: `roomId`, `organizer`, `title`, `start`, `end`, `expectedAttendees`. Created as `CONFIRMED`. |
+| `GET` | `/bookings?roomId=&from=&to=` | Filters optional. `from`/`to` select bookings that **overlap** `[from, to)`: `end > from` and `start < to`; a single bound applies only its half, and `from ≥ to` matches nothing. Returns bookings of every status, ordered by `start`. |
+| `POST` | `/bookings` | Body: `roomId`, `organizer`, `title`, `start`, `end`, `expectedAttendees`. Created as `CONFIRMED`; 201 with a relative `Location: bookings/{id}`, which resolves against the called URI, so it is also correct through the gateway's `/api` prefix. |
 | `GET` | `/bookings/{id}` | |
-| `PUT` | `/bookings/{id}` | Changes writable fields; rules re-checked against all other active bookings. `roomId` is immutable: a different `roomId` → 400 with a field error (to move a booking, cancel it and create a new one; events are keyed by `roomId`, so a move would split one booking's events across two partitions). Only `CONFIRMED` bookings can be changed. `status` may only be set to `CANCELLED`: that cancels the booking exactly like `DELETE` (`BOOKING_CANCELLED` with `reason = USER`) and ignores every other field in the body. Any other change publishes `BOOKING_UPDATED`. |
-| `DELETE` | `/bookings/{id}` | **Cancels** the booking (status `CANCELLED`, `reason = USER`), returns 204. The record stays for analytics ([ADR 0008](../adr/0008-delete-booking-means-cancel.md)). |
+| `PUT` | `/bookings/{id}` | Changes writable fields; rules re-checked against all other active bookings. `roomId` is immutable: a different `roomId` → 400 with a field error (to move a booking, cancel it and create a new one; events are keyed by `roomId`, so a move would split one booking's events across two partitions). Only `CONFIRMED` bookings can be changed. `status` may only be set to `CANCELLED`: that cancels the booking exactly like `DELETE` (`BOOKING_CANCELLED` with `reason = USER`) and ignores every other field in the body: they need not be present or pass validation, but must still be readable (a malformed UUID, time or number is a 400 with a field error, see below). `status` absent or `CONFIRMED` changes the fields; any other value, including an unknown one, → 400 with a field error on `status`. Any other change publishes `BOOKING_UPDATED`. |
+| `DELETE` | `/bookings/{id}` | **Cancels** the booking (status `CANCELLED`, `reason = USER`), returns 204. The record stays for analytics ([ADR 0008](../adr/0008-delete-booking-means-cancel.md)). Only `CONFIRMED` bookings can be cancelled; cancelling any other, including an already cancelled one, → 409 `ILLEGAL_STATUS_TRANSITION`. |
 
 Validation (400): `organizer` is an e-mail address; `title` non-blank (≤ 200 chars); `start < end`; `start` not more than 1 minute in the past (on `PUT` only checked when `start` changes, so an ongoing booking can still be edited or cancelled); `expectedAttendees ≥ 1`; `roomId` exists and is not deleted in the replica (`UNKNOWN_ROOM`).
+
+Responses carry the fields of `booking` in the booking events ([`contracts/events/booking-created.json`](../../contracts/events/booking-created.json)): `id`, `roomId`, `organizer`, `title`, `start`, `end`, `expectedAttendees`, `status`, `createdAt`.
+
+A 400 for invalid fields lists every invalid field in `errors`, found in one pass: the field constraints, `start < end` (reported on `end`), a past `start`, a changed `roomId` and an unknown or deleted room (on `PUT` only while the booking is `CONFIRMED`; otherwise it gets 409 `ILLEGAL_STATUS_TRANSITION`). If the room is one of them, the problem also carries `code: UNKNOWN_ROOM`. A value that cannot be read (e.g. an unknown `status`, a malformed UUID or time, a fractional or too large number) is a field error on that field; see [`api.md#error-body`](../api.md#error-body) for why it is reported alone.
 
 Business rules (409, see [`api.md`](../api.md) for codes):
 
