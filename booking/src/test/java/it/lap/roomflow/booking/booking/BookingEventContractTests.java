@@ -54,6 +54,15 @@ class BookingEventContractTests {
         assertMatchesExample(event, "booking-cancelled.json");
     }
 
+    @Test
+    void checkedInEventMatchesContractExample() {
+        BookingEvent event = new BookingEvent(UUID.fromString("5d1e8f20-6a4b-4c7d-9e2f-1a3b5c7d9e04"),
+                BookingEventType.BOOKING_CHECKED_IN, Instant.parse("2026-12-09T10:02:30Z"),
+                snapshot(90, BookingStatus.CHECKED_IN), null);
+
+        assertMatchesExample(event, "booking-checked-in.json");
+    }
+
     /** The contract has one BOOKING_CANCELLED example, with {@code reason = USER}; the other reason is the only change. */
     @Test
     void cancelledForDeletedRoomEventMatchesContractExample() {
