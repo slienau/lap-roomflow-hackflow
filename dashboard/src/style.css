@@ -937,3 +937,86 @@ h2 {
   text-align: right;
   white-space: nowrap;
 }
+
+/* Recent Bookings list */
+.booking-list {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+}
+
+.booking-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid rgba(223, 229, 231, 0.7);
+}
+
+.booking-item:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.booking-main {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.booking-title {
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.booking-meta {
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--graphite);
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.booking-badge {
+  flex: 0 0 auto;
+  padding: 2px 10px;
+  border: 1px solid var(--mist);
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.booking-badge.status-confirmed {
+  border-color: var(--cyan);
+  background: var(--cyan);
+  color: var(--charcoal);
+}
+
+.booking-badge.status-checked-in {
+  border-color: #81b5a0;
+  background: #e4f0eb;
+  color: var(--charcoal);
+}
+
+.booking-badge.status-no-show {
+  border-color: #ce8d8d;
+  background: #f3e1e1;
+  color: var(--charcoal);
+}
+
+.booking-badge.status-cancelled {
+  border-color: var(--mist);
+  background: var(--porcelain);
+  color: var(--graphite);
+}
+
+.card-footer {
+  margin-top: 12px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(223, 229, 231, 0.7);
+}

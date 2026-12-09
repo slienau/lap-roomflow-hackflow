@@ -9,6 +9,7 @@ import { bookedVsUsed } from './widgets/booked-vs-used.ts'
 import { bookingsOverTime } from './widgets/bookings-over-time.ts'
 import { kpiTiles } from './widgets/kpis.ts'
 import { liveOccupancy } from './widgets/occupancy.ts'
+import { recentBookings, roomsCatalog } from './widgets/recent-bookings.ts'
 import { topRooms } from './widgets/top-rooms.ts'
 
 function element<T extends HTMLElement>(id: string): T {
@@ -41,18 +42,27 @@ async function start(): Promise<void> {
   const filter = createBuildingFilter(
     () => poller.pollNow(),
     () => occupancy.rerender(),
+    () => bookings.rerender(),
   )
   const occupancy = liveOccupancy(filter.getRoomStatus)
+  const catalog = roomsCatalog(() => bookings.rerender())
+  const bookings = recentBookings({
+    timeZone: campusTimezone,
+    getBookingStatus: filter.getBookingStatus,
+    getRoom: catalog.getRoom,
+  })
   const palette = readPalette()
   applyChartDefaults(palette)
   const poller = startPoller({
     widgets: [
       filter.widget,
+      catalog.widget,
       kpiTiles(filter.describeSelection),
       occupancy.widget,
       bookingsOverTime(palette),
       bookedVsUsed(palette),
       topRooms(),
+      bookings.widget,
     ],
     intervalMs: refreshMs,
     getBuildingId: filter.getBuildingId,

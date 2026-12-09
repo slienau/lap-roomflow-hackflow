@@ -1,0 +1,79 @@
+[
+  {
+    "id": "00000000-0000-4000-a000-000000001001",
+    "roomId": "00000000-0000-4000-a000-000000000101",
+    "organizer": "Prof. Rossi",
+    "title": "Distributed Systems Lecture",
+    "start": "2026-12-09T14:00:00Z",
+    "end": "2026-12-09T16:00:00Z",
+    "expectedAttendees": 95,
+    "status": "CONFIRMED",
+    "createdAt": "2026-12-08T10:15:00Z"
+  },
+  {
+    "id": "00000000-0000-4000-a000-000000001002",
+    "roomId": "00000000-0000-4000-a000-000000000103",
+    "organizer": "Dr. Bianchi",
+    "title": "Compilers Lab Session",
+    "start": "2026-12-09T13:00:00Z",
+    "end": "2026-12-09T15:00:00Z",
+    "expectedAttendees": 26,
+    "status": "CHECKED_IN",
+    "createdAt": "2026-12-08T11:30:00Z"
+  },
+  {
+    "id": "00000000-0000-4000-a000-000000001003",
+    "roomId": "00000000-0000-4000-a000-000000000108",
+    "organizer": "M. Conti",
+    "title": "Architecture Review",
+    "start": "2026-12-09T11:00:00Z",
+    "end": "2026-12-09T12:00:00Z",
+    "expectedAttendees": 5,
+    "status": "CHECKED_IN",
+    "createdAt": "2026-12-08T14:00:00Z"
+  },
+  {
+    "id": "00000000-0000-4000-a000-000000001004",
+    "roomId": "00000000-0000-4000-a000-000000000104",
+    "organizer": "L. Moretti",
+    "title": "Embedded Systems Check-In",
+    "start": "2026-12-09T10:00:00Z",
+    "end": "2026-12-09T11:30:00Z",
+    "expectedAttendees": 12,
+    "status": "NO_SHOW",
+    "createdAt": "2026-12-08T09:45:00Z"
+  },
+  {
+    "id": "00000000-0000-4000-a000-000000001005",
+    "roomId": "00000000-0000-4000-a000-000000000109",
+    "organizer": "E. Ferri",
+    "title": "Thesis Advising",
+    "start": "2026-12-09T09:00:00Z",
+    "end": "2026-12-09T10:00:00Z",
+    "expectedAttendees": 4,
+    "status": "CANCELLED",
+    "createdAt": "2026-12-07T16:20:00Z"
+  },
+  {
+    "id": "00000000-0000-4000-a000-000000001006",
+    "roomId": "00000000-0000-4000-a000-000000000112",
+    "organizer": "S. Romano",
+    "title": "Demo Dry Run",
+    "start": "2026-12-09T16:30:00Z",
+    "end": "2026-12-09T17:30:00Z",
+    "expectedAttendees": 3,
+    "status": "CONFIRMED",
+    "createdAt": "2026-12-09T08:10:00Z"
+  },
+  {
+    "id": "00000000-0000-4000-a000-000000001007",
+    "roomId": "00000000-0000-4000-a000-000000000102",
+    "organizer": "A. De Luca",
+    "title": "Operating Systems Tutorial",
+    "start": "2026-12-08T15:00:00Z",
+    "end": "2026-12-08T16:30:00Z",
+    "expectedAttendees": 40,
+    "status": "NO_SHOW",
+    "createdAt": "2026-12-07T12:00:00Z"
+  }
+]
