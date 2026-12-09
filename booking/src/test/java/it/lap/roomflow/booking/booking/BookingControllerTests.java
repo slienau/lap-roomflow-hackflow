@@ -378,5 +378,7 @@ class BookingControllerTests extends BookingApiTestSupport {
         assertThat(result).bodyJson().extractingPath("$.paths['/bookings']").asMap().containsKeys("get", "post");
         assertThat(result).bodyJson().extractingPath("$.paths['/bookings/{id}']").asMap()
                 .containsKeys("get", "put", "delete");
+        assertThat(result).bodyJson().extractingPath("$.paths['/bookings'].post.responses").asMap()
+                .containsKeys("201", "400", "409");
     }
 }

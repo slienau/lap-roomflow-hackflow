@@ -57,11 +57,18 @@ class BookingController {
     }
 
     @PostMapping
-    @Operation(summary = "Create a booking", description = "The booking is created as CONFIRMED.")
+    @Operation(summary = "Create a booking",
+            description = "The booking is created as CONFIRMED if the room holds expectedAttendees and no other "
+                    + "active booking of the room overlaps it; back-to-back bookings are allowed.")
     @ApiResponse(responseCode = "201",
             description = "Created; Location is the new booking's URI, relative to the request URI")
     @ApiResponse(responseCode = "400",
             description = "Invalid fields, errors lists each; code UNKNOWN_ROOM if the room is unknown or deleted",
+            content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "409",
+            description = "A business rule rejects the booking, checked in this order: code CAPACITY_EXCEEDED if "
+                    + "expectedAttendees exceeds the room's capacity, code BOOKING_OVERLAP if another CONFIRMED or "
+                    + "CHECKED_IN booking of the room overlaps [start, end)",
             content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
     ResponseEntity<BookingResponse> create(@RequestBody BookingRequest request) {
         BookingResponse created = BookingResponse.from(service.create(request));
@@ -85,9 +92,10 @@ class BookingController {
 
     @PutMapping("/{id}")
     @Operation(summary = "Change or cancel a booking",
-            description = "Replaces the writable fields of a CONFIRMED booking. roomId cannot change. "
-                    + "With status CANCELLED, the booking is cancelled like DELETE; every other field may be missing "
-                    + "or invalid, but must still be readable.")
+            description = "Replaces the writable fields of a CONFIRMED booking; capacity and overlap are "
+                    + "checked again, even if only the title changes. roomId cannot change. With status CANCELLED, "
+                    + "the booking is cancelled like DELETE; every other field may be missing or invalid, but must "
+                    + "still be readable.")
     @ApiResponse(responseCode = "200", description = "The changed or cancelled booking")
     @ApiResponse(responseCode = "400",
             description = "Invalid fields, errors lists each (a changed roomId too); code UNKNOWN_ROOM if the room "
@@ -95,7 +103,10 @@ class BookingController {
             content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "404", description = "No booking with this id",
             content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
-    @ApiResponse(responseCode = "409", description = "code ILLEGAL_STATUS_TRANSITION: the booking is not CONFIRMED",
+    @ApiResponse(responseCode = "409",
+            description = "Checked in this order: code ILLEGAL_STATUS_TRANSITION if the booking is not CONFIRMED, "
+                    + "code CAPACITY_EXCEEDED if expectedAttendees exceeds the room's current capacity, code "
+                    + "BOOKING_OVERLAP if another CONFIRMED or CHECKED_IN booking of the room overlaps [start, end)",
             content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
     BookingResponse update(@PathVariable UUID id, @RequestBody BookingUpdateRequest request) {
         // A cancelling PUT ignores every other field (booking.md#api), so the body is validated by the service, not
