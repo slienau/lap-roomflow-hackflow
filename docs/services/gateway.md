@@ -12,6 +12,7 @@ The single synchronous entry point required by the spec: it routes `/api/*` from
 - Routes and prefix stripping are listed in [`api.md`](../api.md#paths), configured under `spring.cloud.gateway.server.webmvc.routes` with `StripPrefix=1`.
 - Route targets come from env vars (`CATALOG_URL`, `BOOKING_URL`, `ANALYTICS_URL`).
 - `trusted-proxies: ".*"` makes the gateway send `X-Forwarded-Host/-Proto/-Prefix` to the services, so their `Location` headers point at `/api/...` on the gateway. Each service honours them with `server.request.header.forwarded.strategy: framework` and `use-prefix: true` (see the `rest-endpoint` skill).
+- A target service that cannot be reached (down or restarting) gives `503` Problem Details, not `500` ([api.md](../api.md#status-codes)).
 - Built as part of the [walking skeleton](./infrastructure.md#walking-skeleton).
 
 ## Acceptance criteria
