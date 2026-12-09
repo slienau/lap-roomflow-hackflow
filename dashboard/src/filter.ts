@@ -27,6 +27,8 @@ export interface BuildingFilter {
   widget: Widget
   /** Selected building id, or '' for all buildings. */
   getBuildingId: () => string
+  /** A building of the last list; undefined while the list is unknown or the building is gone. */
+  getBuilding: (buildingId: string) => Building | undefined
   /** The selection in words, e.g. 'In Main Building' or 'Across 2 buildings'; '' while the list is unknown. */
   describeSelection: () => string
   /** Room Status choice for the Live Occupancy list; filtered in the browser, not kept in the URL. */
@@ -144,6 +146,7 @@ export function createBuildingFilter(
 
   return {
     getBuildingId: () => selected,
+    getBuilding: (buildingId: string) => buildings.find((building) => building.id === buildingId),
     getRoomStatus: () => roomStatus,
     getBookingStatus: () => bookingStatus,
     describeSelection: () => {

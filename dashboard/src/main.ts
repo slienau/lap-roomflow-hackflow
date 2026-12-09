@@ -48,13 +48,25 @@ async function start(): Promise<void> {
     () => redrawOccupancy(),
     () => bookings.rerender(),
   )
-  const occupancy = liveOccupancy(filter.getRoomStatus, staleAfterMs, campusTimezone)
-  const catalog = roomsCatalog(() => bookings.rerender())
+  const occupancy = liveOccupancy({
+    getRoomStatus: filter.getRoomStatus,
+    staleAfterMs,
+    timeZone: campusTimezone,
+    // What the page loads anyway for the filter and for Recent Bookings.
+    getBuilding: filter.getBuilding,
+    getRoom: (roomId) => catalog.getRoom(roomId),
+    getBookings: () => bookings.getBookings(),
+  })
+  const catalog = roomsCatalog(() => {
+    bookings.rerender()
+    occupancy.rerender()
+  })
   const bookings = recentBookings({
     timeZone: campusTimezone,
     getBookingStatus: filter.getBookingStatus,
     hasRoomsLoaded: catalog.hasLoaded,
     getRoom: catalog.getRoom,
+    onChange: () => occupancy.rerender(),
   })
   const palette = readPalette()
   applyChartDefaults(palette)
