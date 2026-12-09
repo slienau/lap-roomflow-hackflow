@@ -1,6 +1,6 @@
 import { getJson } from './api.ts'
 import type { LoadContext, Widget } from './poller.ts'
-import type { Building } from './types.ts'
+import type { BookingStatus, Building } from './types.ts'
 import type { RoomStatus } from './widgets/occupancy.ts'
 
 const QUERY_PARAMETER = 'buildingId'
@@ -9,6 +9,16 @@ const ROOM_STATUSES: [RoomStatus, string][] = [
   ['', 'All'],
   ['occupied', 'Occupied'],
   ['free', 'Free'],
+]
+
+export type BookingStatusFilter = '' | BookingStatus
+
+const BOOKING_STATUSES: [BookingStatusFilter, string][] = [
+  ['', 'All'],
+  ['CONFIRMED', 'Confirmed'],
+  ['CHECKED_IN', 'Checked In'],
+  ['NO_SHOW', 'No-Show'],
+  ['CANCELLED', 'Cancelled'],
 ]
 
 export interface BuildingFilter {
@@ -20,23 +30,31 @@ export interface BuildingFilter {
   describeSelection: () => string
   /** Room Status choice for the Live Occupancy list; filtered in the browser, not kept in the URL. */
   getRoomStatus: () => RoomStatus
+  /** Booking Status choice for the Recent Bookings list; filtered in the browser, not kept in the URL. */
+  getBookingStatus: () => BookingStatusFilter
 }
 
 /**
  * The Filter button and its panel. The selected building lives in the URL query, so a reload or a
  * shared link keeps it, and it is passed to every analytics call.
  */
-export function createBuildingFilter(onChange: () => void, onRoomStatusChange: () => void): BuildingFilter {
+export function createBuildingFilter(
+  onChange: () => void,
+  onRoomStatusChange: () => void,
+  onBookingStatusChange: () => void,
+): BuildingFilter {
   const button = document.getElementById('filter-button') as HTMLButtonElement
   const panel = document.getElementById('filter-panel') as HTMLElement
   const choices = document.getElementById('building-choices') as HTMLElement
   const roomChoices = document.getElementById('room-status-choices') as HTMLElement
+  const bookingChoices = document.getElementById('booking-status-choices') as HTMLElement
   const summary = document.getElementById('filter-summary') as HTMLElement
   const count = document.getElementById('filter-count') as HTMLElement
 
   let buildings: Building[] = []
   let selected = new URLSearchParams(window.location.search).get(QUERY_PARAMETER) ?? ''
   let roomStatus: RoomStatus = ''
+  let bookingStatus: BookingStatusFilter = ''
 
   function select(buildingId: string): void {
     if (buildingId === selected) {
@@ -60,6 +78,12 @@ export function createBuildingFilter(onChange: () => void, onRoomStatusChange: (
     onRoomStatusChange()
   }
 
+  function selectBookingStatus(status: BookingStatusFilter): void {
+    bookingStatus = status
+    render()
+    onBookingStatusChange()
+  }
+
   function chip(label: string, pressed: boolean, onClick: () => void): HTMLButtonElement {
     const element = document.createElement('button')
     element.type = 'button'
@@ -78,13 +102,21 @@ export function createBuildingFilter(onChange: () => void, onRoomStatusChange: (
     roomChoices.replaceChildren(
       ...ROOM_STATUSES.map(([status, label]) => chip(label, status === roomStatus, () => selectRoomStatus(status))),
     )
+    bookingChoices.replaceChildren(
+      ...BOOKING_STATUSES.map(([status, label]) =>
+        chip(label, status === bookingStatus, () => selectBookingStatus(status)),
+      ),
+    )
     const current = buildings.find((building) => building.id === selected)
     const active = [selected === '' ? 'All Buildings' : (current?.name ?? 'One Building')]
     if (roomStatus !== '') {
       active.push(ROOM_STATUSES.find(([status]) => status === roomStatus)?.[1] ?? '')
     }
+    if (bookingStatus !== '') {
+      active.push(BOOKING_STATUSES.find(([status]) => status === bookingStatus)?.[1] ?? '')
+    }
     summary.textContent = active.join(' · ')
-    const activeCount = (selected === '' ? 0 : 1) + (roomStatus === '' ? 0 : 1)
+    const activeCount = (selected === '' ? 0 : 1) + (roomStatus === '' ? 0 : 1) + (bookingStatus === '' ? 0 : 1)
     count.hidden = activeCount === 0
     count.textContent = String(activeCount)
   }
@@ -98,6 +130,7 @@ export function createBuildingFilter(onChange: () => void, onRoomStatusChange: (
   document.getElementById('filter-done')?.addEventListener('click', () => setOpen(false))
   document.getElementById('filter-reset')?.addEventListener('click', () => {
     selectRoomStatus('')
+    selectBookingStatus('')
     select('')
   })
   panel.addEventListener('keydown', (event) => {
@@ -111,6 +144,7 @@ export function createBuildingFilter(onChange: () => void, onRoomStatusChange: (
   return {
     getBuildingId: () => selected,
     getRoomStatus: () => roomStatus,
+    getBookingStatus: () => bookingStatus,
     describeSelection: () => {
       const current = buildings.find((building) => building.id === selected)
       if (current) {

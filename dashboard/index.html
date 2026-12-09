@@ -23,6 +23,7 @@
           <a class="nav-link" href="#occupancy">Live Occupancy</a>
           <a class="nav-link" href="#bookings-per-day">Bookings</a>
           <a class="nav-link" href="#booked-vs-used">Booked vs Used</a>
+          <a class="nav-link" href="#recent-bookings">Recent Bookings</a>
         </div>
         <div class="sidebar-note">
           <div class="greeting" id="greeting"></div>
@@ -55,6 +56,10 @@
               <div>
                 <div class="filter-group-title">Room Status <span>Live Occupancy</span></div>
                 <div class="chips" id="room-status-choices"></div>
+              </div>
+              <div>
+                <div class="filter-group-title">Booking Status <span>Recent Bookings</span></div>
+                <div class="chips" id="booking-status-choices"></div>
               </div>
               <div class="filter-actions">
                 <button type="button" class="link-button" id="filter-reset">Reset</button>
@@ -192,8 +197,15 @@
             </div>
           </section>
           <section class="card" id="recent-bookings">
-            <div class="card-header"><h2>Recent Bookings</h2></div>
-            <p class="placeholder">Recent bookings appear here.</p>
+            <div class="card-header">
+              <h2>Recent Bookings</h2>
+              <span class="card-caption">Last 24 hours and upcoming</span>
+            </div>
+            <ul class="booking-list" id="recent-bookings-list"></ul>
+            <p class="placeholder" id="recent-bookings-empty" hidden>No recent bookings.</p>
+            <div class="card-footer" id="recent-bookings-footer" hidden>
+              <button type="button" class="link-button" id="recent-bookings-toggle">Show All</button>
+            </div>
           </section>
         </div>
       </main>

@@ -1,9 +1,32 @@
-// Response shapes of the gateway API. Catalog: docs/services/catalog.md, analytics: docs/services/analytics.md#api.
+// Response shapes of the gateway API. Catalog: docs/services/catalog.md, analytics: docs/services/analytics.md#api, booking: docs/services/booking.md#api.
 
 export interface Building {
   id: string
   name: string
   address: string
+}
+
+export interface Room {
+  id: string
+  buildingId: string
+  name: string
+  capacity: number
+  type: string
+  equipment: string[]
+}
+
+export type BookingStatus = 'CONFIRMED' | 'CHECKED_IN' | 'CANCELLED' | 'NO_SHOW'
+
+export interface Booking {
+  id: string
+  roomId: string
+  organizer: string
+  title: string
+  start: string
+  end: string
+  expectedAttendees: number
+  status: BookingStatus
+  createdAt: string
 }
 
 export interface Kpis {

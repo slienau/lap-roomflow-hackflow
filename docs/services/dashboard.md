@@ -14,6 +14,7 @@ A single-page app, built in a multi-stage Dockerfile and served by Nginx on port
 - **Runtime configuration:** a browser cannot read environment variables, so Nginx serves `CAMPUS_TIMEZONE` and `DASHBOARD_REFRESH_INTERVAL` as `/config.json` (a `location` in `nginx/default.conf.template`, filled by the same template mechanism as `GATEWAY_URL`), and the SPA fetches it when it starts. Both variables need a value (the Dockerfile sets defaults), or Nginx does not start. In `npm run dev`, Vite serves the same document from the repository's `.env`.
 - **Building filter:** a *Filter* button opens a panel with one choice per building from `GET /api/buildings` ("All Buildings" + each building; the list is reloaded with every poll). The selected `buildingId` is passed to every analytics call and kept in the URL query.
 - **Room Status filter:** a second group in the same panel (All, Occupied, Free) narrows the Live Occupancy list in the browser; it sends no request and is not kept in the URL. A "No Signal" state for stale readings is planned separately (#72).
+- **Booking Status filter:** a third group in the same panel (All, Confirmed, Checked In, No-Show, Cancelled) narrows the Recent Bookings list in the browser; it sends no request and is not kept in the URL.
 - **Design:** layout, palette and wording follow [`docs/design/`](../design/README.md).
 
 | Element | Endpoint | Visual |
@@ -23,12 +24,13 @@ A single-page app, built in a multi-stage Dockerfile and served by Nginx on port
 | Bookings over time | `/api/analytics/bookings-per-day?days=14` | Line chart with shaded weekends, the daily average and today marked; above it the total, the daily average and the change against the previous 7 days. When the first days of the period have no bookings, a note says since when there are any, so a flat line on a fresh system explains itself |
 | Booked vs used | `/api/analytics/booked-vs-used?days=7` | Grouped bars per room, sorted by booked hours, exact hours in the tooltip; an info button explains the two terms; below it the totals, the booked but unused hours, and the room with the most of them. Those two figures need each room's utilisation, so the card also calls `/api/analytics/top-rooms?days=7&limit=100` |
 | Top rooms | `/api/analytics/top-rooms?days=7&limit=5` | Table with bookings, booked hours and utilisation %; rooms without booked time in the window are left out, although analytics returns them to fill the limit |
+| Recent bookings (optional) | `/api/bookings?from=…` (with `/api/rooms` for names and building filter) | Compact list ordered with ongoing bookings first, then upcoming (soonest first), then past (most recent first), showing Title Case status badges (`Confirmed`, `Checked In`, `No-Show`, `Cancelled`) and a *Show All* toggle above 5 entries. Until `/api/rooms` has loaded once, missing rooms are labelled `Unknown Room` and the building filter is skipped; once loaded, a missing room is labelled `Deleted Room` |
 
 Response shapes: [analytics](./analytics.md#api). Until analytics is ready, develop against static JSON files with exactly these shapes: `npm run dev:mock` answers every API call from `dashboard/mock/*.json`. The mock code and data are left out of the production build.
 
 The charts are drawn with Chart.js; a period without data shows a short note, under the empty chart or instead of the Top Rooms table.
 
-Optional: a small "recent bookings" list (`GET /api/bookings?from=…`) showing status badges, which makes `CHECKED_IN`/`NO_SHOW` transitions visible during the demo.
+Recent bookings uses `GET /api/bookings?from=…` (resolved against `GET /api/rooms`) to display live `CONFIRMED`, `CHECKED_IN`, `NO_SHOW`, and `CANCELLED` badge transitions during the demo.
 
 When the [Keycloak extension](./keycloak.md) is enabled, all `GET` endpoints stay public, so the dashboard needs no login ([ADR 0007](../adr/0007-auth-at-the-gateway.md)).
 
