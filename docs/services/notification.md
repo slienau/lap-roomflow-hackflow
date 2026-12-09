@@ -23,6 +23,6 @@ Room names are not part of booking events. Either keep a small room-name replica
 
 ## Acceptance criteria
 
-- [ ] Creating a booking shows a confirmation mail in MailHog within a few seconds.
-- [ ] A no-show produces a warning mail.
-- [ ] Restarting notification-service sends no duplicate mails and catches up on missed events.
+- [x] Creating a booking shows a confirmation mail in MailHog within a few seconds.
+- [x] A no-show produces a warning mail.
+- [x] Restarting notification-service sends no duplicate mails and catches up on missed events.
