@@ -3,6 +3,15 @@
 spring:
   application:
     name: gateway
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # Keys come from Keycloak's internal address; Spring fetches them on the first token it checks,
+          # not at startup, so the gateway starts even when Keycloak is down (docs/services/keycloak.md).
+          jwk-set-uri: ${KEYCLOAK_URL:http://keycloak:8080}/realms/roomflow/protocol/openid-connect/certs
+          # Tokens carry the public address as issuer (KC_HOSTNAME in docker-compose.yml), however they were fetched.
+          issuer-uri: ${KEYCLOAK_PUBLIC_URL:http://localhost:8180}/realms/roomflow
   cloud:
     gateway:
       server:
@@ -56,3 +65,8 @@ management:
     web:
       exposure:
         include: health
+
+roomflow:
+  auth:
+    # false turns every token check off (ADR 0007).
+    enabled: ${AUTH_ENABLED:true}

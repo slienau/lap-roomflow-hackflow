@@ -2,7 +2,7 @@
 
 **Owner:** _tbd_ · **Folders:** `./gateway` (security config), `./keycloak` · **Host port:** 8180 · **Starts:** as soon as the issues it depends on are closed ([PLAN.md](../PLAN.md#extensions))
 
-The `keycloak` container is part of `docker-compose.yml`. Until the gateway checks tokens, `AUTH_ENABLED` defaults to `false` and nothing depends on Keycloak.
+The `keycloak` container is part of `docker-compose.yml`. The gateway checks tokens, and `AUTH_ENABLED` defaults to `true`; no container depends on Keycloak.
 
 ## Authentication with Keycloak
 
@@ -21,7 +21,25 @@ Decision and trade-offs: [ADR 0007](../adr/0007-auth-at-the-gateway.md).
 - Missing/invalid token → 401, wrong role → 403, both as Problem Details.
 - Keycloak cannot be reached when a token must be checked → `503` Problem Details ([api.md](../api.md#status-codes)), not `500`.
 - Roles are Keycloak **realm roles**, read from the `realm_access.roles` claim.
-- When this package is done, `AUTH_ENABLED` defaults to `true` and the demo script fetches a token first; it must still run with `AUTH_ENABLED=false`.
+- `AUTH_ENABLED` defaults to `true`; the demo script fetches a token when the gateway asks for one, and still runs with `AUTH_ENABLED=false`.
+
+### How the gateway checks tokens
+
+- `SecurityConfig` in the gateway: with `AUTH_ENABLED=false` one rule allows every request and no token is read, not even a broken one. With `true`: `GET` is public (also `/actuator/health`), the role table above applies, and any other write (a path without a route) needs at least a valid token.
+- Spring Boot's resource server (`spring-boot-starter-security-oauth2-resource-server`) validates signature, expiry and issuer. `jwk-set-uri` = `${KEYCLOAK_URL}/realms/roomflow/protocol/openid-connect/certs` (internal, default `http://keycloak:8080`), `issuer-uri` = `${KEYCLOAK_PUBLIC_URL}/realms/roomflow`. Because the JWK set URI is set, Spring never calls Keycloak's discovery endpoint and fetches the keys only when it checks the first token, so the gateway starts without Keycloak.
+- The gateway keeps Keycloak's keys in memory for about 5 minutes (Spring's default JWK cache). While it has them, writes keep working when Keycloak stops; a token with an unknown key id makes it fetch the keys again. After `docker compose up --force-recreate keycloak` (new signing keys) tokens signed with the old key are still accepted until that cache expires or a token with the new key makes the gateway fetch the keys again (checked in Docker).
+- `KeycloakRealmRoleConverter` turns `realm_access.roles` into Spring roles (`admin` → `ROLE_admin`). Client roles (`resource_access`) do not count. The user name in logs is `preferred_username`.
+- A token that is sent is always checked: an expired or invalid token is refused with `401` even on a `GET`. Clients send tokens only with writes (the dashboard sends none).
+- Errors are Problem Details from `ProblemDetailsAuthHandler`, with Spring's `WWW-Authenticate: Bearer …` header: `401` without a token or with an invalid/expired one, `403` with a valid token but the wrong role. If Keycloak cannot be reached when a token must be checked, the answer is `503` (the same meaning as a service that is down, [api.md](../api.md#status-codes)) instead of a `500`.
+- Tests without Docker: `GatewaySecurityTest` signs tokens with `FakeKeycloak`, a small HTTP server that publishes its key at Keycloak's JWK path; `KeycloakUnavailableTest` covers a Keycloak that is down. The flow was also checked by hand against a real Keycloak 26.8.2 with the realm file of this repo.
+
+Try it with the stack running (token command below):
+
+```bash
+curl -i -X POST localhost:8000/api/rooms -H 'Content-Type: application/json' -d '{}'          # 401
+curl -i -X POST localhost:8000/api/rooms -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"buildingId":"…","name":"Auth Test","capacity":10,"type":"MEETING","equipment":[]}'   # 403 as demo-user, 201 as demo-admin
+```
 
 ## Keycloak setup
 
@@ -53,6 +71,6 @@ curl -s http://localhost:8180/realms/roomflow/protocol/openid-connect/token \
 
 ## Acceptance criteria
 
-- [ ] With auth on: `GET` works anonymously, room creation without token → 401, as `user` → 403, as `admin` → 201.
-- [ ] With `AUTH_ENABLED=false` the demo script runs without tokens.
+- [x] With auth on: `GET` works anonymously, room creation without token → 401, as `user` → 403, as `admin` → 201.
+- [x] With `AUTH_ENABLED=false` the demo script runs without tokens.
 - [x] Keycloak becomes healthy and imports the realm on a clean `docker compose up --build`.

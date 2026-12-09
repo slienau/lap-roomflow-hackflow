@@ -25,7 +25,7 @@ Build and test all services (Java 21, Docker for Testcontainers): `./mvnw verify
 
 ## Architecture
 
-Six Spring Boot services (one of them the notification extension), a dashboard, Kafka, MailHog and Keycloak (extension, not used by any service yet), all started by one `docker compose up`. Full picture, flows and configuration: [docs/architecture.md](docs/architecture.md).
+Six Spring Boot services (one of them the notification extension), a dashboard, Kafka, MailHog and Keycloak (extension: the gateway checks its tokens), all started by one `docker compose up`. Full picture, flows and configuration: [docs/architecture.md](docs/architecture.md).
 
 ```mermaid
 flowchart LR
@@ -100,11 +100,13 @@ docker compose up --build -d --wait       # step 1; open http://localhost:8080
 demo/demo.sh                              # steps 1-6, pausing for Enter between them
 ```
 
+With `AUTH_ENABLED=true` (the default) the script sends a Keycloak token of `demo-admin` with every write, so step 1 needs a healthy `keycloak` container. If Keycloak does not start, switch the checks off with `AUTH_ENABLED=false docker compose up -d --wait gateway` and run the script again: it then sends no tokens.
+
 Each step checks its own result and the script stops at the first one that is not green. Lines starting with `LOOK` say what to show on the dashboard. `demo/demo.sh --no-pause` runs straight through (about 2 minutes), and every run creates its own building, so it can be repeated without a clean start.
 
 | Step | What the script does | Where to look |
 |---|---|---|
-| 1 | Checks that the gateway answers, every service is healthy and booking-service runs with a short check-in window | Dashboard, `docker compose ps` |
+| 1 | Checks that the gateway answers, every service is healthy and booking-service runs with a short check-in window. Finds out whether the gateway checks tokens and, if so, fetches a token of `demo-admin` from Keycloak | Dashboard, `docker compose ps` |
 | 2 | Creates building `Demo Hall <n>` (run *n* on this stack) and room `D<n>-101`, then a booking for it. It retries `400 UNKNOWN_ROOM` for up to 5 s (see eventual consistency below) | Building filter, live occupancy |
 | 3 | Books `D<n>-101`, then an overlapping slot: rejected with `409 BOOKING_OVERLAP` | Problem Details body printed by the script |
 | 4 | Books `[attend]` in `D<n>-101` and `[no-show]` in a second room `D<n>-102`, both starting 30 s later, and waits: the first turns `CHECKED_IN`, the second `NO_SHOW` | Live occupancy, KPIs (rooms occupied, no-show rate) |
@@ -127,7 +129,7 @@ Where the assignment leaves room, the team decided as follows. The binding versi
 - **Only active bookings block a room:** overlap is checked only against `CONFIRMED` and `CHECKED_IN` bookings, and capacity compares a booking's `expectedAttendees` with the room's capacity. Intervals include their start and exclude their end, so back-to-back bookings are allowed.
 - **The simulator learns rooms and bookings from events** and plans plausible readings: zero outside bookings (with occasional passers-by), 70–100 % of the expected attendees for attended bookings, zero for no-shows. `[attend]` and `[no-show]` in a booking's title force the outcome for the demo ([ADR 0006](docs/adr/0006-simulator-consumes-events.md)).
 - **Analytics numbers** ([GLOSSARY.md](GLOSSARY.md)): bookings per day count created bookings, cancelled ones included; utilisation is occupied time inside non-cancelled bookings divided by booked time, so it never exceeds 100 %; day buckets use `CAMPUS_TIMEZONE`.
-- **Authentication** (extension, in progress): per [ADR 0007](docs/adr/0007-auth-at-the-gateway.md) it happens only at the gateway, with reads public. The Keycloak container with the `roomflow` realm already runs ([keycloak.md](docs/services/keycloak.md)), but the gateway does not check tokens yet: `AUTH_ENABLED` defaults to `false` and every request is accepted without a token.
+- **Authentication** (extension): per [ADR 0007](docs/adr/0007-auth-at-the-gateway.md) it happens only at the gateway, with reads public. With `AUTH_ENABLED=true` (the default) the gateway checks Keycloak tokens: creating, changing or deleting buildings and rooms needs the realm role `admin`, booking writes need `user` or `admin`; without a token it answers `401`, with the wrong role `403` ([keycloak.md](docs/services/keycloak.md#how-the-gateway-checks-tokens)). The demo script fetches a token of `demo-admin` by itself. `AUTH_ENABLED=false` accepts every request without a token, so a broken Keycloak never blocks the demo: restarting the gateway with it is enough.
 
 ## Verifying it
 

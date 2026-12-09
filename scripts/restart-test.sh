@@ -18,7 +18,8 @@
 #   service ...         services to restart (default: every long-running service in docker-compose.yml)
 # Env: DOWNTIME (s a service stays stopped, default 15), WAIT_TIMEOUT (s to become healthy, default 300),
 #      LAG_TIMEOUT (s for a consumer group to reach lag 0, default 120), GATEWAY (default http://localhost:8000),
-#      CHECKIN_WINDOW (passed to docker compose on a clean start; PT1M enables check 4).
+#      CHECKIN_WINDOW (passed to docker compose on a clean start; PT1M enables check 4),
+#      KEYCLOAK (default http://localhost:8180; writes carry a demo-admin token when it answers).
 # Needs docker compose, curl and jq. Destructive: `down -v` deletes all RoomFlow volumes. Run from the repo root.
 set -euo pipefail
 # Git Bash on Windows rewrites absolute paths like /opt/kafka/bin/... into C:/Program Files/Git/opt/...
@@ -29,6 +30,9 @@ DOWNTIME="${DOWNTIME:-15}"
 WAIT_TIMEOUT="${WAIT_TIMEOUT:-300}"
 LAG_TIMEOUT="${LAG_TIMEOUT:-120}"
 GATEWAY="${GATEWAY:-http://localhost:8000}"
+KEYCLOAK="${KEYCLOAK:-http://localhost:8180}"
+KEYCLOAK="${KEYCLOAK%/}"
+AUTH=()
 ROUNDS=2
 STRICT=false
 FRESH_IMAGES=false
@@ -41,7 +45,7 @@ while [ $# -gt 0 ]; do
     --fresh-images) FRESH_IMAGES=true ;;
     --rounds) ROUNDS="$2"; shift ;;
     --skip-clean-start) CLEAN_START=false ;;
-    -h|--help) sed -n '2,22p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,23p' "$0"; exit 0 ;;
     -*) echo "Unknown option $1" >&2; exit 2 ;;
     *) SERVICES+=("$1") ;;
   esac
@@ -199,12 +203,28 @@ publish_reading() {
         --reader-property parse.key=true --reader-property key.separator='|' > /dev/null 2>&1
 }
 
+# Authorization header for writes through the gateway: a token of demo-admin (role admin) when Keycloak
+# answers (docs/services/keycloak.md), so the traffic also gets through with AUTH_ENABLED=true. Nothing when it
+# doesn't; with AUTH_ENABLED=false the gateway needs none. Fills the AUTH array.
+auth_header() {
+  local token
+  token=$(curl -fsS --max-time 10 "$KEYCLOAK/realms/roomflow/protocol/openid-connect/token" \
+    -d grant_type=password -d client_id=roomflow-cli -d username=demo-admin \
+    --data-urlencode "password=${KEYCLOAK_DEMO_ADMIN_PASSWORD:-admin}" 2>/dev/null \
+    | jqr '.access_token // empty' 2>/dev/null) || token=""
+  AUTH=()
+  if [ -n "$token" ]; then
+    AUTH=(-H "Authorization: Bearer $token")
+  fi
+}
+
 # Creates a room with a unique name (names are unique per building) through the gateway.
 create_room() {
   local building
   building=$(curl -fsS --max-time 10 "$GATEWAY/api/buildings" 2>/dev/null | jqr '.[0].id // empty' 2>/dev/null) || return 0
   [ -n "$building" ] || return 0
-  curl -fsS --max-time 10 -X POST "$GATEWAY/api/rooms" -H 'Content-Type: application/json' \
+  auth_header
+  curl -fsS --max-time 10 -X POST "$GATEWAY/api/rooms" -H 'Content-Type: application/json' ${AUTH[@]+"${AUTH[@]}"} \
     -d "$(jq -cn --arg b "$building" --arg n "restart-test-$(uuid)" \
       '{buildingId: $b, name: $n, capacity: 10, type: "MEETING", equipment: []}')" > /dev/null 2>&1 || true
 }
@@ -218,9 +238,10 @@ create_booking() {
   room=$(curl -fsS --max-time 10 "$GATEWAY/api/rooms" 2>/dev/null \
     | jqr 'map(select(.name | startswith("restart-test-") | not)) | .[0].id // empty' 2>/dev/null) || return 0
   [ -n "$room" ] || return 0
+  auth_header
   for _ in 1 2 3 4 5; do
     hours=$((24 + RANDOM % 400))
-    if curl -fsS --max-time 10 -X POST "$GATEWAY/api/bookings" -H 'Content-Type: application/json' \
+    if curl -fsS --max-time 10 -X POST "$GATEWAY/api/bookings" -H 'Content-Type: application/json' ${AUTH[@]+"${AUTH[@]}"} \
         -d "$(jq -cn --arg r "$room" --arg s "$(hours_from_now "$hours")" --arg e "$(hours_from_now $((hours + 1)))" \
           '{roomId: $r, organizer: "restart.test@campus.example", title: "restart-test", start: $s, end: $e, expectedAttendees: 1}')" \
         > /dev/null 2>&1; then
@@ -279,8 +300,9 @@ prepare_checkin_booking() {
   fi
   rooms=$(curl -fsS --max-time 10 "$GATEWAY/api/rooms" 2>/dev/null \
     | jqr 'map(select(.name | startswith("restart-test-") | not)) | .[].id' 2>/dev/null) || rooms=""
+  auth_header
   for room in $rooms; do
-    response=$(curl -fsS --max-time 10 -X POST "$GATEWAY/api/bookings" -H 'Content-Type: application/json' \
+    response=$(curl -fsS --max-time 10 -X POST "$GATEWAY/api/bookings" -H 'Content-Type: application/json' ${AUTH[@]+"${AUTH[@]}"} \
       -d "$(jq -cn --arg r "$room" --arg s "$(seconds_from_now "$BOOKING_LEAD")" --arg e "$(seconds_from_now 900)" \
         '{roomId: $r, organizer: "restart.test@campus.example", title: "restart-test [attend]", start: $s, end: $e, expectedAttendees: 1}')" \
       2>/dev/null) || continue   # e.g. BOOKING_OVERLAP in this room: try the next one
