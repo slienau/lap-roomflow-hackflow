@@ -140,9 +140,11 @@ A script `scripts/export-openapi.sh` fetches `/api/docs/{service}` from the runn
 
 ## Acceptance criteria
 
-- [ ] `git clone` + `docker compose up --build` on a machine without any images starts everything healthy, with no manual step.
-- [ ] `docker compose down -v && docker compose up --build` works repeatedly.
-- [ ] `docker compose restart booking-service` (and every other service) loses no events.
-- [ ] All six topics exist with 3 partitions before any service starts.
-- [ ] `grep` finds no URL, password or interval hard-coded in service code.
-- [ ] CI runs on every PR, and `main` accepts changes only through a PR with green CI.
+- [x] `git clone` + `docker compose up --build` on a machine without any images starts everything healthy, with no manual step.
+- [x] `docker compose down -v && docker compose up --build` works repeatedly.
+- [x] `docker compose restart booking-service` (and every other service) loses no events.
+- [x] All six topics exist with 3 partitions before any service starts.
+- [x] `grep` finds no URL, password or interval hard-coded in service code.
+- [x] CI runs on every PR, and `main` accepts changes only through a PR with green CI.
+
+Verified at M2 (2026-12-09) with `CHECKIN_WINDOW=PT1M scripts/restart-test.sh --strict --fresh-images` on `main` at 359cf2f: 0 failed, 0 skipped ([#5](https://github.com/slienau/lap-roomflow-hackflow/issues/5)). Re-run it before the hand-in.

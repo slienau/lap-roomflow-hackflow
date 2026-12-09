@@ -111,9 +111,9 @@ Spring Boot's scheduler has **one thread** by default, and the outbox relay bloc
 - [x] `PUT` with a different `roomId` → 400.
 - [x] Two concurrent identical requests: exactly one 201, one 409 (integration test).
 - [x] Deleting a room cancels its bookings that have not ended and are not checked in, and publishes one `BOOKING_CANCELLED` each.
-- [ ] With the simulator running, one booking ends `CHECKED_IN` and another `NO_SHOW` (demo step 4).
+- [x] With the simulator running, one booking ends `CHECKED_IN` and another `NO_SHOW` (demo step 4).
 - [x] Replaying the same `catalog.rooms` or `sensors.occupancy` event twice changes nothing (test using `contracts/events/`).
-- [ ] `docker compose restart booking-service` during traffic loses no events, and an attended booking whose window ends during the restart still ends `CHECKED_IN`.
+- [x] `docker compose restart booking-service` during traffic loses no events, and an attended booking whose window ends during the restart still ends `CHECKED_IN`.
 - [x] A reading and the no-show sweep hitting the same booking at once publish exactly one status event (integration test).
 - [x] A no-show booking followed back-to-back by an attended one stays `NO_SHOW`.
 
