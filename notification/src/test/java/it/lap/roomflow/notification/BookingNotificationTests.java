@@ -8,6 +8,8 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
+import it.lap.roomflow.notification.booking.BookingEvent;
+import it.lap.roomflow.notification.booking.BookingNotificationService;
 import it.lap.roomflow.notification.booking.NotificationMailSender;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -83,8 +85,14 @@ class BookingNotificationTests {
     @MockitoSpyBean
     private NotificationMailSender mailSender;
 
+    @MockitoSpyBean
+    private BookingNotificationService bookingNotificationService;
+
+    @MockitoSpyBean
+    private JsonMapper jsonMapper;
+
     private final HttpClient httpClient = HttpClient.newHttpClient();
-    private final JsonMapper jsonMapper = JsonMapper.builder().build();
+    private final JsonMapper mailhogJsonMapper = JsonMapper.builder().build();
 
     @BeforeEach
     void clearMailhogAndDatabase() throws Exception {
@@ -362,6 +370,57 @@ class BookingNotificationTests {
         assertThat(delivered.subject()).isEqualTo("Booking confirmed: Subsequent Notification");
     }
 
+    @Test
+    void deadLettersInvalidJsonAndUnknownEventTypeWithoutRetries() throws Exception {
+        UUID roomId = UUID.randomUUID();
+        String malformedPayload = "{not-valid-json-" + UUID.randomUUID();
+        UUID unknownEventId = UUID.randomUUID();
+        UUID unknownBookingId = UUID.randomUUID();
+        String unknownTypePayload = bookingEventJson(unknownEventId, "BOOKING_UNKNOWN", unknownBookingId, roomId,
+                "ada.lovelace@campus.example", "Unknown Type", "CONFIRMED", null);
+
+        kafkaTemplate.send("bookings.events", roomId.toString(), malformedPayload).get();
+        kafkaTemplate.send("bookings.events", roomId.toString(), unknownTypePayload).get();
+
+        List<ConsumerRecord<String, String>> malformedDlt = pollDlt("bookings.events.DLT", malformedPayload);
+        assertThat(malformedDlt).anySatisfy(record -> {
+            assertThat(record.key()).isEqualTo(roomId.toString());
+            assertThat(record.value()).isEqualTo(malformedPayload);
+        });
+        verify(jsonMapper, times(1)).readValue(malformedPayload, BookingEvent.class);
+
+        List<ConsumerRecord<String, String>> unknownTypeDlt = pollDlt("bookings.events.DLT", unknownTypePayload);
+        assertThat(unknownTypeDlt).anySatisfy(record -> {
+            assertThat(record.key()).isEqualTo(roomId.toString());
+            assertThat(record.value()).isEqualTo(unknownTypePayload);
+        });
+        verify(jsonMapper, times(1)).readValue(unknownTypePayload, BookingEvent.class);
+        assertThat(countById("processed_event", "event_id", unknownEventId)).isZero();
+        assertThat(fetchMessages()).isEmpty();
+    }
+
+    @Test
+    void retriesContractViolationThreeTimesThenDeadLettersWithoutSendingMail() throws Exception {
+        UUID roomId = UUID.randomUUID();
+        UUID invalidEventId = UUID.randomUUID();
+        UUID invalidBookingId = UUID.randomUUID();
+        String blankTitlePayload = bookingEventJson(invalidEventId, "BOOKING_CREATED", invalidBookingId, roomId,
+                "ada.lovelace@campus.example", "   ", "CONFIRMED", null);
+
+        kafkaTemplate.send("bookings.events", roomId.toString(), blankTitlePayload).get();
+
+        List<ConsumerRecord<String, String>> dltRecords = pollDlt("bookings.events.DLT", blankTitlePayload);
+        assertThat(dltRecords).anySatisfy(record -> {
+            assertThat(record.key()).isEqualTo(roomId.toString());
+            assertThat(record.value()).isEqualTo(blankTitlePayload);
+        });
+
+        verify(bookingNotificationService, times(3))
+                .handle(argThat(event -> invalidEventId.equals(event.eventId())));
+        assertThat(countById("processed_event", "event_id", invalidEventId)).isZero();
+        assertThat(fetchMessages()).isEmpty();
+    }
+
     private int countById(String table, String column, UUID id) {
         return jdbc.sql("SELECT COUNT(*) FROM " + table + " WHERE " + column + " = :id")
                 .param("id", id)
@@ -379,7 +438,7 @@ class BookingNotificationTests {
                 .build();
         HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
         assertThat(response.statusCode()).isEqualTo(200);
-        JsonNode root = jsonMapper.readTree(response.body());
+        JsonNode root = mailhogJsonMapper.readTree(response.body());
         List<MailhogMessage> messages = new ArrayList<>();
         for (JsonNode item : root.path("items")) {
             List<String> recipients = new ArrayList<>();

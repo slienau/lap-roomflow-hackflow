@@ -31,6 +31,7 @@ public class BookingNotificationService {
 
     @Transactional
     public void handle(BookingEvent event) {
+        event.validate();
         if (!processedEventRepository.markProcessed(event.eventId())) {
             log.info("Skipping duplicate booking event eventId={}", event.eventId());
             return;
