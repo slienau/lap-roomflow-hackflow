@@ -37,7 +37,9 @@ Each live reading has a fresh `eventId`, `timestamp = now`, key = `roomId` ([`ev
 
 Empty 7- and 14-day charts make a weak demo. Option, decided at M2 and only if the required demo runs end to end: Booking seeds a few days of past bookings, and the simulator backfills matching historical readings with past timestamps once at first start.
 
-**Decision:** open, taken at M2 ([#31](https://github.com/slienau/lap-roomflow-hackflow/issues/31)). Go only if all three hold: `demo/demo.sh` runs all 6 steps green; the booking owner has time for the seed; and on a fresh `docker compose up`, **booking and analytics** both catch up with the historical readings within 1 minute, measured by running demo step 4 right after `up`. Otherwise the fallback from [PLAN.md](../PLAN.md) applies: create bookings early on demo day.
+**Decision: no-go**, taken at M2 on 2026-12-09 ([#31](https://github.com/slienau/lap-roomflow-hackflow/issues/31)). The fallback from [PLAN.md](../PLAN.md) applies: on demo day, create bookings early (e.g. run `demo/demo.sh` once before the live demo) so the charts are not empty. Of the three go criteria only the first held: `demo/demo.sh` runs all 6 steps green ([#36](https://github.com/slienau/lap-roomflow-hackflow/issues/36)). Nobody had time set aside for the booking seed, and the catch-up criterion could only be measured after building the seed and the backfill: about a day of work before the code freeze, with the risk the section below describes for demo step 4. The design below stays as a record in case it is picked up as an extension.
+
+The go criteria were: `demo/demo.sh` runs all 6 steps green; the booking owner has time for the seed; and on a fresh `docker compose up`, **booking and analytics** both catch up with the historical readings within 1 minute, measured by running demo step 4 right after `up`.
 
 What each chart needs ([analytics.md](./analytics.md#computation-rules)):
 
