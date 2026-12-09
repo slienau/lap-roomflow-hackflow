@@ -614,10 +614,11 @@ h2 {
 }
 
 /* Rooms without people: the same rows without a bar, smaller and quieter, so the rooms in use
-   stand out. The icon column keeps its width, so the names of both lists start at the same place. */
+   stand out. The icon column keeps its width, so the names of both lists start at the same place.
+   The third column is as wide as a Just Entered tag while a row shows one, and empty otherwise. */
 .room-list-compact {
   display: grid;
-  grid-template-columns: 28px minmax(0, 1fr) max-content;
+  grid-template-columns: 28px minmax(0, 1fr) max-content max-content;
   column-gap: 12px;
   margin-top: 16px;
 }
@@ -773,6 +774,22 @@ h2 {
   display: none;
 }
 
+/* In a compact row, where a bar would end: one reading has reported people so far. Shown by the
+   widget; it fades in like a row that appears. */
+.room-arrival {
+  grid-column: 3;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border: 1px solid var(--slate);
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  animation: room-enter var(--motion);
+}
+
 .room-bar span {
   display: block;
   height: 100%;
@@ -809,6 +826,8 @@ h2 {
 }
 
 .room.is-compact .room-count {
+  /* Stays in the last column also while the tag before it is hidden. */
+  grid-column: 4;
   font-size: 14px;
 }
 

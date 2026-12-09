@@ -27,6 +27,10 @@ const ROW_TEMPLATE = `
   </span>
   <span class="room-name"><span data-part="name"></span><span class="room-tag is-off" data-part="tag">Nearly Full</span></span>
   <span class="room-bar" data-part="track"><span data-part="bar"></span></span>
+  <span class="room-arrival" data-part="arrival" hidden>
+    <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h5v16h-5" /><path d="M4 12h10" /><path d="M10 8l4 4-4 4" /></svg>
+    Just Entered
+  </span>
   <span class="room-count"><strong data-part="people"></strong> / <span data-part="capacity"></span></span>`
 
 // A bar is split into at most this many segments.
@@ -220,10 +224,18 @@ export function liveOccupancy(getRoomStatus: () => RoomStatus, staleAfterMs: num
     } else if (noSignal) {
       detail = `no signal, last reading at ${formatTime(new Date(room.readingAt), campusTimezone)}`
     }
+    // People in a compact row were reported once so far: the row says so where its bar would be,
+    // and place() moves the room up if the next reading still has them.
+    const justEntered = compact && state === 'occupied'
+    part(row, 'arrival').hidden = !justEntered
     // A compact row has no bar, so nothing to say about its segments.
-    row.title = compact
-      ? `${room.roomName}: ${detail}.`
-      : `${room.roomName}: ${detail}. One segment is ${segment} ${segment === 1 ? 'person' : 'people'}.`
+    if (justEntered) {
+      row.title = `${room.roomName}: ${detail}. Just entered: the room moves up to the rooms in use if the next reading still has people.`
+    } else if (compact) {
+      row.title = `${room.roomName}: ${detail}.`
+    } else {
+      row.title = `${room.roomName}: ${detail}. One segment is ${segment} ${segment === 1 ? 'person' : 'people'}.`
+    }
     part(row, 'name').textContent = room.roomName
     const tag = part(row, 'tag')
     // One tag per row: No Signal replaces Nearly Full, because an old count says nothing about now.
