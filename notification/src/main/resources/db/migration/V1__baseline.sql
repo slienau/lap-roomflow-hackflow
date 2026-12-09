@@ -1,0 +1,1 @@
+-- Baseline: the schema starts empty. Add tables in V2__..., V3__..., never edit an applied migration.
