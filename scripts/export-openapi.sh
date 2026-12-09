@@ -6,7 +6,7 @@
 #
 # Usage: scripts/export-openapi.sh            (stack running: docker compose up --build -d)
 # Env: GATEWAY (default http://localhost:8000).
-# Needs curl, jq, and python3 with PyYAML or mikefarah yq v4 to write YAML.
+# Needs curl, jq, and Python 3 with PyYAML (python3, python or py -3) or mikefarah yq v4 to write YAML.
 set -euo pipefail
 
 GATEWAY="${GATEWAY:-http://localhost:8000}"
@@ -23,12 +23,22 @@ for tool in curl jq; do
 done
 
 # JSON on stdin -> YAML on stdout, keeping the key order springdoc produced.
-if python3 -c 'import yaml' 2> /dev/null; then
-  to_yaml() { python3 -c 'import json, sys, yaml; yaml.safe_dump(json.load(sys.stdin), sys.stdout, sort_keys=False, allow_unicode=True, width=120)'; }
+# On Windows (Git Bash) python3 is often only the Microsoft Store alias, so python and the py launcher
+# are tried as well; the first interpreter that can import yaml wins.
+PYTHON=()
+for candidate in python3 python "py -3"; do
+  read -ra cmd <<< "$candidate"
+  if command -v "${cmd[0]}" > /dev/null && "${cmd[@]}" -c 'import yaml' > /dev/null 2>&1; then
+    PYTHON=("${cmd[@]}")
+    break
+  fi
+done
+if [ ${#PYTHON[@]} -gt 0 ]; then
+  to_yaml() { "${PYTHON[@]}" -c 'import json, sys, yaml; yaml.safe_dump(json.load(sys.stdin), sys.stdout, sort_keys=False, allow_unicode=True, width=120)'; }
 elif command -v yq > /dev/null && yq --version 2>&1 | grep -q mikefarah; then
   to_yaml() { yq -P -o yaml '.'; }
 else
-  echo "Need python3 with PyYAML (pip install pyyaml) or mikefarah yq v4 (brew install yq) to write YAML." >&2
+  echo "Need Python 3 with PyYAML (pip install pyyaml; on Windows: py -m pip install --user pyyaml) or mikefarah yq v4 (brew install yq) to write YAML." >&2
   exit 2
 fi
 
