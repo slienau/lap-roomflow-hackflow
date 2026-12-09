@@ -32,6 +32,9 @@ spring:
       acks: all
 
 roomflow:
+  # A reading with people in [start, min(start + window, end)) checks a booking in (docs/services/booking.md).
+  # PT1M for the live demo.
+  checkin-window: ${CHECKIN_WINDOW:PT15M}
   kafka:
     # First pause between the 3 attempts of a failing record (then 5x as long) before it goes to <topic>.DLT
     # (docs/events.md, rule 4). PT2S gives 2 s + 10 s, enough for a booking-db restart.

@@ -58,4 +58,35 @@ interface BookingRepository extends JpaRepository<Booking, UUID>, JpaSpecificati
              WHERE b.id = :id AND b.status = it.lap.roomflow.booking.booking.BookingStatus.CONFIRMED
             """)
     int cancelConfirmed(@Param("id") UUID id, @Param("now") Instant now);
+
+    /**
+     * The {@code CONFIRMED} bookings of a room whose check-in window {@code [start, min(start + window, end))}
+     * contains {@code readingAt}. {@code windowOpenedAfter} is {@code readingAt - window}: {@code readingAt < start +
+     * window} is the same as {@code start > readingAt - window}.
+     */
+    @Query("""
+            SELECT b.id FROM Booking b
+             WHERE b.roomId = :roomId AND b.status = it.lap.roomflow.booking.booking.BookingStatus.CONFIRMED
+               AND b.startAt <= :readingAt AND b.startAt > :windowOpenedAfter AND b.endAt > :readingAt
+             ORDER BY b.startAt, b.id
+            """)
+    List<UUID> findCheckInCandidates(@Param("roomId") UUID roomId, @Param("readingAt") Instant readingAt,
+            @Param("windowOpenedAfter") Instant windowOpenedAfter);
+
+    /**
+     * Checks in a {@code CONFIRMED} booking if {@code readingAt} still lies in its window. Returns 1 only for the one
+     * writer that made the transition. The window is checked again here because a concurrent {@code PUT} may have
+     * moved the booking since {@link #findCheckInCandidates}; PostgreSQL re-evaluates the condition on the latest
+     * row version. {@code updatedAt} never moves backwards, see {@link #updateConfirmed}.
+     */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("""
+            UPDATE Booking b
+               SET b.status = it.lap.roomflow.booking.booking.BookingStatus.CHECKED_IN,
+                   b.updatedAt = greatest(:now, b.updatedAt)
+             WHERE b.id = :id AND b.status = it.lap.roomflow.booking.booking.BookingStatus.CONFIRMED
+               AND b.startAt <= :readingAt AND b.startAt > :windowOpenedAfter AND b.endAt > :readingAt
+            """)
+    int checkInConfirmed(@Param("id") UUID id, @Param("readingAt") Instant readingAt,
+            @Param("windowOpenedAfter") Instant windowOpenedAfter, @Param("now") Instant now);
 }
