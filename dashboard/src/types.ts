@@ -13,3 +13,17 @@ export interface Kpis {
   /** Fraction 0.0–1.0, or null when there are no resolved bookings. */
   noShowRate7d: number | null
 }
+
+/** One room in the live occupancy view, as analytics' `RoomOccupancyResponse` declares it. */
+export interface RoomOccupancy {
+  roomId: string
+  roomName: string
+  buildingId: string
+  capacity: number
+  /** 0 while the room has no reading yet. */
+  peopleCount: number
+  /** `peopleCount / capacity`; null when analytics cannot compute it. */
+  occupancyRatio: number | null
+  /** UTC instant of the latest reading; null while the room has none, e.g. right after it was created. */
+  readingAt: string | null
+}

@@ -4,7 +4,8 @@ import { loadConfig } from './config.ts'
 import { createBuildingFilter } from './filter.ts'
 import { formatTime, greeting } from './format.ts'
 import { startPoller } from './poller.ts'
-import { kpiProbe } from './widgets/kpi-probe.ts'
+import { kpiTiles } from './widgets/kpis.ts'
+import { liveOccupancy } from './widgets/occupancy.ts'
 
 function element<T extends HTMLElement>(id: string): T {
   const found = document.getElementById(id)
@@ -32,13 +33,18 @@ async function start(): Promise<void> {
 
   const lastUpdated = element('last-updated')
   let lastSuccess: string | null = null
-  const filter = createBuildingFilter(() => poller.pollNow())
+  const filter = createBuildingFilter(
+    () => poller.pollNow(),
+    () => occupancy.rerender(),
+  )
+  const occupancy = liveOccupancy(filter.getRoomStatus)
   const poller = startPoller({
-    widgets: [filter.widget, kpiProbe(element('kpis'), element('kpis-probe'))],
+    widgets: [filter.widget, kpiTiles(filter.describeSelection), occupancy.widget],
     intervalMs: refreshMs,
     getBuildingId: filter.getBuildingId,
     onRound: (failed) => {
-      if (failed.length === 0) {
+      // The time belongs to the analytics data on screen; an outage of another service must not freeze it.
+      if (!failed.includes('analytics')) {
         lastSuccess = formatTime(new Date(), campusTimezone)
         lastUpdated.textContent = lastSuccess
       }

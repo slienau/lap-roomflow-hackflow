@@ -12,6 +12,12 @@ server {
         try_files $uri $uri/ /index.html;
     }
 
+    # The entry page names the hashed asset files of the current build. Browsers must revalidate
+    # it on every load, or a tab opened before a rebuild keeps showing the old dashboard.
+    location = /index.html {
+        add_header Cache-Control "no-cache";
+    }
+
     # Runtime configuration for the SPA, filled from the container's environment. A browser
     # cannot read environment variables, so the page fetches this document when it starts.
     # Both variables must be defined (the Dockerfile sets defaults): envsubst leaves an undefined
@@ -33,7 +39,9 @@ server {
     location /api/ {
         set $gateway_upstream ${GATEWAY_URL};
         proxy_pass $gateway_upstream;
-        proxy_set_header Host $host;
+        # $http_host keeps the port the client used (localhost:8080). The gateway and the services
+        # build Location headers from it; with $host the port was lost and they pointed at port 80.
+        proxy_set_header Host $http_host;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;

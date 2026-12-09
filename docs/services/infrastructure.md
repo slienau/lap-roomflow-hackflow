@@ -62,7 +62,7 @@ Set by the walking skeleton ([ADR 0002](../adr/0002-spring-boot-for-all-services
 | ArchUnit (`archunit-junit6`, test) | 1.5.1 |
 | Maven / wrapper | 3.10.2 / 3.3.4 (`only-script`) |
 | Dashboard npm packages | `vite` 8.4.2, `typescript` 7.0.2, `@fontsource-variable/inter` 5.3.1 (the Inter typeface, bundled so the page loads no font from outside) |
-| Images | `apache/kafka:4.4.0`, `postgres:18.7-alpine`, `kafbat/kafka-ui:v1.5.1`, `eclipse-temurin:21.0.13_9-jdk` (build), `eclipse-temurin:21.0.13_9-jre-alpine` (runtime), `node:26.14.0-alpine`, `nginx:1.30.8-alpine` |
+| Images | `apache/kafka:4.4.0`, `postgres:18.7-alpine`, `kafbat/kafka-ui:v1.5.1`, `mailhog/mailhog:v1.0.1`, `eclipse-temurin:21.0.13_9-jdk` (build), `eclipse-temurin:21.0.13_9-jre-alpine` (runtime), `node:26.14.0-alpine`, `nginx:1.30.8-alpine` |
 
 Testcontainers uses the same image tags as compose.
 
@@ -124,7 +124,9 @@ This is the repository ruleset **Protect main** (Settings → Rules → Rulesets
 - **Topics:** all six topics exist with 3 partitions.
 - **Restarts:** each long-running service in turn is stopped for `DOWNTIME` seconds (default 15). Meanwhile the script creates events on every topic that service consumes: a `SENSOR_READING` for an unknown room (consumers tolerate unknown references) and a room with a unique `restart-test-…` name and a booking in an existing room through the gateway (`POST /api/rooms`, `POST /api/bookings`; the booking is for one attendee in a room that is not a `restart-test-…` room, so booking-service already knows it and it has capacity; a just-created room may not have reached its replica yet). After the start the whole stack must be healthy again, those topics must have new events, every consumer group (`booking-service`, `analytics-service`, `sensor-simulator`) must reach lag 0 within `LAG_TIMEOUT` seconds (default 120), meaning it consumed what was published while it was down, and no `.DLT` topic may have grown.
 
-Before M2, a consumer group that does not exist yet or an endpoint that is still missing is a SKIP. **At M2 and before the hand-in, run it with `--strict`**: then those, and a local `.env` or uncommitted changes, are failures, and issue #5 is done when that run is green. A group that can't be read for another reason (e.g. the coordinator still loading after a broker restart) is retried until `LAG_TIMEOUT` and then fails.
+- **Check-in across a booking-service restart:** when the running `booking-service` has a `CHECKIN_WINDOW` of at most 2 minutes, written as `PTnM` or `PTnS` (e.g. `PT1M`, as for the demo; the script reads it from the container, so start the stack with `CHECKIN_WINDOW=PT1M` in the shell), before stopping `booking-service` the script books a `restart-test [attend]` booking that starts 25 s later in an existing room. It keeps `booking-service` down until that booking's check-in window has ended (plus 10 s), and after the start the booking must reach `CHECKED_IN` within `LAG_TIMEOUT`; `NO_SHOW` is a failure ([booking.md acceptance criteria](./booking.md#acceptance-criteria)). With any other window this check is a SKIP (a FAIL with `--strict`).
+
+Before M2, a consumer group that does not exist yet or an endpoint that is still missing is a SKIP. **At M2 and before the hand-in, run `CHECKIN_WINDOW=PT1M scripts/restart-test.sh --strict`**: then those, and a local `.env` or uncommitted changes, are failures, and issue #5 is done when that run is green. A group that can't be read for another reason (e.g. the coordinator still loading after a broker restart) is retried until `LAG_TIMEOUT` and then fails.
 
 `down -v` deletes all RoomFlow volumes. Use `--skip-clean-start` to test restarts against the running stack, and pass service names to restart only those.
 

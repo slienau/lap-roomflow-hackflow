@@ -17,6 +17,7 @@
         <module>booking</module>
         <module>catalog</module>
         <module>gateway</module>
+        <module>notification</module>
         <module>simulator</module>
     </modules>
 </project>
