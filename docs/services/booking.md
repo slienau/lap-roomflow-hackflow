@@ -98,12 +98,12 @@ Note for the no-show sweep (#22): Spring Boot's scheduler has **one thread** by 
 
 ## Acceptance criteria
 
-- [ ] A booking for a room created a moment ago in Catalog is accepted without any HTTP call to Catalog.
-- [ ] Overlapping booking → 409 `BOOKING_OVERLAP`; back-to-back → 201.
-- [ ] Too many attendees → 409 `CAPACITY_EXCEEDED`.
-- [ ] `PUT` with a different `roomId` → 400.
-- [ ] Two concurrent identical requests: exactly one 201, one 409 (integration test).
-- [ ] Deleting a room cancels its bookings that have not ended and are not checked in, and publishes one `BOOKING_CANCELLED` each.
+- [x] A booking for a room created a moment ago in Catalog is accepted without any HTTP call to Catalog.
+- [x] Overlapping booking → 409 `BOOKING_OVERLAP`; back-to-back → 201.
+- [x] Too many attendees → 409 `CAPACITY_EXCEEDED`.
+- [x] `PUT` with a different `roomId` → 400.
+- [x] Two concurrent identical requests: exactly one 201, one 409 (integration test).
+- [x] Deleting a room cancels its bookings that have not ended and are not checked in, and publishes one `BOOKING_CANCELLED` each.
 - [ ] With the simulator running, one booking ends `CHECKED_IN` and another `NO_SHOW` (demo step 4).
 - [ ] Replaying the same `catalog.rooms` or `sensors.occupancy` event twice changes nothing (test using `contracts/events/`).
 - [ ] `docker compose restart booking-service` during traffic loses no events, and an attended booking whose window ends during the restart still ends `CHECKED_IN`.
