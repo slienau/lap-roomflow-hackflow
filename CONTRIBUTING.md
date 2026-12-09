@@ -47,7 +47,7 @@ Each service folder has a `CLAUDE.md` with its own build, test and log commands.
 4. **Build it** following the [guidelines](docs/guidelines.md). Update the docs in the same branch whenever behaviour is decided or changed.
 5. **Verify locally** (see [Before you open a PR](#before-you-open-a-pr)).
 6. **Open a PR** against `main` (see [Pull requests](#pull-requests)).
-7. **Get the review green** ([code-review.md](docs/code-review.md)): fix or answer the findings of the **Roomflow review** check and resolve every review comment. Then **you merge** your own PR once CI is green too. No human approval is needed; a human review is optional, except for contract changes.
+7. **Get the review green** ([code-review.md](docs/code-review.md)): fix or answer the findings of the **Roomflow review** check and resolve their threads; a human reviewer resolves their own. Then **you merge** your own PR once CI is green too and every thread is resolved. No human approval is needed, except for contract changes, ADRs, changes to the architecture checks, and changes to the review gate itself ([which PRs](docs/code-review.md#prs-that-still-need-a-human-review)).
 8. Delete the branch, close the Claude session (`/clear` before the next task).
 
 ### Commits

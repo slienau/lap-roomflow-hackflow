@@ -71,7 +71,7 @@ The full workflow (issues, branches, commits, PRs, merging) is in [CONTRIBUTING.
 
 - **Issues first:** every piece of work has a GitHub issue ([above](#tracking-work-with-github-issues)).
 - **Branches:** `<service>/<issue#>-<short-topic>` (e.g. `booking/14-overlap-rule`). One branch per Claude Code session (worktrees, see [claude-code.md](./claude-code.md)).
-- **PRs:** small, merged by the author once CI and the automated **Roomflow review** are green and every review comment is resolved (enforced); no human approval is needed. The PR body says `Closes #<issue>`. `main` is protected: changes land only through a PR with green checks and resolved review comments.
+- **PRs:** small, merged by the author once CI and the automated **Roomflow review** are green and every review comment is resolved (enforced); no human approval is needed, with [a few exceptions](./code-review.md#prs-that-still-need-a-human-review). The PR body says `Closes #<issue>`. `main` is protected: changes land only through a PR with green checks and resolved review comments.
 - **Contract changes** (anything in [events.md](./events.md), `contracts/`, [api.md](./api.md), or a public endpoint shape): one PR labelled `contract-change` that updates docs + examples, reviewed by the owner of every affected service. Announce in the team chat.
 - **Docs are the source of truth.** If code and docs disagree, fix whichever is wrong in the same PR.
 - **Decisions** that are hard to reverse go into a new ADR in `docs/adr/`.

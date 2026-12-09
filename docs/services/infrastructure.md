@@ -80,12 +80,14 @@ Part of the walking skeleton. A GitHub Actions workflow runs on every PR and on 
 - `npm ci && npm run build` for the dashboard;
 - `docker compose config` to validate the compose file.
 
-A second workflow, `.github/workflows/roomflow-review.yml` (check **Roomflow review**), runs the `/roomflow-review` project skill with `anthropics/claude-code-action` on every non-draft PR: when it is opened, reopened or marked ready for review, and on every push to it. One run takes several minutes on Opus at high effort and is billed to the plan behind the secret, so a push while a review runs cancels that run, and PRs that still change a lot stay drafts. A failed run is repeated with *Re-run jobs* on the PR's latest run in the Actions tab. Pushes to a draft PR show the check as skipped. It posts its findings as one comment-only review as `github-actions[bot]` and turns red only on tier-1 findings ([code-review.md](../code-review.md#the-flow)).
+A second workflow, `.github/workflows/roomflow-review.yml` (check **Roomflow review**), runs the `/roomflow-review` project skill with `anthropics/claude-code-action` on every non-draft PR: when it is opened, reopened or marked ready for review, and on every push to it. One run takes several minutes on Opus at high effort and is billed to the plan behind the secret, so a push while a review runs cancels that run, and PRs that still change a lot stay drafts. A failed run is repeated with *Re-run jobs* on the PR's latest run in the Actions tab. On a draft PR the job passes after its first step, without a review. It posts its findings as one comment-only review as `github-actions[bot]`. It turns red on tier-1 findings and when it can't review the PR: a fork or Dependabot PR, no secret, or no result file from the skill ([code-review.md](../code-review.md#the-flow)).
 
 - **Secret:** `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`, billed to that person's Claude plan) or `ANTHROPIC_API_KEY`; without one the check fails with a message saying so. PRs from forks and from Dependabot never receive secrets, so they can't be reviewed: the check fails with a message saying so. It is not skipped, because a skipped job counts as passed for a required check. Push such a branch to this repository, or let the admin merge it with a bypass.
 - **Skill version:** `claude-code-action` replaces `.claude/` with the base branch's copy before it runs, so a PR is always reviewed by the skill as it is on `main`; a PR that changes the skill sees its own version only after the merge.
 
-It is a **required check** (decided 2026-12-09; it replaces the human approval the ruleset required before): a PR merges only when the check is green and every review conversation is resolved. Its result depends on a model run and on one plan's usage limit, so a run can fail without a finding and block the merge. Re-run it first; if it keeps failing, the admin merges with the ruleset's bypass. The skipped run of a draft PR counts as passed, which is harmless: a draft can't be merged, and marking it ready starts the review.
+It is a **required check** (decided 2026-12-09; it replaces the human approval the ruleset required before): a PR merges only when the check is green and every review conversation is resolved. Its result depends on a model run and on one plan's usage limit, so a run can fail without a finding and block the merge. Re-run it first; if it keeps failing, the admin merges with the ruleset's bypass. On a draft PR the check passes without a review, which is harmless: a draft can't be merged, and marking it ready starts the review. The job reads the draft state live from GitHub in its first step and has no job-level `if`: a skipped job counts as passed, and a re-run reuses the event payload of its first attempt, so re-running a run that started on a draft would otherwise be skipped again and replace a red result on the same commit.
+
+A PR's workflows run from the PR itself (only `.claude/` comes from `main`), so a PR can change its own required checks. The ruleset can't prevent that; a PR that touches the review gate therefore needs a human review ([code-review.md](../code-review.md#prs-that-still-need-a-human-review)).
 
 ### Architecture checks
 
@@ -98,7 +100,7 @@ Every Spring service has an `ArchitectureTest` ([ArchUnit](https://www.archunit.
 | No `@Autowired` fields: constructor injection only | all |
 | A class with a `@KafkaListener` does not use a Spring Data repository, `JdbcClient`, `JdbcTemplate`/`NamedParameterJdbcTemplate` or `EntityManager` directly; it calls a service | catalog, booking, analytics, simulator |
 
-When a rule fails, the test output names the class, the rule and the doc it comes from. Fix the code; change a rule only in a PR to this section, reviewed by P5.
+When a rule fails, the test output names the class, the rule and the doc it comes from. Fix the code; change a rule only in a PR to this section, reviewed by P5 ([code-review.md](../code-review.md#prs-that-still-need-a-human-review)).
 
 Once the workflow is on `main`, `main` is protected: changes only through a PR with green checks and resolved review conversations, no direct pushes.
 

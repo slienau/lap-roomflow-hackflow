@@ -31,7 +31,7 @@ How the five of us use Claude Code so that five parallel sessions produce one co
 2. **Plan mode** (Shift+Tab). Check the plan against the acceptance criteria before accepting. For bigger features, `/feature-dev` runs a guided explore → architect → implement → review flow.
 3. **Test first for business rules.** The `tdd` skill works well for the booking rules and consumer idempotency.
 4. **Verify in Docker**, not just with `mvn test`: `docker compose up --build <service>` and call it through the gateway.
-5. **Review:** optionally run `/roomflow-review` locally first (rubric, issue and contracts, plus `/code-review high` for bugs). Open the PR; the **Roomflow review** workflow runs the same skill and posts its findings on the PR, again on every push. The check is required: fix what is real, reply to the rest and resolve every thread, then merge; no human approval is needed ([code-review.md](./code-review.md)).
+5. **Review:** optionally run `/roomflow-review` locally first (rubric, issue and contracts, plus `/code-review high` for bugs). Open the PR; the **Roomflow review** workflow runs the same skill and posts its findings on the PR, again on every push. The check is required: fix what is real, reply to the rest and resolve the review's threads, then merge once every thread is resolved. No human approval is needed, with [a few exceptions](./code-review.md#prs-that-still-need-a-human-review) ([code-review.md](./code-review.md)).
 6. `/clear` before the next task. Long sessions drift.
 
 ## Project skills
