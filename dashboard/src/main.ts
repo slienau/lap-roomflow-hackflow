@@ -30,7 +30,7 @@ async function start(): Promise<void> {
     banner.textContent = `The dashboard could not load its configuration. ${String(error)}`
     return
   }
-  const { campusTimezone, refreshMs } = config
+  const { campusTimezone, refreshMs, staleAfterMs } = config
   const refreshSeconds = refreshMs / 1000
   element('greeting').textContent = greeting(new Date(), campusTimezone)
   element('refresh-note').textContent = `Refreshes every ${refreshSeconds} s`
@@ -44,7 +44,7 @@ async function start(): Promise<void> {
     () => occupancy.rerender(),
     () => bookings.rerender(),
   )
-  const occupancy = liveOccupancy(filter.getRoomStatus)
+  const occupancy = liveOccupancy(filter.getRoomStatus, staleAfterMs, campusTimezone)
   const catalog = roomsCatalog(() => bookings.rerender())
   const bookings = recentBookings({
     timeZone: campusTimezone,
