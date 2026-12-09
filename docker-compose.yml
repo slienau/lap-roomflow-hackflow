@@ -276,7 +276,8 @@ services:
     restart: unless-stopped
 
   # Dev mode with its built-in database: a fresh container imports the realm, a restarted one keeps it.
-  # Nothing depends on keycloak, so a broken auth setup never blocks the required demo (ADR 0007).
+  # No service depends on keycloak, so a broken auth setup never stops the required services (ADR 0007);
+  # `up --wait` still waits for its healthcheck.
   keycloak:
     image: quay.io/keycloak/keycloak:26.8.2
     command: ["start-dev", "--import-realm"]
