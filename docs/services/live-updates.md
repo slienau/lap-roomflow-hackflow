@@ -117,10 +117,10 @@ Each variable is added to `application.yaml` or the Nginx template, to `docker-c
 
 Analytics:
 
-- [ ] `curl -N http://localhost:8000/api/analytics/stream` shows `bookings-changed` within 2 s of a `POST /api/bookings`, and `occupancy-changed` while the simulator runs.
-- [ ] Several events of one kind inside one `STREAM_SIGNAL_INTERVAL` give one signal of that kind.
-- [ ] A duplicate event sends no signal (test with `contracts/events/`).
-- [ ] A client that disconnects causes no error in event processing, and later signals still reach the other clients.
+- [x] `curl -N http://localhost:8000/api/analytics/stream` shows `bookings-changed` within 2 s of a `POST /api/bookings`, and `occupancy-changed` while the simulator runs.
+- [x] Several events of one kind inside one `STREAM_SIGNAL_INTERVAL` give one signal of that kind.
+- [x] A duplicate event sends no signal (test with `contracts/events/`).
+- [x] A client that disconnects causes no error in event processing, and later signals still reach the other clients.
 
 Gateway:
 

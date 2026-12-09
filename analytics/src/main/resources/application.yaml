@@ -31,6 +31,9 @@ roomflow:
   analytics:
     simulator-interval: ${SIMULATOR_INTERVAL:PT5S}
     campus-timezone: ${CAMPUS_TIMEZONE:Europe/Berlin}
+    stream:
+      signal-interval: ${STREAM_SIGNAL_INTERVAL:PT1S}
+      heartbeat-interval: ${STREAM_HEARTBEAT_INTERVAL:PT15S}
 
 management:
   endpoints:
