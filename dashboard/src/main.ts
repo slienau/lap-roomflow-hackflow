@@ -6,6 +6,7 @@ import { createBuildingFilter } from './filter.ts'
 import { formatTime, greeting } from './format.ts'
 import { createLiveStream } from './live.ts'
 import { type Source, type Widget, startPoller } from './poller.ts'
+import { setUpSidebar } from './sidebar.ts'
 import { bookedVsUsed } from './widgets/booked-vs-used.ts'
 import { bookingsOverTime } from './widgets/bookings-over-time.ts'
 import { kpiTiles } from './widgets/kpis.ts'
@@ -22,6 +23,7 @@ function element<T extends HTMLElement>(id: string): T {
 }
 
 async function start(): Promise<void> {
+  setUpSidebar()
   const banner = element('banner')
   let config
   try {
