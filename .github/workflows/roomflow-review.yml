@@ -10,6 +10,9 @@ name: roomflow-review
 # A draft PR is not reviewed: the job passes after its first step (GitHub cannot filter
 # triggers by draft status), which is harmless because a draft can't be merged.
 # Converting a PR to draft does not stop a review already running.
+# A PR that changes only documents that are not review-critical (NOT_REVIEWED below) is
+# not reviewed either: the job passes after its first step. A `paths-ignore` filter can't
+# do this, because a workflow it skips leaves the required check pending.
 # Required check of the ruleset "Protect main": a PR merges only when it is green. It
 # fails on tier-1 findings (a broken demo step or hand-in item) and when it can't review
 # the PR (fork or Dependabot PR, no secret, no result file). See docs/code-review.md.
@@ -43,10 +46,15 @@ jobs:
       # Read live, not from the event payload: a re-run reuses the payload of the first
       # attempt, so a run that started on a draft would pass again without a review after
       # the PR was marked ready, and overwrite a red result on the same commit.
-      - name: Skip drafts
+      - name: Skip drafts and docs-only PRs
         id: pr
         env:
           PR_NUMBER: ${{ github.event.pull_request.number }}
+          # Documents about the project and the team's process (docs/code-review.md#the-flow).
+          # A PR is skipped only when every file it changes matches. Docs that define
+          # behaviour or the rules of the review stay reviewed: contracts, work packages,
+          # architecture, ADRs, glossary, guidelines, code-review.md and everything in .claude/.
+          NOT_REVIEWED: '^(README\.md|CONTRIBUTING\.md|([a-z-]+/)?CLAUDE\.md|docs/PLAN\.md|docs/claude-code\.md|docs/design/.*)$'
         run: |
           draft=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" --jq .draft)
           case "$draft" in
@@ -54,10 +62,22 @@ jobs:
             false) ;;
             *)     echo "::error::Could not read the draft state of PR $PR_NUMBER."; exit 1 ;;
           esac
-          echo "draft=$draft" >> "$GITHUB_OUTPUT"
+          review=false
+          if [ "$draft" == false ]; then
+            review=true
+            # Read live for the same reason; a renamed file counts under both of its names.
+            files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files" \
+              --jq '.[] | .filename, (.previous_filename // empty)') \
+              || { echo "::error::Could not read the changed files of PR $PR_NUMBER."; exit 1; }
+            if [ -n "$files" ] && ! grep -qvE "$NOT_REVIEWED" <<< "$files"; then
+              echo "::notice::Only documents that are not review-critical changed: not reviewed."
+              review=false
+            fi
+          fi
+          echo "review=$review" >> "$GITHUB_OUTPUT"
 
       - name: Check credentials
-        if: steps.pr.outputs.draft == 'false'
+        if: steps.pr.outputs.review == 'true'
         env:
           OAUTH: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
@@ -74,12 +94,12 @@ jobs:
           fi
 
       - uses: actions/checkout@v7
-        if: steps.pr.outputs.draft == 'false'
+        if: steps.pr.outputs.review == 'true'
         with:
           fetch-depth: 0   # the skill diffs against origin/<base>
 
       - uses: anthropics/claude-code-action@v1
-        if: steps.pr.outputs.draft == 'false'
+        if: steps.pr.outputs.review == 'true'
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
@@ -91,7 +111,7 @@ jobs:
             --allowedTools "Read,Grep,Glob,Write,Agent,Skill,Bash(git fetch *),Bash(git diff *),Bash(git show *),Bash(git log *),Bash(git rev-parse *),Bash(git merge-base *),Bash(git update-ref *),Bash(gh pr view *),Bash(gh pr diff *),Bash(gh issue view *),Bash(gh issue list *),Bash(gh api *),Bash(python3 *),Bash(jq *)"
 
       - name: Fail on tier-1 findings
-        if: steps.pr.outputs.draft == 'false'
+        if: steps.pr.outputs.review == 'true'
         run: |
           if [ ! -f "$ROOMFLOW_REVIEW_RESULT" ]; then
             echo "::error::The review wrote no result file; see the step above."

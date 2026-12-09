@@ -15,17 +15,51 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-java@v6
         with:
-          distribution: temurin
-          java-version: '21'
-          cache: maven
+          fetch-depth: 0   # the scope step diffs the change against its base
       # Envelope of every example in contracts/events/ (docs/events.md#envelope); jq is preinstalled on the runner.
       - run: scripts/check-event-contracts.sh
       # No URL, host, credential or interval hard-coded in service or dashboard code (docs/guidelines.md#configuration).
       - run: scripts/check-hardcoded-config.sh
+
+      # The Maven build runs only when the change can affect its result
+      # (docs/services/infrastructure.md#ci). This is a step, not a `paths` filter on the
+      # workflow: the check is required, and a workflow skipped by a filter would leave it
+      # pending and block the merge. Without the build the job passes after the two scripts above.
+      - name: Does the change touch the Maven build?
+        id: scope
+        env:
+          # A PR is compared with its base branch, a push to main with the commit main was on before.
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          decide() {
+            echo "maven=$1" >> "$GITHUB_OUTPUT"
+            echo "::notice::$2"
+            exit 0
+          }
+          # When in doubt, build.
+          files=$(git diff --name-only --no-renames "$BASE...$HEAD") \
+            || decide true "Could not list the changed files: ./mvnw verify runs."
+          # The modules of the root aggregator, so a new service needs no change here.
+          modules=$(sed -n 's:.*<module>\(.*\)</module>.*:\1:p' pom.xml | paste -sd '|' -)
+          [ -n "$modules" ] || decide true "Found no modules in pom.xml: ./mvnw verify runs."
+          # Build inputs: everything in a module except Markdown, the build files, the event
+          # examples the tests read, and this workflow.
+          inputs="^(($modules)/|pom\.xml$|mvnw$|mvnw\.cmd$|\.mvn/|contracts/|\.github/workflows/ci\.yml$)"
+          hit=$(grep -v '\.md$' <<< "$files" | grep -E "$inputs" | head -n 1 || true)
+          [ -n "$hit" ] || decide false "No Maven module, build file or event example changed: ./mvnw verify skipped."
+          decide true "$hit changed: ./mvnw verify runs."
+
+      - uses: actions/setup-java@v6
+        if: steps.scope.outputs.maven == 'true'
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
       # The root aggregator builds and tests every service; Testcontainers uses the runner's Docker.
       - run: ./mvnw -B verify
+        if: steps.scope.outputs.maven == 'true'
 
   dashboard:
     name: Dashboard build
