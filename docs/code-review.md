@@ -22,6 +22,7 @@ Work through this list top to bottom; the first items matter most. Point to the 
 - Every acceptance criterion the PR claims to close is met (`docs/services/<service>.md`).
 - Behaviour matches [`events.md`](./events.md), [`api.md`](./api.md) and the [glossary](../GLOSSARY.md); terms are used as defined there.
 - No silent contract change: event fields, topics, endpoint paths, request/response shapes and error codes are unchanged unless this is a `contract-change` PR. That includes a rule written into a work package or another doc that narrows what `api.md` or `events.md` promise, e.g. a validation order under which `errors` no longer lists every invalid field.
+- No silent gap-filling: where the code decides something the docs leave open and another service, the dashboard or the demo depends on it (whether a field may be null, an ordering, an error status or `code`, a topic or header name), the decision is written into the doc that owns it, through a `contract-change` PR when that doc is a contract. Review against the docs, not against other services' code: a gap closed in the docs is checked in every later review.
 
 ### 2. Architecture invariants ([CLAUDE.md](../CLAUDE.md#architecture-invariants))
 
