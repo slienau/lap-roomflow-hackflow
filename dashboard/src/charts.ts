@@ -50,6 +50,12 @@ export function readPalette(): Palette {
   }
 }
 
+/** A palette colour ('#rrggbb') at the given opacity, for canvas fills. */
+export function withAlpha(hex: string, alpha: number): string {
+  const [red, green, blue] = [1, 3, 5].map((start) => Number.parseInt(hex.slice(start, start + 2), 16))
+  return `rgba(${red}, ${green}, ${blue}, ${alpha})`
+}
+
 export const CHART_FONT = "'Inter Variable', Inter, system-ui, sans-serif"
 
 /** Applies the shared look once, before the first chart is created. */

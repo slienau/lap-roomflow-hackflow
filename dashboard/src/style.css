@@ -698,3 +698,71 @@ h2 {
   font-size: 14px;
   color: var(--mist);
 }
+
+/* Chart cards */
+.card-caption {
+  font-size: 13px;
+  color: var(--graphite);
+}
+
+.stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 0;
+  margin-top: 16px;
+}
+
+.stat {
+  padding: 0 24px;
+  border-left: 1px solid var(--mist);
+}
+
+.stat:first-child {
+  padding-left: 0;
+  border-left: 0;
+}
+
+.stat-value {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.stat-label {
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--graphite);
+}
+
+/* The arrow shows only when there is a change, and points down for a fall. */
+.trend-arrow {
+  display: none;
+  color: var(--slate);
+}
+
+.is-up .trend-arrow,
+.is-down .trend-arrow {
+  display: block;
+}
+
+.is-down .trend-arrow {
+  transform: scaleY(-1);
+}
+
+.chart-box {
+  position: relative;
+  height: 200px;
+  margin-top: 14px;
+}
+
+.chart-note {
+  margin: 12px 0 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--graphite);
+}

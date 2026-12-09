@@ -1,9 +1,11 @@
 import './style.css'
 import { renderBanner } from './banner.ts'
+import { applyChartDefaults, readPalette } from './charts.ts'
 import { loadConfig } from './config.ts'
 import { createBuildingFilter } from './filter.ts'
 import { formatTime, greeting } from './format.ts'
 import { startPoller } from './poller.ts'
+import { bookingsOverTime } from './widgets/bookings-over-time.ts'
 import { kpiTiles } from './widgets/kpis.ts'
 import { liveOccupancy } from './widgets/occupancy.ts'
 
@@ -38,8 +40,10 @@ async function start(): Promise<void> {
     () => occupancy.rerender(),
   )
   const occupancy = liveOccupancy(filter.getRoomStatus)
+  const palette = readPalette()
+  applyChartDefaults(palette)
   const poller = startPoller({
-    widgets: [filter.widget, kpiTiles(filter.describeSelection), occupancy.widget],
+    widgets: [filter.widget, kpiTiles(filter.describeSelection), occupancy.widget, bookingsOverTime(palette)],
     intervalMs: refreshMs,
     getBuildingId: filter.getBuildingId,
     onRound: (failed) => {
