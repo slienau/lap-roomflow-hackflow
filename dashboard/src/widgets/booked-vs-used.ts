@@ -113,7 +113,7 @@ export function bookedVsUsed(palette: Palette): Widget {
       undefined,
     )
     byId('usage-gap').textContent = gap ? formatHours(gap.hours) : '–'
-    byId('usage-gap-label').textContent = gap ? `Largest Gap: ${gap.roomName}` : 'Largest Gap'
+    byId('usage-gap-label').textContent = gap ? `Most Unused: ${gap.roomName}` : 'Most Unused'
 
     note.hidden = booked > 0 || used > 0
     note.textContent = `No room was booked or used in the last ${DAYS} days. Bars appear as soon as bookings and readings come in.`
