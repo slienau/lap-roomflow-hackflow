@@ -4,57 +4,22 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
 import com.jayway.jsonpath.JsonPath;
-import it.lap.roomflow.booking.TestcontainersConfiguration;
 import it.lap.roomflow.booking.room.ContractExamples;
 import it.lap.roomflow.booking.room.RoomReplicaRepository;
-import java.io.UnsupportedEncodingException;
-import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
-import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.kafka.core.KafkaTemplate;
-import org.springframework.test.context.bean.override.convention.TestBean;
-import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
-/**
- * The bookings API end to end against a real PostgreSQL (docs/services/booking.md#api, docs/api.md). Every test
- * books its own rooms, so tests never see each other's bookings.
- */
-@Import(TestcontainersConfiguration.class)
-@SpringBootTest
-@AutoConfigureMockMvc
-class BookingControllerTests {
-
-    private static final MediaType PROBLEM_JSON = MediaType.APPLICATION_PROBLEM_JSON;
-
-    /** The service's clock in this test (docs/guidelines.md#tests: tests inject a fixed clock). */
-    private static final Instant NOW = Instant.parse("2026-12-09T08:00:00Z");
-
-    /** A day ahead, so no test runs into the "start not in the past" rule by accident. */
-    private static final Instant BASE = NOW.plus(1, ChronoUnit.DAYS);
-
-    /** Replaces the {@code clock} bean of {@code ClockConfig}; see {@link #clock()}. */
-    @TestBean
-    private Clock clock;
-
-    @Autowired
-    private MockMvcTester mvc;
-
-    @Autowired
-    private JdbcClient jdbc;
+/** The bookings API end to end against a real PostgreSQL (docs/services/booking.md#api, docs/api.md). */
+class BookingControllerTests extends BookingApiTestSupport {
 
     @Autowired
     private RoomReplicaRepository rooms;
@@ -413,72 +378,5 @@ class BookingControllerTests {
         assertThat(result).bodyJson().extractingPath("$.paths['/bookings']").asMap().containsKeys("get", "post");
         assertThat(result).bodyJson().extractingPath("$.paths['/bookings/{id}']").asMap()
                 .containsKeys("get", "put", "delete");
-    }
-
-    static Clock clock() {
-        return Clock.fixed(NOW, ZoneOffset.UTC);
-    }
-
-    private UUID room() {
-        return room(false);
-    }
-
-    private UUID room(boolean deleted) {
-        UUID id = UUID.randomUUID();
-        jdbc.sql("""
-                INSERT INTO room_replica (id, building_id, name, capacity, type, deleted, updated_at)
-                VALUES (?, ?, ?, 100, 'MEETING', ?, now())
-                """).params(id, UUID.randomUUID(), "Room " + id, deleted).update();
-        return id;
-    }
-
-    private String create(UUID roomId, Instant start, Instant end) {
-        MvcTestResult result = post(body(roomId, start, end, 5));
-        assertThat(result).hasStatus(HttpStatus.CREATED);
-        return JsonPath.read(content(result), "$.id");
-    }
-
-    private List<String> list(String query) {
-        MvcTestResult result = mvc.get().uri("/bookings?" + query).exchange();
-        assertThat(result).hasStatusOk();
-        return JsonPath.read(content(result), "$[*].id");
-    }
-
-    private MvcTestResult post(String json) {
-        return mvc.post().uri("/bookings").contentType(MediaType.APPLICATION_JSON).content(json).exchange();
-    }
-
-    private MvcTestResult put(String id, String json) {
-        return mvc.put().uri("/bookings/{id}", id).contentType(MediaType.APPLICATION_JSON).content(json).exchange();
-    }
-
-    private static String content(MvcTestResult result) {
-        try {
-            return result.getResponse().getContentAsString();
-        } catch (UnsupportedEncodingException e) {
-            throw new IllegalStateException(e);
-        }
-    }
-
-    private static Instant at(int hour) {
-        return BASE.plus(Duration.ofHours(hour));
-    }
-
-    private static String body(UUID roomId, Instant start, Instant end, int attendees) {
-        return body(roomId, start.toString(), end.toString(), attendees);
-    }
-
-    private static String body(UUID roomId, String start, String end, int attendees) {
-        return """
-                {"roomId": "%s", "organizer": "ada.lovelace@campus.example", "title": "Lecture",
-                 "start": "%s", "end": "%s", "expectedAttendees": %d}
-                """.formatted(roomId, start, end, attendees);
-    }
-
-    private static String update(UUID roomId, Instant start, Instant end, int attendees, String status) {
-        return """
-                {"roomId": "%s", "organizer": "ada.lovelace@campus.example", "title": "Lecture",
-                 "start": "%s", "end": "%s", "expectedAttendees": %d, "status": %s}
-                """.formatted(roomId, start, end, attendees, status == null ? "null" : "\"" + status + "\"");
     }
 }
