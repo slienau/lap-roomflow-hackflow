@@ -225,7 +225,7 @@ h2 {
 }
 
 .row > .card-wide {
-  flex: 3 1 440px;
+  flex: 2 1 400px;
 }
 
 .column > .card {
