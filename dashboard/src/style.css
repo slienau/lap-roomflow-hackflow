@@ -77,6 +77,7 @@ a:focus-visible {
 
 .brand-mark {
   flex: 0 0 38px;
+  width: 38px;
   height: 38px;
   display: flex;
   align-items: center;
@@ -131,6 +132,37 @@ a:focus-visible {
   font-weight: 600;
 }
 
+.sidebar-toggle {
+  flex: 0 0 36px;
+  height: 36px;
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--mist);
+}
+
+.sidebar-toggle:hover {
+  color: var(--white);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+/* The page's slate focus ring would disappear on the charcoal sidebar. */
+.sidebar :focus-visible {
+  outline-color: var(--cyan);
+}
+
+.sidebar-body {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
 .sidebar-note {
   margin-top: auto;
   padding: 0 12px;
@@ -161,6 +193,44 @@ a:focus-visible {
     align-self: flex-start;
     height: 100vh;
     overflow-y: auto;
+  }
+}
+
+/* Collapsed (the toggle sets data-sidebar on the root element): the entries go, the brand and the
+   button stay, and the content takes the freed width. On narrow screens the sidebar becomes a slim
+   bar above the content; beside the content it becomes a narrow rail. */
+:root[data-sidebar='collapsed'] .sidebar {
+  flex-basis: 100%;
+  padding: 12px 16px;
+}
+
+:root[data-sidebar='collapsed'] .brand {
+  padding: 0;
+  border-bottom: 0;
+}
+
+:root[data-sidebar='collapsed'] .sidebar-body {
+  display: none;
+}
+
+@media (min-width: 800px) {
+  :root[data-sidebar='collapsed'] .sidebar {
+    flex: 0 0 auto;
+    padding: 24px 12px;
+  }
+
+  :root[data-sidebar='collapsed'] .brand {
+    flex-direction: column;
+  }
+
+  :root[data-sidebar='collapsed'] .brand-text {
+    display: none;
+  }
+
+  :root[data-sidebar='collapsed'] .sidebar-toggle {
+    flex-basis: auto;
+    width: 36px;
+    margin-left: 0;
   }
 }
 
