@@ -33,3 +33,5 @@ Java 21, Spring Boot 4, Maven; one standalone Maven project per service, base pa
 ## Keeping docs true
 
 When behaviour is decided or changed during a task, update the doc that describes it in the same change.
+
+The `README.md` is one of those docs: it is what the graders read first. A change to something it states (containers and URLs, who publishes and consumes which topic, the demo steps, an interpretation of the spec, how the system is verified) updates the README in the same PR.

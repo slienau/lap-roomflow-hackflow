@@ -171,7 +171,7 @@
         </div>
 
         <div class="row">
-          <section class="card card-wide" id="booked-vs-used">
+          <section class="card card-wide card-keep-height" id="booked-vs-used">
             <div class="card-header">
               <h2>Booked vs Used</h2>
               <div class="chart-legend">
@@ -200,13 +200,13 @@
           <section class="card" id="recent-bookings">
             <div class="card-header">
               <h2>Recent Bookings</h2>
-              <span class="card-caption">Last 24 hours and upcoming</span>
+              <div class="card-header-end">
+                <span class="card-caption">Last 24 hours and upcoming</span>
+                <button type="button" class="link-button" id="recent-bookings-toggle" aria-controls="recent-bookings-list" aria-expanded="false" hidden>Show All</button>
+              </div>
             </div>
             <ul class="booking-list" id="recent-bookings-list"></ul>
             <p class="placeholder" id="recent-bookings-empty" hidden>No recent bookings.</p>
-            <div class="card-footer" id="recent-bookings-footer" hidden>
-              <button type="button" class="link-button" id="recent-bookings-toggle">Show All</button>
-            </div>
           </section>
         </div>
       </main>

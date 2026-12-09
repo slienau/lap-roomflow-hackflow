@@ -1,6 +1,6 @@
 # Work package: Keycloak authentication (extension)
 
-**Owner:** _tbd_ · **Folders:** `./gateway` (security config), `./keycloak` · **Host port:** 8180 · **Starts:** after M2, once every required acceptance criterion is green ([PLAN.md](../PLAN.md))
+**Owner:** _tbd_ · **Folders:** `./gateway` (security config), `./keycloak` · **Host port:** 8180 · **Starts:** as soon as the issues it depends on are closed ([PLAN.md](../PLAN.md#extensions))
 
 The `keycloak` container is part of `docker-compose.yml`. The gateway checks tokens, and `AUTH_ENABLED` defaults to `true`; no container depends on Keycloak.
 

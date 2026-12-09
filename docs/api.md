@@ -23,6 +23,7 @@ Services implement paths without the `/api` prefix.
 - `PUT` bodies contain all writable fields; `id`, `status` (except Booking's `CANCELLED`) and `createdAt` are server-controlled.
 - List endpoints return a plain JSON array. Filters are optional query parameters; an unknown filter value of the right type simply matches nothing.
 - No pagination: data volumes are small.
+- One endpoint is not a JSON response: `GET /api/analytics/stream` is a Server-Sent Events stream (`text/event-stream`) of change signals for the dashboard. It is added by the [live updates extension](./services/live-updates.md#stream-contract), which defines it.
 
 ## Status codes
 

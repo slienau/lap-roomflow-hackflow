@@ -66,7 +66,7 @@ flowchart TB
 | `notification-db` | PostgreSQL, named volume | — | [notification](./services/notification.md) (extension) |
 | `kafka-ui` (optional) | Kafka UI, for debugging and showing the DLT in the demo | 8090 | [infrastructure](./services/infrastructure.md) |
 
-Containers marked *extension* are added to `docker-compose.yml` only when the extensions package starts, after M2 ([PLAN.md](./PLAN.md)).
+Containers marked *extension* are added to `docker-compose.yml` when their extension is built ([PLAN.md](./PLAN.md#extensions)).
 
 Services expose no host ports. Everything goes through the gateway, which keeps invariant 2 visible in `docker-compose.yml`.
 
@@ -98,6 +98,15 @@ Services expose no host ports. Everything goes through the gateway, which keeps 
 ### Analytics catches up after downtime
 
 Analytics commits Kafka offsets only after it has processed an event. When it restarts, its consumer group resumes from the last committed offset, and the processed-events table makes redelivered events harmless.
+
+### Live dashboard update (extension)
+
+1. Analytics applies an event to its read model and, after the commit, marks that kind of data (rooms, bookings or occupancy) as changed.
+2. At most once per `STREAM_SIGNAL_INTERVAL`, analytics sends a change signal for every marked kind on `GET /api/analytics/stream`, a Server-Sent Events stream that passes the gateway like every other request.
+3. The dashboard reloads the widgets that show that kind of data through the REST endpoints it already uses. The signal carries no data.
+4. Without the stream (switched off, or analytics down) the dashboard polls as before.
+
+Details: [live-updates](./services/live-updates.md), [ADR 0010](./adr/0010-live-updates-as-change-signals.md).
 
 ## Booking lifecycle
 
@@ -138,3 +147,7 @@ Only Booking changes a booking's status. Clients may only set `CANCELLED`; `CHEC
 | `OUTBOX_POLL_INTERVAL` | `PT0.5S` | catalog, booking | How often the outbox relay looks for unsent events ([ADR 0004](./adr/0004-transactional-outbox.md)). |
 | `AUTH_ENABLED` | `true` | gateway | Turns JWT checks at the gateway on or off ([ADR 0007](./adr/0007-auth-at-the-gateway.md), [Keycloak extension](./services/keycloak.md)). `false` makes every request pass without a token. |
 | `KEYCLOAK_PUBLIC_URL` | `http://localhost:8180` | keycloak, gateway | Keycloak's public address: Keycloak puts it into every token as issuer, the gateway accepts only that issuer. |
+| `STREAM_SIGNAL_INTERVAL` | `PT1S` | analytics | At most one change signal per kind is sent in this interval. Read once the [live updates extension](./services/live-updates.md#configuration) is built, like the three variables below. |
+| `STREAM_HEARTBEAT_INTERVAL` | `PT15S` | analytics | How often an open stream gets a heartbeat comment. |
+| `LIVE_UPDATES_ENABLED` | `true` | dashboard | `false` keeps the dashboard from opening the stream; it then only polls. |
+| `DASHBOARD_LIVE_REFRESH_INTERVAL` | `PT30S` | dashboard | How often the dashboard reloads everything while the stream is connected. |

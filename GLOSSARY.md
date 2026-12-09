@@ -77,3 +77,9 @@ The part of a room's booked hours during which the room was not occupied: booked
 
 **No-show rate**:
 The share of resolved bookings (checked in or no-show) that ended as no-show.
+
+## Live updates
+
+**Change signal**:
+A notice on the dashboard's live stream that one kind of data (rooms, bookings or occupancy) has changed. It carries no data; the dashboard reloads what it shows.
+_Avoid_: Event (reserved for messaging), notification (reserved for e-mails), push message

@@ -9,11 +9,30 @@ const LOOKBACK_HOURS = 24
 const MILLIS_PER_HOUR = 3_600_000
 const DEFAULT_VISIBLE = 5
 
-const STATUS_DISPLAY: Record<BookingStatus, { label: string; className: string }> = {
-  CONFIRMED: { label: 'Confirmed', className: 'status-confirmed' },
-  CHECKED_IN: { label: 'Checked In', className: 'status-checked-in' },
-  NO_SHOW: { label: 'No-Show', className: 'status-no-show' },
-  CANCELLED: { label: 'Cancelled', className: 'status-cancelled' },
+const ICON = 'aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"'
+
+// Badge words and icons of the approved design (docs/design): a clock, a tick, a person crossed out, a circle struck through.
+const STATUS_DISPLAY: Record<BookingStatus, { label: string; className: string; icon: string }> = {
+  CONFIRMED: {
+    label: 'Confirmed',
+    className: 'status-confirmed',
+    icon: `<svg ${ICON} stroke-width="2.2"><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></svg>`,
+  },
+  CHECKED_IN: {
+    label: 'Checked In',
+    className: 'status-checked-in',
+    icon: `<svg ${ICON} stroke-width="2.4" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>`,
+  },
+  NO_SHOW: {
+    label: 'No-Show',
+    className: 'status-no-show',
+    icon: `<svg ${ICON} stroke-width="2.2"><circle cx="10" cy="8" r="3.5" /><path d="M3 20c0-3.9 3.1-7 7-7" /><path d="M16 15l5 5" /><path d="M21 15l-5 5" /></svg>`,
+  },
+  CANCELLED: {
+    label: 'Cancelled',
+    className: 'status-cancelled',
+    icon: `<svg ${ICON} stroke-width="2.2"><circle cx="12" cy="12" r="8.5" /><path d="M6 6l12 12" /></svg>`,
+  },
 }
 
 export interface RoomsCatalog {
@@ -94,9 +113,21 @@ function compareBookings(a: Booking, b: Booking, nowMs: number): number {
   return bEnd - aEnd || bStart - aStart || createdDiff
 }
 
+/** One row as in the approved design: the time first, then the title with the room under it, then the badge. */
 function rowFor(booking: Booking, room: Room | undefined, roomsLoaded: boolean, timeZone: string): HTMLLIElement {
   const item = document.createElement('li')
   item.className = 'booking-item'
+
+  const when = formatBookingWindow(booking.start, booking.end, timeZone)
+  const time = document.createElement('div')
+  time.className = 'booking-time'
+  time.textContent = when.time
+  if (when.date) {
+    const date = document.createElement('span')
+    date.className = 'booking-date'
+    date.textContent = when.date
+    time.append(date)
+  }
 
   const main = document.createElement('div')
   main.className = 'booking-main'
@@ -106,21 +137,21 @@ function rowFor(booking: Booking, room: Room | undefined, roomsLoaded: boolean, 
   title.textContent = booking.title
   title.title = booking.title
 
-  const roomName = room?.name ?? (roomsLoaded ? 'Deleted Room' : 'Unknown Room')
-  const windowLabel = formatBookingWindow(booking.start, booking.end, timeZone)
-  const meta = document.createElement('div')
-  meta.className = 'booking-meta'
-  meta.textContent = `${roomName} · ${windowLabel} · ${booking.organizer}`
-  meta.title = meta.textContent
+  const roomLine = document.createElement('div')
+  roomLine.className = 'booking-room'
+  roomLine.textContent = room?.name ?? (roomsLoaded ? 'Deleted Room' : 'Unknown Room')
 
-  main.append(title, meta)
+  main.append(title, roomLine)
 
-  const badge = document.createElement('span')
   const display = STATUS_DISPLAY[booking.status]
+  const badge = document.createElement('span')
   badge.className = `booking-badge ${display.className}`
-  badge.textContent = display.label
+  badge.innerHTML = display.icon
+  const label = document.createElement('span')
+  label.textContent = display.label
+  badge.append(label)
 
-  item.append(main, badge)
+  item.append(time, main, badge)
   return item
 }
 
@@ -129,14 +160,20 @@ export function recentBookings(options: RecentBookingsOptions): RecentBookings {
   const card = document.getElementById('recent-bookings') as HTMLElement
   const list = document.getElementById('recent-bookings-list') as HTMLElement
   const empty = document.getElementById('recent-bookings-empty') as HTMLElement
-  const footer = document.getElementById('recent-bookings-footer') as HTMLElement
+  // Sits in the card header as in the approved design (docs/design).
   const toggle = document.getElementById('recent-bookings-toggle') as HTMLButtonElement
 
   let bookings: Booking[] = []
+  // False until Booking has answered once: before that an empty list means "not known yet", so the
+  // card must not say "No recent bookings." (e.g. when the rooms answer first, or Booking is down).
+  let loaded = false
   let lastBuildingId = ''
   let showAll = false
 
   function render(): void {
+    if (!loaded) {
+      return
+    }
     const nowMs = Date.now()
     const roomsLoaded = options.hasRoomsLoaded()
     const statusFilter = options.getBookingStatus()
@@ -159,7 +196,7 @@ export function recentBookings(options: RecentBookingsOptions): RecentBookings {
       empty.textContent = bookings.length > 0 ? 'No bookings match the current filter.' : 'No recent bookings.'
     }
 
-    footer.hidden = filtered.length <= DEFAULT_VISIBLE
+    toggle.hidden = filtered.length <= DEFAULT_VISIBLE
     toggle.textContent = showAll ? 'Show Less' : `Show All (${filtered.length})`
     toggle.setAttribute('aria-expanded', String(showAll))
   }
@@ -181,6 +218,7 @@ export function recentBookings(options: RecentBookingsOptions): RecentBookings {
             signal: context.signal,
             timeoutMs: context.timeoutMs,
           })
+          loaded = true
           lastBuildingId = context.buildingId
           render()
         }),

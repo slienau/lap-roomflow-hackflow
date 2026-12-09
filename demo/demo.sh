@@ -233,20 +233,27 @@ pause
 # --- Step 2 -------------------------------------------------------------------------------------
 
 step 2 "Create a building and a room; Booking accepts bookings for it"
-RUN_ID=$(date -u +%H%M%S)
-api POST /api/buildings "$(jq -cn --arg n "Demo Hall $RUN_ID" '{name: $n, address: "1 Demo Street"}')"
+# Number the run after the Demo Halls that already exist, so its rooms get codes of their own
+# (D1-101, D2-101, ...), like the seed rooms' A- and B- codes, and the dashboard can tell the runs
+# apart on a stack that ran the demo before.
+api GET /api/buildings
+[ "$STATUS" == 200 ] || { show_problem; die "GET /api/buildings answered $STATUS"; }
+RUN=$(jqr '[.[] | select(.name | startswith("Demo Hall "))] | length + 1' <<< "$BODY")
+CODE1="D$RUN-101"
+CODE2="D$RUN-102"
+api POST /api/buildings "$(jq -cn --arg n "Demo Hall $RUN" '{name: $n, address: "1 Demo Street"}')"
 [ "$STATUS" == 201 ] || { show_problem; die "POST /api/buildings answered $STATUS"; }
 BUILDING=$(jqr '.id' <<< "$BODY")
-ok "building 'Demo Hall $RUN_ID' created: $BUILDING"
+ok "building 'Demo Hall $RUN' created: $BUILDING"
 
 room_json() {
   jq -cn --arg b "$BUILDING" --arg n "$1" --argjson c "$2" --arg t "$3" \
     '{buildingId: $b, name: $n, capacity: $c, type: $t, equipment: ["projector"]}'
 }
-api POST /api/rooms "$(room_json "D-101 Demo Lecture Room" 30 LECTURE)"
+api POST /api/rooms "$(room_json "$CODE1 Demo Lecture Room" 30 LECTURE)"
 [ "$STATUS" == 201 ] || { show_problem; die "POST /api/rooms answered $STATUS"; }
 ROOM=$(jqr '.id' <<< "$BODY")
-ok "room 'D-101 Demo Lecture Room' (capacity 30) created: $ROOM"
+ok "room '$CODE1 Demo Lecture Room' (capacity 30) created: $ROOM"
 
 FIRST_START=$(hours_from_now 3)
 FIRST_END=$(hours_from_now 4)
@@ -277,10 +284,10 @@ pause
 # --- Step 4 -------------------------------------------------------------------------------------
 
 step 4 "The simulator runs: one booking becomes CHECKED_IN, another NO_SHOW"
-api POST /api/rooms "$(room_json "D-102 Demo Meeting Room" 8 MEETING)"
+api POST /api/rooms "$(room_json "$CODE2 Demo Meeting Room" 8 MEETING)"
 [ "$STATUS" == 201 ] || { show_problem; die "POST /api/rooms answered $STATUS"; }
 ROOM2=$(jqr '.id' <<< "$BODY")
-ok "second room 'D-102 Demo Meeting Room' created: $ROOM2"
+ok "second room '$CODE2 Demo Meeting Room' created: $ROOM2"
 
 LEAD=30
 START=$(seconds_from_now "$LEAD")
@@ -290,9 +297,9 @@ ATTEND=$BOOKING_ID
 create_booking "$ROOM2" "Forgotten meeting [no-show]" "$START" "$END" 4
 NOSHOW=$BOOKING_ID
 ok "both start at $(hhmm "$START") (in ${LEAD} s):"
-say "  [attend]  in D-101: $ATTEND  (the simulator puts people in the room)"
-say "  [no-show] in D-102: $NOSHOW  (the room stays empty)"
-look "Live Occupancy: D-101 fills up shortly after the start; KPI tiles 'Rooms Occupied' and 'No-Show Rate'"
+say "  [attend]  in $CODE1: $ATTEND  (the simulator puts people in the room)"
+say "  [no-show] in $CODE2: $NOSHOW  (the room stays empty)"
+look "Live Occupancy: $CODE1 fills up shortly after the start; KPI tiles 'Rooms Occupied' and 'No-Show Rate'"
 
 # Check-in happens with the first reading after the start. The no-show is due once the window has
 # passed and a later reading was processed (or NO_SHOW_GRACE passed without one).
@@ -315,7 +322,7 @@ done
 [ "$attend_status" == CHECKED_IN ] || die "[attend] booking ended $attend_status, expected CHECKED_IN"
 [ "$noshow_status" == NO_SHOW ] || die "[no-show] booking ended $noshow_status, expected NO_SHOW"
 ok "[attend] booking is CHECKED_IN, [no-show] booking is NO_SHOW"
-look "the dashboard updated within one refresh: occupancy of D-101, no-show rate"
+look "the dashboard updated within one refresh: occupancy of $CODE1, no-show rate"
 pause
 
 # --- Step 5 -------------------------------------------------------------------------------------
@@ -339,7 +346,7 @@ look "the dashboard shows the 'analytics unavailable' banner and dims its charts
 for hour in 7 8 9; do
   create_booking "$ROOM2" "Booked while analytics is down" "$(hours_from_now "$hour")" "$(hours_from_now $((hour + 1)))" 3
 done
-ok "3 bookings created in D-102 while analytics is down (Booking and the gateway keep working)"
+ok "3 bookings created in $CODE2 while analytics is down (Booking and the gateway keep working)"
 pause
 
 docker compose start analytics-service > /dev/null 2>&1 || die "docker compose start analytics-service failed"
@@ -367,7 +374,7 @@ pause
 step 6 "Delete the room: its future bookings are cancelled"
 api DELETE "/api/rooms/$ROOM"
 [ "$STATUS" == 204 ] || { show_problem; die "DELETE /api/rooms/$ROOM answered $STATUS"; }
-ok "room D-101 deleted"
+ok "room $CODE1 deleted"
 
 # Booking cancels them when it consumes ROOM_DELETED from catalog.rooms.
 deadline=$((SECONDS + 30))
@@ -379,14 +386,14 @@ while [ "$SECONDS" -lt "$deadline" ]; do
   [ "$pending" == 0 ] && break
   sleep 1
 done
-say "bookings of D-101:"
+say "bookings of $CODE1:"
 jqr '.[] | "        \(.status | . + (" " * (12 - length)))\(.start)  \(.title)"' <<< "$BODY"
 [ "$pending" == 0 ] || die "the future bookings of the deleted room are not CANCELLED"
 # shellcheck disable=SC2016 # $a is a jq variable
 [ "$(jqr --arg a "$ATTEND" '.[] | select(.id == $a) | .status' <<< "$BODY")" == CHECKED_IN ] \
   || die "the checked-in [attend] booking did not keep its status"
 ok "both future bookings are CANCELLED; the checked-in [attend] booking keeps its status"
-look "D-101 disappears from Live Occupancy and from the charts"
+look "$CODE1 disappears from Live Occupancy and from the charts"
 
 echo
 echo "Demo complete: all 6 steps green."
