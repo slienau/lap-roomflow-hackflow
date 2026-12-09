@@ -4,7 +4,7 @@
 
 The assignment's third extension: "live dashboard updates through WebSocket or Server-Sent Events". Decision and trade-offs: [ADR 0010](../adr/0010-live-updates-as-change-signals.md).
 
-Until this package is done, the dashboard only polls ([dashboard](./dashboard.md)), and none of the variables [below](#configuration) is read.
+With `LIVE_UPDATES_ENABLED=false` the dashboard only polls ([dashboard](./dashboard.md)), as it did before this package.
 
 ## How it works
 
@@ -111,7 +111,7 @@ Each variable is added to `application.yaml` or the Nginx template, to `docker-c
 | `STREAM_SIGNAL_INTERVAL` | `PT1S` | analytics | At most one change signal per kind is sent in this interval. Also the longest wait between a commit and its signal. |
 | `STREAM_HEARTBEAT_INTERVAL` | `PT15S` | analytics | How often an open stream gets a heartbeat comment. Must stay below the read timeouts of Nginx and the gateway. |
 | `LIVE_UPDATES_ENABLED` | `true` | dashboard | `false` keeps the dashboard from opening the stream; it then only polls. The off switch if the extension misbehaves before the demo. |
-| `DASHBOARD_LIVE_REFRESH_INTERVAL` | `PT30S` | dashboard | How often the dashboard reloads everything while the stream is connected. |
+| `DASHBOARD_LIVE_REFRESH_INTERVAL` | `PT30S` | dashboard | How often the dashboard reloads everything while the stream is connected. A value shorter than `DASHBOARD_REFRESH_INTERVAL` is raised to it; a value that is not an ISO-8601 duration means no slow-down (a console warning, and full rounds keep `DASHBOARD_REFRESH_INTERVAL`). |
 
 ## Acceptance criteria
 

@@ -20,9 +20,6 @@ const SPEC_MAX_REFRESH_MS = 10_000
 // younger than three simulator intervals.
 const STALE_INTERVAL_MULTIPLIER = 3
 
-// Default of DASHBOARD_LIVE_REFRESH_INTERVAL (docs/services/live-updates.md#configuration).
-const DEFAULT_LIVE_REFRESH_MS = 30_000
-
 /** Parses an ISO-8601 duration such as PT5S or PT1M30S into milliseconds; null when it is not one. */
 export function parseDuration(value: string): number | null {
   const match = /^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?$/.exec(value)
@@ -57,15 +54,13 @@ export async function loadConfig(): Promise<AppConfig> {
   // Only the string 'true' turns the stream on, so a typo in .env falls back to polling instead of
   // breaking the page. The mock mode has no stream to open.
   const liveUpdatesEnabled = raw.liveUpdatesEnabled === 'true' && import.meta.env.MODE !== 'mock'
-  let liveRefreshMs = typeof raw.liveRefreshInterval === 'string' ? parseDuration(raw.liveRefreshInterval) : null
-  if (liveRefreshMs === null) {
-    if (liveUpdatesEnabled) {
-      console.warn(`DASHBOARD_LIVE_REFRESH_INTERVAL ${String(raw.liveRefreshInterval)} is not an ISO-8601 duration; using ${DEFAULT_LIVE_REFRESH_MS} ms`)
-    }
-    liveRefreshMs = DEFAULT_LIVE_REFRESH_MS
+  // An invalid value means no slow-down: full rounds keep the refresh interval while connected. A
+  // valid one shorter than the refresh interval is raised to it.
+  const liveInterval = typeof raw.liveRefreshInterval === 'string' ? parseDuration(raw.liveRefreshInterval) : null
+  if (liveInterval === null && liveUpdatesEnabled) {
+    console.warn(`DASHBOARD_LIVE_REFRESH_INTERVAL ${String(raw.liveRefreshInterval)} is not an ISO-8601 duration; full rounds keep ${refreshMs} ms`)
   }
-  // A full round while the stream is connected never comes more often than one without it.
-  liveRefreshMs = Math.max(liveRefreshMs, refreshMs)
+  const liveRefreshMs = Math.max(liveInterval ?? refreshMs, refreshMs)
   return {
     campusTimezone: raw.campusTimezone,
     refreshMs,
