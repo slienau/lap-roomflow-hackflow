@@ -26,11 +26,13 @@ A 400 for invalid fields lists every invalid field in `errors`, found in one pas
 
 Business rules (409, see [`api.md`](../api.md) for codes):
 
-- `CAPACITY_EXCEEDED`: `expectedAttendees > room.capacity`.
-- `BOOKING_OVERLAP`: another **active** booking (`CONFIRMED` or `CHECKED_IN`) of the same room overlaps. Intervals are half-open `[start, end)`, so back-to-back bookings are allowed.
+- `CAPACITY_EXCEEDED`: `expectedAttendees > room.capacity`; as many attendees as the capacity are allowed.
+- `BOOKING_OVERLAP`: another **active** booking (`CONFIRMED` or `CHECKED_IN`) of the same room overlaps. Intervals are half-open `[start, end)`, so back-to-back bookings are allowed. On `PUT` the booking itself does not count. `detail` names the first conflicting booking (by `start`) with its interval and `id`.
 - `ILLEGAL_STATUS_TRANSITION`: e.g. cancelling a `NO_SHOW` booking.
 
-**Concurrency:** two simultaneous requests for the same slot must not both succeed. Lock the room replica row (`SELECT … FOR UPDATE`) inside the transaction that checks overlap and inserts. Stretch: a PostgreSQL exclusion constraint on `(room_id, tstzrange(start, end))` for active bookings.
+`POST` and `PUT` check in this order and stop at the first failure, so a response carries one `code`: 400 for invalid fields (all of them in one response, as above), then `ILLEGAL_STATUS_TRANSITION` (`PUT` only), then `CAPACITY_EXCEEDED`, then `BOOKING_OVERLAP`. A 409 has no `errors`. `PUT` replaces the whole booking, so it checks capacity against the room's current capacity and overlap against all other active bookings even when, say, only the `title` changes. A cancelling `PUT` and `DELETE` check neither rule.
+
+**Concurrency:** two simultaneous requests for the same slot must not both succeed. Lock the room replica row (`SELECT … FOR UPDATE`) inside the transaction that checks overlap and inserts. The room lookup of the validation is this locking read; the overlap query runs after it as a statement of its own, so under PostgreSQL's default READ COMMITTED it sees the booking of a request that held the lock before. Lock order is the room row first, then booking rows; anything that locks both (such as the `ROOM_DELETED` reaction cancelling bookings) must follow it, or two transactions can deadlock. Stretch: a PostgreSQL exclusion constraint on `(room_id, tstzrange(start, end))` for active bookings.
 
 ## Data model
 
@@ -52,7 +54,7 @@ Consumes:
 | `catalog.rooms` | Upsert the replica. On `ROOM_DELETED`: set `deleted = true` and cancel every `CONFIRMED` booking of that room with `end > event timestamp` (`reason = ROOM_DELETED`), all in one transaction. This covers upcoming bookings and ongoing ones that have not checked in yet; otherwise the latter would turn `NO_SHOW` because a deleted room gets no readings. `CHECKED_IN` bookings are left alone. The cut-off is the event timestamp, not the processing time, so a late consumer cancels the same bookings. |
 | `sensors.occupancy` | Record the reading's timestamp as the room's latest reading (`room_last_reading`, also for rooms not yet in the replica). If `peopleCount ≥ 1` and the timestamp lies in the **check-in window** `[start, min(start + CHECKIN_WINDOW, end))` of a `CONFIRMED` booking of that room, set it `CHECKED_IN`. The window never extends past the booking's end, so people arriving for a back-to-back booking cannot check in the previous one. Readings before `start` never count (the team's reading of the spec's "within 15 minutes of the start"). |
 
-Capacity changes (`ROOM_UPDATED`) do not touch existing bookings; they only affect new requests.
+Capacity changes (`ROOM_UPDATED`) do not touch existing bookings; they only affect later requests, including a `PUT` of an existing booking.
 
 Room replica details (decided in #16; the project skill `kafka-consumer` describes the pattern):
 
