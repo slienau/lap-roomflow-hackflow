@@ -11,23 +11,31 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import it.lap.roomflow.booking.room.RoomReplica;
 import it.lap.roomflow.booking.room.RoomReplicaRepository;
 import jakarta.validation.Validation;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
 
-/** The validation rules of docs/services/booking.md#api that depend on time and on the room replica. */
+/**
+ * The validation rules of docs/services/booking.md#api that depend on time and on the room replica, and the order of
+ * the business-rule checks. The overlap itself is a query; BookingRulesTests covers it against PostgreSQL.
+ */
 class BookingServiceTests {
 
     private static final Instant NOW = Instant.parse("2026-12-09T09:00:00Z");
     private static final UUID ROOM = UUID.fromString("00000000-0000-4000-a000-000000000101");
     private static final UUID BOOKING = UUID.fromString("7a2b9c4d-1e3f-4a5b-8c6d-9e0f1a2b3c4d");
+    private static final UUID OTHER_BOOKING = UUID.fromString("5c1d2e3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f");
+    private static final int CAPACITY = 20;
 
     private final BookingRepository bookings = mock(BookingRepository.class);
     private final RoomReplicaRepository rooms = mock(RoomReplicaRepository.class);
@@ -36,7 +44,11 @@ class BookingServiceTests {
 
     @BeforeEach
     void roomExists() {
-        when(rooms.existsByIdAndDeletedFalse(ROOM)).thenReturn(true);
+        RoomReplica room = mock(RoomReplica.class);
+        when(room.getId()).thenReturn(ROOM);
+        when(room.getName()).thenReturn("A-101");
+        when(room.getCapacity()).thenReturn(CAPACITY);
+        when(rooms.findBookableForUpdate(ROOM)).thenReturn(Optional.of(room));
         when(bookings.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
     }
 
@@ -76,7 +88,7 @@ class BookingServiceTests {
 
     @Test
     void rejectsUnknownOrDeletedRoom() {
-        when(rooms.existsByIdAndDeletedFalse(ROOM)).thenReturn(false);
+        when(rooms.findBookableForUpdate(ROOM)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.create(request(NOW.plus(Duration.ofHours(1)), NOW.plus(Duration.ofHours(2)))))
                 .isInstanceOfSatisfying(InvalidBookingException.class, ex -> {
@@ -88,7 +100,7 @@ class BookingServiceTests {
 
     @Test
     void reportsFieldConstraintsTimesAndRoomInOnePass() {
-        when(rooms.existsByIdAndDeletedFalse(ROOM)).thenReturn(false);
+        when(rooms.findBookableForUpdate(ROOM)).thenReturn(Optional.empty());
         Instant start = NOW.minus(Duration.ofHours(1));
         BookingRequest request = new BookingRequest(ROOM, "not-an-email", " ", start, start.minusSeconds(1), 0);
 
@@ -173,16 +185,76 @@ class BookingServiceTests {
     }
 
     @Test
+    void checksCapacityBeforeOverlap() {
+        Instant start = NOW.plus(Duration.ofHours(1));
+        Instant end = NOW.plus(Duration.ofHours(2));
+        when(bookings.findActiveOverlapping(ROOM, start, end)).thenReturn(List.of(booking(OTHER_BOOKING, start, end)));
+        BookingRequest request = new BookingRequest(ROOM, "ada.lovelace@campus.example", "Lecture", start, end,
+                CAPACITY + 1);
+
+        assertThatThrownBy(() -> service.create(request)).isInstanceOf(CapacityExceededException.class);
+        verify(bookings, never()).save(any());
+    }
+
+    @Test
+    void rejectsOverlapWithoutSaving() {
+        Instant start = NOW.plus(Duration.ofHours(1));
+        Instant end = NOW.plus(Duration.ofHours(2));
+        when(bookings.findActiveOverlapping(ROOM, start, end)).thenReturn(List.of(booking(OTHER_BOOKING, start, end)));
+
+        assertThatThrownBy(() -> service.create(request(start, end)))
+                .isInstanceOf(BookingOverlapException.class)
+                .hasMessageContaining(OTHER_BOOKING.toString());
+        verify(bookings, never()).save(any());
+    }
+
+    @Test
+    void ignoresTheBookingItselfOnUpdate() {
+        Instant start = NOW.plus(Duration.ofHours(1));
+        Instant end = NOW.plus(Duration.ofHours(2));
+        Booking booking = existingBooking(start, end);
+        Instant later = end.plus(Duration.ofMinutes(30));
+        when(bookings.findActiveOverlapping(ROOM, start, later)).thenReturn(List.of(booking));
+        when(bookings.updateConfirmed(eq(BOOKING), anyString(), anyString(), any(), any(), anyInt(), any()))
+                .thenReturn(1);
+
+        service.update(BOOKING, update(ROOM, start, later));
+
+        verify(bookings).updateConfirmed(BOOKING, "ada.lovelace@campus.example", "Lecture", start, later, 10, NOW);
+    }
+
+    @Test
+    void rejectsUpdateOverlappingAnotherBooking() {
+        Instant start = NOW.plus(Duration.ofHours(1));
+        Instant end = NOW.plus(Duration.ofHours(2));
+        Booking booking = existingBooking(start, end);
+        when(bookings.findActiveOverlapping(ROOM, start, end))
+                .thenReturn(List.of(booking, booking(OTHER_BOOKING, end.minusSeconds(60), end)));
+
+        assertThatThrownBy(() -> service.update(BOOKING, update(ROOM, start, end)))
+                .isInstanceOf(BookingOverlapException.class)
+                .hasMessageContaining(OTHER_BOOKING.toString());
+        verify(bookings, never()).updateConfirmed(any(), any(), any(), any(), any(), anyInt(), any());
+    }
+
+    @Test
     void rejectsUnknownBooking() {
         when(bookings.existsById(BOOKING)).thenReturn(false);
 
         assertThatThrownBy(() -> service.cancel(BOOKING)).isInstanceOf(BookingNotFoundException.class);
     }
 
-    private void existingBooking(Instant start, Instant end) {
+    private Booking existingBooking(Instant start, Instant end) {
+        Booking booking = booking(BOOKING, start, end);
+        when(bookings.findById(BOOKING)).thenReturn(Optional.of(booking));
+        return booking;
+    }
+
+    private static Booking booking(UUID id, Instant start, Instant end) {
         Booking booking = new Booking(ROOM, "ada.lovelace@campus.example", "Lecture", start, end, 10,
                 NOW.minus(Duration.ofDays(1)));
-        when(bookings.findById(BOOKING)).thenReturn(Optional.of(booking));
+        ReflectionTestUtils.setField(booking, "id", id);
+        return booking;
     }
 
     private static BookingRequest request(Instant start, Instant end) {
