@@ -8,7 +8,7 @@ Deployment is 20 % of the grade and everybody's integration point. The walking s
 
 Built together on one screen with one Claude Code session, on branch `infra/<issue#>-walking-skeleton`. Deliberately minimal: no domain code, no outbox, no idempotency pattern (those are built by their owners and then turned into project skills).
 
-- `docker-compose.yml` with `broker`, `kafka-init`, `catalog-db`, `booking-db`, `analytics-db`, `catalog-service`, `booking-service`, `analytics-service`, `sensor-simulator`, `gateway`, `dashboard`, and the optional `kafka-ui`. Keycloak, MailHog and notification join with the extensions package.
+- `docker-compose.yml` with `broker`, `kafka-init`, `catalog-db`, `booking-db`, `analytics-db`, `catalog-service`, `booking-service`, `analytics-service`, `sensor-simulator`, `gateway`, `dashboard`, and the optional `kafka-ui`. The extensions add `notification-service`, `notification-db`, `mailhog` and `keycloak`.
 - Every Spring service: an empty Spring Boot 4 app with actuator health, a Flyway baseline (services with a database), a multi-stage Dockerfile with healthcheck, env-based config, and a short per-service `CLAUDE.md`.
 - Every consuming service (booking, analytics, simulator): one logging `@KafkaListener` on its topics with its fixed consumer group id.
 - Gateway routes with `/api` prefix stripping ([gateway](./gateway.md)).
@@ -28,7 +28,7 @@ Built together on one screen with one Claude Code session, on branch `infra/<iss
 - One service per container listed in [`architecture.md`](../architecture.md#containers), with named volumes for every database and for the broker.
 - **Healthchecks everywhere.** Spring services expose `/actuator/health`; databases use `pg_isready`; Kafka uses a broker API call from its own CLI tools.
 - `depends_on` with `condition: service_healthy` for broker and databases, and `condition: service_completed_successfully` for `kafka-init`.
-- Only dashboard (8080), gateway (8000) and optional Kafka UI (8090) get host ports; Keycloak (8180) and MailHog UI (8025) join with the extensions package. Spring services listen on `8080` inside their container, so the gateway is mapped `8000:8080` ([container ports](../architecture.md#containers)).
+- Only dashboard (8080), gateway (8000), optional Kafka UI (8090) and the extensions' MailHog UI (8025) and Keycloak (8180) get host ports. Spring services listen on `8080` inside their container, so the gateway is mapped `8000:8080` ([container ports](../architecture.md#containers)).
 - `restart: unless-stopped` for services, so a service that starts before Kafka is fully ready recovers by itself.
 
 ## Kafka
@@ -41,7 +41,7 @@ Built together on one screen with one Claude Code session, on branch `infra/<iss
 ## Configuration
 
 - `.env.example` is committed and documents every variable; `.env` is git-ignored. Compose reads `.env` automatically, and every variable has a working default in `docker-compose.yml` (`${VAR:-default}`), so a clean clone starts without creating `.env`.
-- Shared variables: [`architecture.md`](../architecture.md#shared-configuration-variables). Credentials (DB passwords, later Keycloak admin and demo users) are test values.
+- Shared variables: [`architecture.md`](../architecture.md#shared-configuration-variables). Credentials (DB passwords, Keycloak admin and demo users) are test values.
 
 ## Dockerfiles (convention for all Spring services)
 
@@ -62,7 +62,7 @@ Set by the walking skeleton ([ADR 0002](../adr/0002-spring-boot-for-all-services
 | ArchUnit (`archunit-junit6`, test) | 1.5.1 |
 | Maven / wrapper | 3.10.2 / 3.3.4 (`only-script`) |
 | Dashboard npm packages | `vite` 8.4.2, `typescript` 7.0.2, `@fontsource-variable/inter` 5.3.1 (the Inter typeface, bundled so the page loads no font from outside), `chart.js` 4.6.3 (line and bar charts) |
-| Images | `apache/kafka:4.4.0`, `postgres:18.7-alpine`, `kafbat/kafka-ui:v1.5.1`, `mailhog/mailhog:v1.0.1`, `eclipse-temurin:21.0.13_9-jdk` (build), `eclipse-temurin:21.0.13_9-jre-alpine` (runtime), `node:26.14.0-alpine`, `nginx:1.30.8-alpine` |
+| Images | `apache/kafka:4.4.0`, `postgres:18.7-alpine`, `kafbat/kafka-ui:v1.5.1`, `mailhog/mailhog:v1.0.1`, `quay.io/keycloak/keycloak:26.8.2`, `eclipse-temurin:21.0.13_9-jdk` (build), `eclipse-temurin:21.0.13_9-jre-alpine` (runtime), `node:26.14.0-alpine`, `nginx:1.30.8-alpine` |
 
 Testcontainers uses the same image tags as compose.
 

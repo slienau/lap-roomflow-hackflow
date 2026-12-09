@@ -21,7 +21,7 @@ Build and test all services (Java 21, Docker for Testcontainers): `./mvnw verify
 | http://localhost:8000/api | API gateway |
 | http://localhost:8090 | Kafka UI (topics, consumer groups, DLTs) |
 | http://localhost:8025 | MailHog (e-mails, extension after M2) |
-| http://localhost:8180 | Keycloak (extension after M2) |
+| http://localhost:8180 | Keycloak admin console, user `admin` (extension; tokens for the demo users in [keycloak.md](docs/services/keycloak.md#keycloak-setup)) |
 
 ## Documentation
 

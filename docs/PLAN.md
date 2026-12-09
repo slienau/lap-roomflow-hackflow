@@ -106,7 +106,7 @@ Settled on day 1 (2026-12-08) and written into the linked docs.
 6. `PUT /bookings/{id}` cannot change `roomId` (400). Events are keyed by `roomId`, so a move would put snapshots of one booking on two partitions and break per-booking ordering. To move a booking, cancel it and create a new one ([booking](./services/booking.md)).
 7. The check-in window starts at the booking's start; readings before the start never count ([booking](./services/booking.md#check-in-and-no-show)).
 8. `DELETE /bookings/{id}` cancels the booking; nothing is hard-deleted ([ADR 0008](./adr/0008-delete-booking-means-cancel.md)).
-9. Keycloak and Notification are an extensions package that starts after M2; until then `AUTH_ENABLED` defaults to `false` and their containers are not in compose.
+9. Keycloak and Notification are an extensions package that starts after M2; their containers join compose as they are built, and `AUTH_ENABLED` defaults to `false` until the gateway checks tokens.
 10. Every service runs as exactly one instance ([architecture](./architecture.md#cross-cutting-conventions)).
 11. The demo script retries `400 UNKNOWN_ROOM` for up to 5 s after creating a room ([dashboard](./services/dashboard.md#demo-script)).
 12. Demo history: decided at M2 ([simulator](./services/simulator.md#stretch-demo-history)).

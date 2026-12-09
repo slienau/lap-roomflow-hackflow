@@ -1,6 +1,6 @@
 # RoomFlow: the whole system. `docker compose up --build` starts everything.
 # Every setting is ${VAR:-default}; .env.example documents them all.
-# Only dashboard (8080), gateway (8000), mailhog (8025) and kafka-ui (8090) publish host ports.
+# Only dashboard (8080), gateway (8000), mailhog (8025), keycloak (8180) and kafka-ui (8090) publish host ports.
 
 services:
 
@@ -273,6 +273,37 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+    restart: unless-stopped
+
+  # Dev mode with its built-in database: a fresh container imports the realm, a restarted one keeps it.
+  # Nothing depends on keycloak, so a broken auth setup never blocks the required demo (ADR 0007).
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.2
+    command: ["start-dev", "--import-realm"]
+    ports:
+      - "8180:8080"
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
+      # Tokens carry iss = <public URL>/realms/roomflow however Keycloak was reached; internal
+      # callers (the gateway's JWK set URI) still get http://keycloak:8080 URLs back.
+      KC_HOSTNAME: ${KEYCLOAK_PUBLIC_URL:-http://localhost:8180}
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      # /health/* on the management port 9000, which is not published.
+      KC_HEALTH_ENABLED: "true"
+      # Resolved by the ${...} placeholders in the realm file during import.
+      KEYCLOAK_DEMO_ADMIN_PASSWORD: ${KEYCLOAK_DEMO_ADMIN_PASSWORD:-admin}
+      KEYCLOAK_DEMO_USER_PASSWORD: ${KEYCLOAK_DEMO_USER_PASSWORD:-user}
+    volumes:
+      - ./keycloak/roomflow-realm.json:/opt/keycloak/data/import/roomflow-realm.json:ro
+    healthcheck:
+      # The image has no curl or wget, so bash sends the request. Keycloak opens its ports while it
+      # is still starting, so only "UP" from /health/ready (realm imported) counts, not an open port.
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q '\"UP\"' <&3"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
     restart: unless-stopped
 
 volumes:
