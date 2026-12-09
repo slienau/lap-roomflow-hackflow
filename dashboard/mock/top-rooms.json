@@ -1,0 +1,7 @@
+[
+  {"roomId": "00000000-0000-4000-a000-000000000101", "roomName": "A-101 Lecture Hall", "bookingCount": 16, "bookedHours": 31.0, "utilisation": 0.71},
+  {"roomId": "00000000-0000-4000-a000-000000000102", "roomName": "A-102 Lecture Hall", "bookingCount": 12, "bookedHours": 22.0, "utilisation": 0.8},
+  {"roomId": "00000000-0000-4000-a000-000000000108", "roomName": "A-202 Meeting Room", "bookingCount": 11, "bookedHours": 14.0, "utilisation": 0.79},
+  {"roomId": "00000000-0000-4000-a000-000000000103", "roomName": "B-101 Computer Lab", "bookingCount": 10, "bookedHours": 26.0, "utilisation": 0.85},
+  {"roomId": "00000000-0000-4000-a000-000000000110", "roomName": "B-201 Meeting Room", "bookingCount": 9, "bookedHours": 12.0, "utilisation": 0.7}
+]

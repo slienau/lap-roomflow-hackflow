@@ -1,0 +1,14 @@
+[
+  {"roomId": "00000000-0000-4000-a000-000000000101", "roomName": "A-101 Lecture Hall", "bookedHours": 31.0, "usedHours": 24.5},
+  {"roomId": "00000000-0000-4000-a000-000000000102", "roomName": "A-102 Lecture Hall", "bookedHours": 22.0, "usedHours": 19.25},
+  {"roomId": "00000000-0000-4000-a000-000000000107", "roomName": "A-201 Meeting Room", "bookedHours": 9.0, "usedHours": 4.0},
+  {"roomId": "00000000-0000-4000-a000-000000000108", "roomName": "A-202 Meeting Room", "bookedHours": 14.0, "usedHours": 12.5},
+  {"roomId": "00000000-0000-4000-a000-000000000109", "roomName": "A-203 Seminar Room", "bookedHours": 6.0, "usedHours": 8.25},
+  {"roomId": "00000000-0000-4000-a000-000000000103", "roomName": "B-101 Computer Lab", "bookedHours": 26.0, "usedHours": 23.0},
+  {"roomId": "00000000-0000-4000-a000-000000000104", "roomName": "B-102 Electronics Lab", "bookedHours": 11.0, "usedHours": 6.5},
+  {"roomId": "00000000-0000-4000-a000-000000000105", "roomName": "B-103 Chemistry Lab", "bookedHours": 17.0, "usedHours": 15.0},
+  {"roomId": "00000000-0000-4000-a000-000000000106", "roomName": "B-104 Robotics Lab", "bookedHours": 7.0, "usedHours": 2.25},
+  {"roomId": "00000000-0000-4000-a000-000000000110", "roomName": "B-201 Meeting Room", "bookedHours": 12.0, "usedHours": 9.0},
+  {"roomId": "00000000-0000-4000-a000-000000000111", "roomName": "B-202 Meeting Room", "bookedHours": 3.0, "usedHours": 4.5},
+  {"roomId": "00000000-0000-4000-a000-000000000112", "roomName": "B-203 Focus Room", "bookedHours": 0.0, "usedHours": 1.5}
+]
