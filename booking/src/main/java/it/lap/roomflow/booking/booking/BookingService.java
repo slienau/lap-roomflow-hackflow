@@ -17,6 +17,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -163,6 +164,33 @@ public class BookingService {
         events.publish(BookingEventType.BOOKING_CANCELLED, cancelled, CancellationReason.USER);
         log.info("Booking {} cancelled by the user", id);
         return cancelled;
+    }
+
+    /**
+     * Cancels every {@code CONFIRMED} booking of a deleted room that ends after {@code deletedAt}, the
+     * {@code ROOM_DELETED} event's timestamp, with one {@code BOOKING_CANCELLED} ({@code reason = ROOM_DELETED}) each
+     * (docs/services/booking.md#events). The cut-off is the event's time, not the processing time, so a late consumer
+     * cancels the same bookings; the events still carry the processing time as {@code timestamp} (the bookings'
+     * {@code updated_at}), like every other booking event. {@code CHECKED_IN}, {@code NO_SHOW}, cancelled and ended
+     * bookings stay as they are.
+     *
+     * <p>Runs only inside the {@code catalog.rooms} consumer's transaction ({@code MANDATORY}), which has already
+     * written and so locked the room row: lock order room, then booking. A booking that left {@code CONFIRMED}
+     * meanwhile (e.g. checked in) is skipped, so every booking gets at most one status event.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void cancelForDeletedRoom(UUID roomId, Instant deletedAt) {
+        Instant now = now();
+        int cancelled = 0;
+        for (UUID id : bookings.findConfirmedEndingAfter(roomId, deletedAt)) {
+            if (bookings.cancelConfirmed(id, now) == 0) {
+                log.debug("Booking {} left CONFIRMED meanwhile; not cancelled for deleted roomId={}", id, roomId);
+                continue;
+            }
+            events.publish(BookingEventType.BOOKING_CANCELLED, get(id), CancellationReason.ROOM_DELETED);
+            cancelled++;
+        }
+        log.info("Cancelled {} booking(s) of deleted roomId={}", cancelled, roomId);
     }
 
     /**

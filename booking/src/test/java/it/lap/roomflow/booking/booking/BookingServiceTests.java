@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -187,6 +188,22 @@ class BookingServiceTests {
 
         assertThatThrownBy(() -> service.cancel(BOOKING)).isInstanceOf(IllegalStatusTransitionException.class);
         verifyNoInteractions(events);
+    }
+
+    @Test
+    void cancelsBookingsOfDeletedRoomThatAreStillConfirmed() {
+        Instant deletedAt = NOW.minus(Duration.ofMinutes(5));
+        Booking cancelled = existingBooking(NOW.plus(Duration.ofHours(1)), NOW.plus(Duration.ofHours(2)));
+        when(bookings.findConfirmedEndingAfter(ROOM, deletedAt)).thenReturn(List.of(OTHER_BOOKING, BOOKING));
+        // OTHER_BOOKING was checked in between the query and the conditional update.
+        when(bookings.cancelConfirmed(OTHER_BOOKING, NOW)).thenReturn(0);
+        when(bookings.cancelConfirmed(BOOKING, NOW)).thenReturn(1);
+
+        service.cancelForDeletedRoom(ROOM, deletedAt);
+
+        verify(events).publish(BookingEventType.BOOKING_CANCELLED, cancelled, CancellationReason.ROOM_DELETED);
+        verify(events, never()).publish(eq(BookingEventType.BOOKING_CANCELLED),
+                argThat(booking -> OTHER_BOOKING.equals(booking.getId())), any());
     }
 
     @Test

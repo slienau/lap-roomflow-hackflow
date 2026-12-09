@@ -3,6 +3,7 @@ package it.lap.roomflow.booking.room;
 import it.lap.roomflow.booking.kafka.ProcessedEvents;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -14,10 +15,13 @@ class RoomReplicaService {
 
     private final RoomReplicaRepository rooms;
     private final ProcessedEvents processedEvents;
+    private final ApplicationEventPublisher applicationEvents;
 
-    RoomReplicaService(RoomReplicaRepository rooms, ProcessedEvents processedEvents) {
+    RoomReplicaService(RoomReplicaRepository rooms, ProcessedEvents processedEvents,
+            ApplicationEventPublisher applicationEvents) {
         this.rooms = rooms;
         this.processedEvents = processedEvents;
+        this.applicationEvents = applicationEvents;
     }
 
     /**
@@ -28,6 +32,11 @@ class RoomReplicaService {
      * marked processed. Per-room ordering normally rules
      * that out; it guards against a record replayed by hand from {@code catalog.rooms.DLT}, which would
      * otherwise roll the room back, e.g. make a deleted room bookable again.
+     *
+     * <p>An applied {@code ROOM_DELETED} publishes {@link RoomDeleted}, whose listener cancels the room's bookings in
+     * this transaction. The replica change is flushed first, so the room row is locked before any booking row (lock
+     * order room, then booking, docs/services/booking.md#api) and is not discarded when the cancelling update clears
+     * the persistence context.
      */
     @Transactional
     void apply(RoomEvent event) {
@@ -45,7 +54,13 @@ class RoomReplicaService {
             return;
         }
         replica.apply(snapshot, deleteEvent, event.timestamp());
-        rooms.save(replica);
+        if (!deleteEvent) {
+            rooms.save(replica);
+            log.info("Applied {} eventId={} roomId={}", event.eventType(), event.eventId(), snapshot.id());
+            return;
+        }
+        rooms.saveAndFlush(replica);
         log.info("Applied {} eventId={} roomId={}", event.eventType(), event.eventId(), snapshot.id());
+        applicationEvents.publishEvent(new RoomDeleted(snapshot.id(), event.timestamp()));
     }
 }
