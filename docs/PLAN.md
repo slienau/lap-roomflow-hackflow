@@ -99,7 +99,7 @@ The full workflow (issues, branches, commits, PRs, merging) is in [CONTRIBUTING.
 | Integration problems discovered late | Walking skeleton first, built together; merge + clean start at every stand-up; CI on every PR. |
 | The skeleton, built by five people, takes too long | One driver, one Claude session; the skeleton stays minimal (no domain code). |
 | Booking (P2) becomes the bottleneck | Booking rules written test-first; P3 helps on day 2; Catalog owner reviews early. |
-| Keycloak eats a day (issuer/hostname, healthchecks) | Its own extension package; `AUTH_ENABLED=false` by default; known gotchas in [keycloak](./services/keycloak.md). |
+| Keycloak eats a day (issuer/hostname, healthchecks) | Its own extension package; `AUTH_ENABLED=false` switches all checks off (the default is `true` since #40); known gotchas in [keycloak](./services/keycloak.md). |
 | Spring Boot 4 APIs differ from what people (and Claude) remember | Check Spring Kafka, Gateway and Boot APIs through Context7 ([ADR 0002](./adr/0002-spring-boot-for-all-services.md)). |
 | 15-minute check-in window breaks the 5-minute demo | `CHECKIN_WINDOW=PT1M` for the demo; `[attend]`/`[no-show]` title hints. |
 | Empty charts in the demo | Demo-history stretch: no-go at M2 ([simulator](./services/simulator.md#stretch-demo-history)). Create bookings early on demo day. |

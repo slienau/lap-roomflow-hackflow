@@ -224,7 +224,7 @@ create_room() {
   building=$(curl -fsS --max-time 10 "$GATEWAY/api/buildings" 2>/dev/null | jqr '.[0].id // empty' 2>/dev/null) || return 0
   [ -n "$building" ] || return 0
   auth_header
-  curl -fsS --max-time 10 -X POST "$GATEWAY/api/rooms" -H 'Content-Type: application/json' "${AUTH[@]}" \
+  curl -fsS --max-time 10 -X POST "$GATEWAY/api/rooms" -H 'Content-Type: application/json' ${AUTH[@]+"${AUTH[@]}"} \
     -d "$(jq -cn --arg b "$building" --arg n "restart-test-$(uuid)" \
       '{buildingId: $b, name: $n, capacity: 10, type: "MEETING", equipment: []}')" > /dev/null 2>&1 || true
 }
@@ -241,7 +241,7 @@ create_booking() {
   auth_header
   for _ in 1 2 3 4 5; do
     hours=$((24 + RANDOM % 400))
-    if curl -fsS --max-time 10 -X POST "$GATEWAY/api/bookings" -H 'Content-Type: application/json' "${AUTH[@]}" \
+    if curl -fsS --max-time 10 -X POST "$GATEWAY/api/bookings" -H 'Content-Type: application/json' ${AUTH[@]+"${AUTH[@]}"} \
         -d "$(jq -cn --arg r "$room" --arg s "$(hours_from_now "$hours")" --arg e "$(hours_from_now $((hours + 1)))" \
           '{roomId: $r, organizer: "restart.test@campus.example", title: "restart-test", start: $s, end: $e, expectedAttendees: 1}')" \
         > /dev/null 2>&1; then
@@ -302,7 +302,7 @@ prepare_checkin_booking() {
     | jqr 'map(select(.name | startswith("restart-test-") | not)) | .[].id' 2>/dev/null) || rooms=""
   auth_header
   for room in $rooms; do
-    response=$(curl -fsS --max-time 10 -X POST "$GATEWAY/api/bookings" -H 'Content-Type: application/json' "${AUTH[@]}" \
+    response=$(curl -fsS --max-time 10 -X POST "$GATEWAY/api/bookings" -H 'Content-Type: application/json' ${AUTH[@]+"${AUTH[@]}"} \
       -d "$(jq -cn --arg r "$room" --arg s "$(seconds_from_now "$BOOKING_LEAD")" --arg e "$(seconds_from_now 900)" \
         '{roomId: $r, organizer: "restart.test@campus.example", title: "restart-test [attend]", start: $s, end: $e, expectedAttendees: 1}')" \
       2>/dev/null) || continue   # e.g. BOOKING_OVERLAP in this room: try the next one

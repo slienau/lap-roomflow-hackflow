@@ -8,6 +8,6 @@ Keycloak issues JWTs; the gateway validates them and enforces roles (`admin` for
 
 ## Consequences
 
-- This applies once the [Keycloak extension](../services/keycloak.md) is built. Until then `AUTH_ENABLED` defaults to `false`: the Keycloak container already runs, but the gateway checks no tokens.
+- This applies since the [Keycloak extension](../services/keycloak.md) is built (#40): `AUTH_ENABLED` defaults to `true`. Before that it defaulted to `false`, and the gateway checked no tokens.
 - Services cannot tell who the caller is. If "users may only cancel their own bookings" is wanted later, the gateway must forward the token or a user header and Booking must check it.
 - Because reads are public, `GET /bookings` shows organizer e-mail addresses without a login. Acceptable for a campus demo.
