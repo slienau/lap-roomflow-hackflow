@@ -43,7 +43,7 @@ async function start(): Promise<void> {
   let lastSuccess: string | null = null
   const filter = createBuildingFilter(
     () => poller.pollNow(),
-    () => occupancy.rerender(),
+    () => redrawOccupancy(),
     () => bookings.rerender(),
   )
   const occupancy = liveOccupancy(filter.getRoomStatus, staleAfterMs, campusTimezone)
@@ -89,6 +89,16 @@ async function start(): Promise<void> {
       })
     : undefined
 
+  // Draws Live Occupancy from its last data. A room whose state changed without new data (a reading
+  // aged into No Signal) also reloads the KPI tiles while the stream is connected; without the stream
+  // the 5 s poll keeps them in step. Every redraw path goes through here, so none can use up the
+  // change without the KPI reload.
+  function redrawOccupancy(): void {
+    if (occupancy.rerender() && stream?.isConnected()) {
+      poller.reload('occupancy-changed')
+    }
+  }
+
   const poller = startPoller({
     widgets,
     intervalMs: refreshMs,
@@ -124,11 +134,8 @@ async function start(): Promise<void> {
     // the poll redraws it anyway, and a redraw right after a data redraw would cut the rows' motion.
     const redrawCheckMs = refreshMs / 5
     window.setInterval(() => {
-      if (!stream.isConnected() || occupancy.sinceLastDraw() < refreshMs) {
-        return
-      }
-      if (occupancy.rerender()) {
-        poller.reload('occupancy-changed')
+      if (stream.isConnected() && occupancy.sinceLastDraw() >= refreshMs) {
+        redrawOccupancy()
       }
     }, redrawCheckMs)
     // A hidden tab drops its stream and polls as without it; becoming visible reopens the stream,
