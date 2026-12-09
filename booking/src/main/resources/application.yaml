@@ -7,6 +7,10 @@ spring:
     url: ${DB_URL:jdbc:postgresql://booking-db:5432/booking}
     username: ${DB_USER:booking}
     password: ${DB_PASSWORD:}
+  jackson:
+    deserialization:
+      # 1.5 attendees is a field error, not silently 1 (docs/services/booking.md#api).
+      accept-float-as-int: false
   jpa:
     open-in-view: false
     hibernate:
@@ -22,7 +26,7 @@ spring:
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
       value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
     producer:
-      # Dead letters are the unchanged string records; bookings.events (#19) is JSON text too (ADR 0009).
+      # Outbox payloads (bookings.events) and dead letters are JSON strings without type headers (ADR 0009).
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
       value-serializer: org.apache.kafka.common.serialization.StringSerializer
       acks: all
@@ -32,6 +36,9 @@ roomflow:
     # First pause between the 3 attempts of a failing record (then 5x as long) before it goes to <topic>.DLT
     # (docs/events.md, rule 4). PT2S gives 2 s + 10 s, enough for a booking-db restart.
     retry-backoff: ${KAFKA_RETRY_BACKOFF:PT2S}
+  outbox:
+    # Pause between two runs of the outbox relay (ADR 0004); adds up to this much latency to every booking event.
+    poll-interval: ${OUTBOX_POLL_INTERVAL:PT0.5S}
 
 management:
   endpoints:
