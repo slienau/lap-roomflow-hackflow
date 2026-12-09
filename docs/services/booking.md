@@ -64,6 +64,13 @@ Consumes:
 
 Capacity changes (`ROOM_UPDATED`) do not touch existing bookings; they only affect later requests, including a `PUT` of an existing booking.
 
+Room deletion (decided in #20):
+
+- The replica change of an applied `ROOM_DELETED` is flushed before any booking is touched, so the transaction locks the room row first (lock order above). A duplicate or stale `ROOM_DELETED` cancels nothing.
+- The `catalog.rooms` consumer hands the deletion to the booking code as a synchronous Spring application event (`RoomDeleted`), handled inside the consumer's transaction: replica change, dedup mark, cancellations and outbox rows commit or roll back together, and a failure retries the record. (`room` must not depend on `booking`.)
+- Each cancellation is the conditional update of [one transition per booking](#check-in-and-no-show); a booking checked in meanwhile is skipped. Bookings are cancelled in order of `start`.
+- The cut-off is the event timestamp, but each `BOOKING_CANCELLED` carries the processing time as `timestamp` (the booking's `updated_at`), like every other booking event.
+
 Room replica details (decided in #16; the project skill `kafka-consumer` describes the pattern):
 
 - Every event carries the full room snapshot, so `ROOM_CREATED`, `ROOM_UPDATED` and `ROOM_DELETED` all upsert the row; `ROOM_DELETED` also sets `deleted = true`. A `ROOM_DELETED` for a room the replica has never seen still creates the row, marked deleted. Rows are never removed.
