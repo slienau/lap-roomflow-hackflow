@@ -11,8 +11,12 @@ export type RoomStatus = '' | RoomState
 
 export interface LiveOccupancy {
   widget: Widget
-  /** Draws the list again from the last answer, e.g. after the Room Status filter changed. */
-  rerender: () => void
+  /**
+   * Draws the list again from the last answer, e.g. after the Room Status filter changed. Returns
+   * true when a room's state differs from the previous drawing, which without new data means a
+   * reading just aged into No Signal.
+   */
+  rerender: () => boolean
 }
 
 // Colour levels of the work package: green under 50 %, amber 50–90 %, red over 90 %.
@@ -80,6 +84,8 @@ export function liveOccupancy(getRoomStatus: () => RoomStatus, staleAfterMs: num
   // Until analytics has answered once there is nothing to draw: the counters keep their '–' instead
   // of claiming the campus has no rooms. An empty answer is a real result, hence a flag.
   let loaded = false
+  // Room states of the previous drawing, to tell the caller when time alone changed one.
+  let drawnStates = ''
 
   function part(row: HTMLElement, name: string): HTMLElement {
     return row.querySelector(`[data-part="${name}"]`) as HTMLElement
@@ -118,9 +124,9 @@ export function liveOccupancy(getRoomStatus: () => RoomStatus, staleAfterMs: num
     return row
   }
 
-  function render(): void {
+  function render(): boolean {
     if (!loaded) {
-      return
+      return false
     }
     // Judged at drawing time, so a room turns to No Signal even while analytics keeps answering.
     const now = Date.now()
@@ -149,6 +155,10 @@ export function liveOccupancy(getRoomStatus: () => RoomStatus, staleAfterMs: num
     }
     list.append(...shown.map((room) => rowFor(room, states.get(room.roomId) ?? 'no-signal')))
     empty.hidden = shown.length > 0
+    const signature = rooms.map((room) => `${room.roomId}:${states.get(room.roomId)}`).join(',')
+    const changed = signature !== drawnStates
+    drawnStates = signature
+    return changed
   }
 
   return {

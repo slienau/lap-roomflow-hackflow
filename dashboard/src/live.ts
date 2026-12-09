@@ -14,8 +14,10 @@ export interface LiveStreamOptions {
 }
 
 export interface LiveStream {
-  /** Opens the stream unless it is open or connecting. Called before every full round. */
+  /** Opens the stream unless it is open or connecting, or the tab is hidden. Called before every full round. */
   ensureOpen: () => void
+  /** Closes the stream, e.g. when the tab is hidden; a connected stream reports onLost. */
+  close: () => void
   isConnected: () => boolean
 }
 
@@ -30,7 +32,9 @@ export function createLiveStream(options: LiveStreamOptions): LiveStream {
   let connected = false
 
   function ensureOpen(): void {
-    if (source !== undefined) {
+    // A hidden tab holds no stream: each one would keep one of the browser's six HTTP/1.1
+    // connections to the dashboard, and with a few tabs open the widgets' requests would starve.
+    if (source !== undefined || document.hidden) {
       return
     }
     const current = new EventSource(STREAM_URL)
@@ -62,5 +66,14 @@ export function createLiveStream(options: LiveStreamOptions): LiveStream {
     }
   }
 
-  return { ensureOpen, isConnected: () => connected }
+  function close(): void {
+    source?.close()
+    source = undefined
+    if (connected) {
+      connected = false
+      options.onLost()
+    }
+  }
+
+  return { ensureOpen, close, isConnected: () => connected }
 }

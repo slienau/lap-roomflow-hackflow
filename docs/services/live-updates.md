@@ -70,6 +70,7 @@ When analytics is down, the gateway answers `503` Problem Details as on every ro
 - One `EventSource` on `/api/analytics/stream`, opened when `LIVE_UPDATES_ENABLED` is `true`. Not opened in `npm run dev:mock`.
 - The browser stops retrying when a reconnect attempt gets an HTTP error, and the gateway answers `503` while analytics is down (demo step 5). So the dashboard does not rely on the browser's retry: on the stream's `error` it closes the `EventSource`, and it opens a new one with every full round until one connects.
 - When the stream opens, one full round runs at once. That is the catch-up for everything missed while it was closed.
+- A hidden tab closes its stream and polls as without it; when it becomes visible again it reopens the stream. Nginx serves HTTP/1.1, where a browser allows six connections per host, so streams held by background tabs would leave the widgets' requests waiting.
 
 **Which signal reloads what**
 
@@ -89,7 +90,7 @@ Booked vs Used and Top Rooms do not reload on `occupancy-changed`: one reading m
 - A signal that arrives while a round is running does not abort it. The signals are collected, and one follow-up round reloads their widgets when the running round has ended. A filter change still aborts the running round and starts a full one, as today.
 - Full rounds run every `DASHBOARD_LIVE_REFRESH_INTERVAL` while the stream is connected, and every `DASHBOARD_REFRESH_INTERVAL` while it is not. Signal rounds do not move that timer. A `DASHBOARD_LIVE_REFRESH_INTERVAL` shorter than `DASHBOARD_REFRESH_INTERVAL` is raised to it.
 - After a signal round, the error banner and the "Last Updated" time change only for the services that took part: one that answered leaves the banner, one that failed enters it, the others keep their state.
-- The Live Occupancy list is drawn again from its last data every `DASHBOARD_REFRESH_INTERVAL`, without a request, so a room still turns to No Signal on time when readings stop.
+- The Live Occupancy list is drawn again from its last data every `DASHBOARD_REFRESH_INTERVAL`, without a request, so a room still turns to No Signal on time when readings stop. When that redraw changes a room's state, the widgets of `occupancy-changed` reload, so the Rooms Occupied tile keeps matching the list's Occupied counter.
 
 **What the user sees**
 
