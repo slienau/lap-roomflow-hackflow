@@ -1,15 +1,23 @@
 package it.lap.roomflow.booking.booking;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
 import com.jayway.jsonpath.JsonPath;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Properties;
 import java.util.UUID;
+import org.apache.kafka.clients.consumer.Consumer;
+import org.apache.kafka.clients.consumer.ConsumerConfig;
+import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
+import org.springframework.kafka.core.ConsumerFactory;
 
 /**
  * Every successful change of a booking writes exactly one event to the outbox in its transaction, a rejected request
@@ -17,6 +25,11 @@ import org.springframework.http.HttpStatus;
  * test books its own room, so the outbox rows of a room are the events of that test.
  */
 class BookingEventsTests extends BookingApiTestSupport {
+
+    private static final Duration TIMEOUT = Duration.ofSeconds(30);
+
+    @Autowired
+    private ConsumerFactory<String, String> consumerFactory;
 
     @Test
     void createWritesOneBookingCreated() {
@@ -125,6 +138,44 @@ class BookingEventsTests extends BookingApiTestSupport {
 
         assertThat(outboxPayloads(roomId)).extracting(event -> (String) JsonPath.read(event, "$.timestamp"))
                 .containsExactly(NOW.toString(), ahead.toString(), ahead.toString());
+    }
+
+    @Test
+    void publishesEventsToBookingsTopicKeyedByRoom() {
+        UUID roomId = room();
+        try (Consumer<String, String> consumer = subscribe()) {
+            String first = create(roomId, at(9), at(10));
+            String second = create(roomId, at(11), at(12));
+            assertThat(put(first, update(roomId, at(9), at(10), 8, null))).hasStatusOk();
+            assertThat(mvc.delete().uri("/bookings/{id}", first).exchange()).hasStatus(HttpStatus.NO_CONTENT);
+            assertThat(put(second, "{\"status\": \"CANCELLED\"}")).hasStatusOk();
+
+            List<ConsumerRecord<String, String>> received = new ArrayList<>();
+            await().atMost(TIMEOUT).untilAsserted(() -> {
+                consumer.poll(Duration.ofMillis(200)).forEach(received::add);
+                assertThat(received.stream().filter(record -> roomId.toString().equals(record.key()))).hasSize(5);
+            });
+            List<ConsumerRecord<String, String>> ofRoom = received.stream()
+                    .filter(record -> roomId.toString().equals(record.key()))
+                    .toList();
+            // One room is one partition, so the events arrive in the order of the changes.
+            assertThat(ofRoom).extracting(record -> eventType(record.value())).containsExactly(
+                    "BOOKING_CREATED", "BOOKING_CREATED", "BOOKING_UPDATED", "BOOKING_CANCELLED", "BOOKING_CANCELLED");
+            assertThat(ofRoom).extracting(record -> (String) JsonPath.read(record.value(), "$.booking.id"))
+                    .containsExactly(first, second, first, first, second);
+            assertThat(ofRoom).extracting(record -> (String) JsonPath.read(record.value(), "$.booking.roomId"))
+                    .containsOnly(roomId.toString());
+        }
+    }
+
+    private Consumer<String, String> subscribe() {
+        Properties overrides = new Properties();
+        // bookings.events may not exist yet in this broker; refresh metadata quickly to see it once created.
+        overrides.put(ConsumerConfig.METADATA_MAX_AGE_CONFIG, "500");
+        Consumer<String, String> consumer = consumerFactory.createConsumer(
+                "test-bookings-reader-" + UUID.randomUUID(), null, null, overrides);
+        consumer.subscribe(List.of(BookingEvents.TOPIC));
+        return consumer;
     }
 
     private List<String> outboxPayloads(UUID roomId) {
