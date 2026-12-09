@@ -19,6 +19,15 @@ spring:
       value-serializer: org.apache.kafka.common.serialization.StringSerializer
       acks: all
 
+server:
+  request:
+    header:
+      forwarded:
+        # Behind the gateway, Location headers use the client's host and the /api prefix
+        # (X-Forwarded-Host, X-Forwarded-Prefix, sent by the gateway).
+        strategy: framework
+        use-prefix: true
+
 management:
   endpoints:
     web:

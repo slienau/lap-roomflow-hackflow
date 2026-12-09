@@ -42,7 +42,7 @@ Shared skills in `.claude/skills/` make every session reproduce the same pattern
 |---|---|---|---|
 | `kafka-consumer` | Listener + `processed_event` dedup in one transaction, error handler with 3 attempts and DLT, contract test against `contracts/events/` | P2 | booking's `catalog.rooms` consumer |
 | `outbox-producer` | Outbox table, relay, key = `roomId`, envelope fields | P1 | catalog's room events |
-| `rest-endpoint` | Controller + Bean Validation + Problem Details advice + springdoc annotations | P1 | catalog's room endpoints |
+| `rest-endpoint` | Controller + Bean Validation + Problem Details advice + springdoc annotations | P1 | catalog's building endpoints |
 | `spring-service` | Dockerfile, healthcheck, env-based config, Flyway, compose entry | P5 | the walking skeleton |
 | `roomflow-review` | Review of a PR against the grading rubric, its issue, the contracts and the demo steps, plus `/code-review high` on the first run (later runs: a bug review of the new commits only; docs-only PRs: none); posts its findings as a review on the PR. Runs on every non-draft PR and on every push to it (`.github/workflows/roomflow-review.yml`). `--handin` audits the whole repo and runs `demo/demo.sh` live | P2 | the spec's evaluation section and [code-review.md](./code-review.md) |
 

@@ -7,6 +7,9 @@ spring:
     gateway:
       server:
         webmvc:
+          # Send X-Forwarded-Host/-Proto/-Prefix to the services, so their Location headers point at the
+          # gateway (/api/...). Without trusted proxies, Spring Cloud Gateway sends no forwarded headers.
+          trusted-proxies: ".*"
           routes:
             # Services implement paths without /api: StripPrefix=1 drops it.
             - id: catalog
