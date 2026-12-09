@@ -47,7 +47,7 @@ Each service folder has a `CLAUDE.md` with its own build, test and log commands.
 4. **Build it** following the [guidelines](docs/guidelines.md). Update the docs in the same branch whenever behaviour is decided or changed.
 5. **Verify locally** (see [Before you open a PR](#before-you-open-a-pr)).
 6. **Open a PR** against `main` (see [Pull requests](#pull-requests)).
-7. **Get one human review** ([code-review.md](docs/code-review.md)), then **you merge** your own PR once CI is green and the review is approved.
+7. **Get the review green** ([code-review.md](docs/code-review.md)): fix or answer the findings of the **Roomflow review** check and resolve their threads; a human reviewer resolves their own. Then **you merge** your own PR once CI is green too and every thread is resolved. No human approval is needed, except for contract changes, ADRs, changes to the architecture checks, and changes to the review gate itself ([which PRs](docs/code-review.md#prs-that-still-need-a-human-review)).
 8. Delete the branch, close the Claude session (`/clear` before the next task).
 
 ### Commits
@@ -79,7 +79,7 @@ Then try your change **through the gateway** (`http://localhost:8000/api/...`) o
 - **Contract changes** (anything in [`docs/events.md`](docs/events.md), [`contracts/`](contracts/), [`docs/api.md`](docs/api.md), or a public endpoint shape) go into their own PR labelled `contract-change`, reviewed by the owner of every affected service, and announced in the team chat.
 - **Merge with "Squash and merge"**, so `main` has one commit per PR. Delete the branch afterwards.
 
-`main` must always build and start. The repository ruleset **Protect main** enforces this: changes land only through a PR, the three CI checks must pass, and nobody (admins included) can push or force-push to `main` directly ([infrastructure.md](docs/services/infrastructure.md#ci)). The ruleset requires 0 approvals, so the one human review is a team agreement: don't merge without it.
+`main` must always build and start. The repository ruleset **Protect main** enforces this: changes land only through a PR, the three CI checks and the **Roomflow review** check must pass, every review conversation must be resolved, and nobody (admins included) can push or force-push to `main` directly ([infrastructure.md](docs/services/infrastructure.md#ci)). The ruleset requires no approval.
 
 ## Getting help
 
