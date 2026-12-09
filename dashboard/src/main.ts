@@ -36,6 +36,7 @@ async function start(): Promise<void> {
   element('timezone-note').textContent = `Times in ${campusTimezone}`
 
   const lastUpdated = element('last-updated')
+  const roomsContext = element('kpi-rooms-sub')
   let lastSuccess: string | null = null
   const filter = createBuildingFilter(
     () => poller.pollNow(),
@@ -61,6 +62,9 @@ async function start(): Promise<void> {
         lastSuccess = formatTime(new Date(), campusTimezone)
         lastUpdated.textContent = lastSuccess
       }
+      // The building list and the key figures load side by side, so in the first round the Rooms
+      // tile cannot say yet how many buildings it covers; fill that in once the round is over.
+      roomsContext.textContent = filter.describeSelection()
       renderBanner(banner, failed, refreshSeconds, lastSuccess)
     },
   })
