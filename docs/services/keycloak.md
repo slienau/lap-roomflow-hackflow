@@ -71,6 +71,6 @@ curl -s http://localhost:8180/realms/roomflow/protocol/openid-connect/token \
 
 ## Acceptance criteria
 
-- [ ] With auth on: `GET` works anonymously, room creation without token → 401, as `user` → 403, as `admin` → 201.
-- [ ] With `AUTH_ENABLED=false` the demo script runs without tokens.
+- [x] With auth on: `GET` works anonymously, room creation without token → 401, as `user` → 403, as `admin` → 201.
+- [x] With `AUTH_ENABLED=false` the demo script runs without tokens.
 - [x] Keycloak becomes healthy and imports the realm on a clean `docker compose up --build`.
