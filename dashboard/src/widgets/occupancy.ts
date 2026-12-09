@@ -77,6 +77,9 @@ export function liveOccupancy(getRoomStatus: () => RoomStatus, staleAfterMs: num
   // Rows are kept per room and updated in place, so the bars move instead of being redrawn.
   const rows = new Map<string, HTMLElement>()
   let rooms: RoomOccupancy[] = []
+  // Until analytics has answered once there is nothing to draw: the counters keep their '–' instead
+  // of claiming the campus has no rooms. An empty answer is a real result, hence a flag.
+  let loaded = false
 
   function part(row: HTMLElement, name: string): HTMLElement {
     return row.querySelector(`[data-part="${name}"]`) as HTMLElement
@@ -116,6 +119,9 @@ export function liveOccupancy(getRoomStatus: () => RoomStatus, staleAfterMs: num
   }
 
   function render(): void {
+    if (!loaded) {
+      return
+    }
     // Judged at drawing time, so a room turns to No Signal even while analytics keeps answering.
     const now = Date.now()
     const states = new Map(rooms.map((room) => [room.roomId, roomState(room, now, staleAfterMs)]))
@@ -153,6 +159,7 @@ export function liveOccupancy(getRoomStatus: () => RoomStatus, staleAfterMs: num
         const params: Record<string, string> = context.buildingId ? { buildingId: context.buildingId } : {}
         try {
           rooms = await getJson<RoomOccupancy[]>('/api/analytics/occupancy', { params, signal: context.signal, timeoutMs: context.timeoutMs })
+          loaded = true
           render()
           list.classList.remove('is-stale')
         } catch (error) {
