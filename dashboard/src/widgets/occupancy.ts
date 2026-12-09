@@ -82,20 +82,29 @@ function arrange(container: HTMLElement, rows: HTMLElement[]): void {
   rows.forEach((row, index) => {
     const current = container.children[index]
     if (current !== row) {
+      // A row that appears in this list (a new room, or one that changed lists) fades in.
+      row.classList.toggle('is-entering', row.parentElement !== container)
       container.insertBefore(row, current ?? null)
     }
   })
 }
 
-/** The Live Occupancy card: one row per room from GET /analytics/occupancy, plus the three counters. */
+/**
+ * The Live Occupancy card from GET /analytics/occupancy: the rooms in use as rows with a bar, the
+ * other rooms as compact rows below them (docs/design), plus the three counters.
+ */
 export function liveOccupancy(getRoomStatus: () => RoomStatus, staleAfterMs: number, campusTimezone: string): LiveOccupancy {
+  const lists = document.getElementById('rooms') as HTMLElement
   const list = document.getElementById('room-list') as HTMLElement
+  const compactList = document.getElementById('room-list-compact') as HTMLElement
   const empty = document.getElementById('room-list-empty') as HTMLElement
   const countOccupied = document.getElementById('count-occupied') as HTMLElement
   const countFree = document.getElementById('count-free') as HTMLElement
   const countNoSignal = document.getElementById('count-no-signal') as HTMLElement
   // Rows are kept per room and updated in place, so the bars move instead of being redrawn.
   const rows = new Map<string, HTMLElement>()
+  // Which rooms are listed with a bar, as rooms in use; the others are in the compact list.
+  let inUse = new Map<string, boolean>()
   let rooms: RoomOccupancy[] = []
   // Until analytics has answered once there is nothing to draw: the counters keep their '–' instead
   // of claiming the campus has no rooms. An empty answer is a real result, hence a flag.
@@ -105,7 +114,19 @@ export function liveOccupancy(getRoomStatus: () => RoomStatus, staleAfterMs: num
     return row.querySelector(`[data-part="${name}"]`) as HTMLElement
   }
 
-  function rowFor(room: RoomOccupancy, state: RoomState): HTMLElement {
+  /** Sorts the rooms of a new answer into the two lists. */
+  function place(now: number): void {
+    const placed = new Map<string, boolean>()
+    for (const room of rooms) {
+      const state = roomState(room, now, staleAfterMs)
+      const before = inUse.get(room.roomId)
+      // A room without a signal stays where it was: an old count says nothing about now.
+      placed.set(room.roomId, state === 'no-signal' && before !== undefined ? before : state === 'occupied')
+    }
+    inUse = placed
+  }
+
+  function rowFor(room: RoomOccupancy, state: RoomState, compact: boolean): HTMLElement {
     let row = rows.get(room.roomId)
     if (!row) {
       row = document.createElement('div')
@@ -115,7 +136,7 @@ export function liveOccupancy(getRoomStatus: () => RoomStatus, staleAfterMs: num
     const noSignal = state === 'no-signal'
     // No ratio (analytics could not compute one) and no signal (the count is out of date) draw an empty bar.
     const ratio = noSignal ? 0 : Math.min(room.occupancyRatio ?? 0, 1)
-    row.className = `room ${level(ratio)}${noSignal ? ' is-no-signal' : state === 'occupied' ? ' is-occupied' : ''}`
+    row.className = `room ${level(ratio)}${noSignal ? ' is-no-signal' : state === 'occupied' ? ' is-occupied' : ''}${compact ? ' is-compact' : ''}`
     // The exact percentage stays one hover away (docs/design).
     const segment = segmentSize(room.capacity)
     let detail = `${formatPercent(ratio)} occupied`
@@ -124,7 +145,10 @@ export function liveOccupancy(getRoomStatus: () => RoomStatus, staleAfterMs: num
     } else if (noSignal) {
       detail = `no signal, last reading at ${formatTime(new Date(room.readingAt), campusTimezone)}`
     }
-    row.title = `${room.roomName}: ${detail}. One segment is ${segment} ${segment === 1 ? 'person' : 'people'}.`
+    // A compact row has no bar, so nothing to say about its segments.
+    row.title = compact
+      ? `${room.roomName}: ${detail}.`
+      : `${room.roomName}: ${detail}. One segment is ${segment} ${segment === 1 ? 'person' : 'people'}.`
     part(row, 'name').textContent = room.roomName
     const tag = part(row, 'tag')
     // One tag per row: No Signal replaces Nearly Full, because an old count says nothing about now.
@@ -154,7 +178,12 @@ export function liveOccupancy(getRoomStatus: () => RoomStatus, staleAfterMs: num
     const shown = rooms
       .filter((room) => status === '' || states.get(room.roomId) === status)
       .sort((a, b) => a.roomName.localeCompare(b.roomName, 'en', { numeric: true }))
-    arrange(list, shown.map((room) => rowFor(room, states.get(room.roomId) ?? 'no-signal')))
+    const rowsOf = (compact: boolean) =>
+      shown
+        .filter((room) => (inUse.get(room.roomId) ?? false) !== compact)
+        .map((room) => rowFor(room, states.get(room.roomId) ?? 'no-signal', compact))
+    arrange(list, rowsOf(false))
+    arrange(compactList, rowsOf(true))
     // Rooms that left the answer (deleted, or outside the building) lose their row for good.
     const knownIds = new Set(rooms.map((room) => room.roomId))
     for (const roomId of [...rows.keys()]) {
@@ -174,12 +203,13 @@ export function liveOccupancy(getRoomStatus: () => RoomStatus, staleAfterMs: num
         try {
           rooms = await getJson<RoomOccupancy[]>('/api/analytics/occupancy', { params, signal: context.signal, timeoutMs: context.timeoutMs })
           loaded = true
+          place(Date.now())
           render()
-          list.classList.remove('is-stale')
+          lists.classList.remove('is-stale')
         } catch (error) {
           // A round dropped on purpose (filter change) is not a failure and must not dim the list.
           if (!context.signal.aborted) {
-            list.classList.add('is-stale')
+            lists.classList.add('is-stale')
             // Redraw from the last answer anyway: its readings keep ageing, so during an analytics
             // outage the rooms turn No Signal once they pass the threshold.
             render()
