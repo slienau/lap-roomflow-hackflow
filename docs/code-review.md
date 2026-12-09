@@ -95,6 +95,6 @@ A PR is ready to merge when:
 - [ ] Endpoint documented in OpenAPI with error responses.
 - [ ] Business rule or consumer behaviour covered by at least one test; integration tests use Testcontainers (PostgreSQL, Kafka), never H2 or embedded Kafka.
 - [ ] No hard-coded URLs, credentials, or intervals.
-- [ ] Docs updated if behaviour differs from them.
+- [ ] Docs updated if behaviour differs from them, the [README](../README.md) included: it states the containers and URLs, the topics and their producers and consumers, the demo steps and the team's interpretations of the spec.
 - [ ] CI green.
 - [ ] Reviewed: the **Roomflow review** check is green, every review thread is resolved (fixed or answered), and a PR that [still needs a human review](#prs-that-still-need-a-human-review) has its approval.
