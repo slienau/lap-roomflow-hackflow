@@ -103,6 +103,10 @@ function line(className: string, text: string): HTMLElement {
 // A bar is split into at most this many segments.
 const MAX_SEGMENTS = 12
 
+// How often an open hover card is checked for a pointer or a keyboard focus that is gone without an
+// event saying so, e.g. when a row moved away under a resting pointer. A delay of the interface.
+const CARD_CHECK_MS = 3_000 // config-check: ok not a setting of the deployment
+
 // A room changes lists only after this many readings in a row say so. One reading with people in an
 // empty room (someone passing through) then shows in its compact row, and the lists stay as they are.
 const STEADY_READINGS = 2
@@ -240,6 +244,7 @@ export function liveOccupancy(options: LiveOccupancyOptions): LiveOccupancy {
   // The room the hover card is about: the one under the pointer, else the one with the keyboard focus.
   const pointed: { hovered: string | null; focused: string | null } = { hovered: null, focused: null }
   let described: HTMLElement | undefined
+  let cardCheck: number | undefined
   const empty = document.getElementById('room-list-empty') as HTMLElement
   const countOccupied = document.getElementById('count-occupied') as HTMLElement
   const countFree = document.getElementById('count-free') as HTMLElement
@@ -289,7 +294,12 @@ export function liveOccupancy(options: LiveOccupancyOptions): LiveOccupancy {
     const row = room === undefined ? undefined : rows.get(room.roomId)
     described?.removeAttribute('aria-describedby')
     if (room === undefined || row === undefined || !row.isConnected) {
+      // A row that left the lists gets no mouseleave: forget it, or its card comes back with it.
+      pointed.hovered = null
+      pointed.focused = null
       info.hidden = true
+      window.clearInterval(cardCheck)
+      cardCheck = undefined
       return
     }
     const now = Date.now()
@@ -353,6 +363,20 @@ export function liveOccupancy(options: LiveOccupancyOptions): LiveOccupancy {
     }
     row.setAttribute('aria-describedby', info.id)
     described = row
+    cardCheck ??= window.setInterval(closeUnattended, CARD_CHECK_MS)
+  }
+
+  /**
+   * The safety net of the hover card: closes it when its room is neither under the pointer nor
+   * focused with the keyboard, whatever the events said.
+   */
+  function closeUnattended(): void {
+    const row = rows.get(pointed.hovered ?? pointed.focused ?? '')
+    if (row === undefined || !(row.matches(':hover') || row.matches(':focus-visible'))) {
+      pointed.hovered = null
+      pointed.focused = null
+      drawInfo()
+    }
   }
 
   function point(kind: 'hovered' | 'focused', roomId: string | null): void {
@@ -360,25 +384,38 @@ export function liveOccupancy(options: LiveOccupancyOptions): LiveOccupancy {
     drawInfo()
   }
 
+  // No card stays open once the pointer has left Live Occupancy, whatever opened it.
+  document.getElementById('occupancy')?.addEventListener('mouseleave', () => {
+    pointed.hovered = null
+    point('focused', null)
+  })
+
   /** `booked` is what the bookings say about the room; null while they are not known. */
   function rowFor(room: RoomOccupancy, state: RoomState, compact: boolean, booked: RoomBookings | null): HTMLElement {
     let row = rows.get(room.roomId)
     if (!row) {
-      row = document.createElement('div')
-      row.innerHTML = ROW_TEMPLATE
+      const created = document.createElement('div')
+      created.innerHTML = ROW_TEMPLATE
       // The hover card is for the keyboard too: a row takes the focus, and Escape closes the card.
-      row.tabIndex = 0
-      row.addEventListener('mouseenter', () => point('hovered', room.roomId))
-      row.addEventListener('mouseleave', () => point('hovered', null))
-      row.addEventListener('focus', () => point('focused', room.roomId))
-      row.addEventListener('blur', () => point('focused', null))
-      row.addEventListener('keydown', (event) => {
+      created.tabIndex = 0
+      created.addEventListener('mouseenter', () => point('hovered', room.roomId))
+      created.addEventListener('mouseleave', () => point('hovered', null))
+      created.addEventListener('focus', () => {
+        // Only a focus that came with the keyboard. A click focuses the row too, and then its card
+        // would stay open after the pointer has left, until something else takes the focus.
+        if (created.matches(':focus-visible')) {
+          point('focused', room.roomId)
+        }
+      })
+      created.addEventListener('blur', () => point('focused', null))
+      created.addEventListener('keydown', (event) => {
         if (event.key === 'Escape') {
           pointed.hovered = null
           point('focused', null)
         }
       })
-      rows.set(room.roomId, row)
+      rows.set(room.roomId, created)
+      row = created
     }
     const noSignal = state === 'no-signal'
     // No ratio (analytics could not compute one) and no signal (the count is out of date) draw an empty bar.
@@ -447,8 +484,14 @@ export function liveOccupancy(options: LiveOccupancyOptions): LiveOccupancy {
         .map((room) => rowFor(room, states.get(room.roomId) ?? 'no-signal', compact, byRoom === null ? null : (byRoom.get(room.roomId) ?? {})))
     const barRows = rowsOf(false)
     const compactRows = rowsOf(true)
+    const hoveredRow = rows.get(pointed.hovered ?? '')
+    const hoveredIn = hoveredRow?.parentElement
     arrange(list, barRows)
     arrange(compactList, compactRows)
+    if (hoveredRow !== undefined && hoveredRow.parentElement !== hoveredIn) {
+      // The row went to the other list, away from the pointer, and that fires no mouseleave.
+      pointed.hovered = null
+    }
     // With every room in the compact list, the card has no bar at all; say where they will appear.
     hint.hidden = !(status === '' && barRows.length === 0 && compactRows.length > 0)
     settle(lists, [...barRows, ...compactRows], before)
