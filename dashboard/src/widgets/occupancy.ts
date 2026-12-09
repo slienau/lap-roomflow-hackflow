@@ -64,16 +64,24 @@ interface RoomBookings {
   noShow?: Booking
   /** The next `CONFIRMED` booking that has not started yet. */
   next?: Booking
+  /** `CONFIRMED` or `CHECKED_IN` bookings that already ended, to check against older sensor readings. */
+  endedHeld?: Array<{ start: number; end: number }>
 }
 
 function bookingsByRoom(bookings: Booking[], now: number): Map<string, RoomBookings> {
   const byRoom = new Map<string, RoomBookings>()
   for (const booking of bookings) {
     const start = Date.parse(booking.start)
-    if (now >= Date.parse(booking.end)) {
+    const end = Date.parse(booking.end)
+    const entry = byRoom.get(booking.roomId) ?? {}
+    if (now >= end) {
+      if (booking.status === 'CONFIRMED' || booking.status === 'CHECKED_IN') {
+        entry.endedHeld ??= []
+        entry.endedHeld.push({ start, end })
+        byRoom.set(booking.roomId, entry)
+      }
       continue
     }
-    const entry = byRoom.get(booking.roomId) ?? {}
     if (start > now) {
       if (booking.status === 'CONFIRMED' && (entry.next === undefined || start < Date.parse(entry.next.start))) {
         entry.next = booking
@@ -245,6 +253,7 @@ export function liveOccupancy(options: LiveOccupancyOptions): LiveOccupancy {
   const pointed: { hovered: string | null; focused: string | null } = { hovered: null, focused: null }
   let described: HTMLElement | undefined
   let cardCheck: number | undefined
+  let restoringFocus = false
   const empty = document.getElementById('room-list-empty') as HTMLElement
   const countOccupied = document.getElementById('count-occupied') as HTMLElement
   const countFree = document.getElementById('count-free') as HTMLElement
@@ -389,6 +398,13 @@ export function liveOccupancy(options: LiveOccupancyOptions): LiveOccupancy {
     pointed.hovered = null
     point('focused', null)
   })
+  // Escape closes an open hover card whether it was opened by hovering or with the keyboard.
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && (pointed.hovered !== null || pointed.focused !== null)) {
+      pointed.hovered = null
+      point('focused', null)
+    }
+  })
 
   /** `booked` is what the bookings say about the room; null while they are not known. */
   function rowFor(room: RoomOccupancy, state: RoomState, compact: boolean, booked: RoomBookings | null): HTMLElement {
@@ -401,17 +417,23 @@ export function liveOccupancy(options: LiveOccupancyOptions): LiveOccupancy {
       created.addEventListener('mouseenter', () => point('hovered', room.roomId))
       created.addEventListener('mouseleave', () => point('hovered', null))
       created.addEventListener('focus', () => {
+        if (restoringFocus) {
+          return
+        }
         // Only a focus that came with the keyboard. A click focuses the row too, and then its card
         // would stay open after the pointer has left, until something else takes the focus.
         if (created.matches(':focus-visible')) {
           point('focused', room.roomId)
         }
       })
-      created.addEventListener('blur', () => point('focused', null))
-      created.addEventListener('keydown', (event) => {
-        if (event.key === 'Escape') {
-          pointed.hovered = null
+      created.addEventListener('blur', () => {
+        if (!restoringFocus) {
           point('focused', null)
+        }
+      })
+      created.addEventListener('animationend', (event) => {
+        if (event.target === created) {
+          created.classList.remove('is-entering')
         }
       })
       rows.set(room.roomId, created)
@@ -420,7 +442,8 @@ export function liveOccupancy(options: LiveOccupancyOptions): LiveOccupancy {
     const noSignal = state === 'no-signal'
     // No ratio (analytics could not compute one) and no signal (the count is out of date) draw an empty bar.
     const ratio = noSignal ? 0 : Math.min(room.occupancyRatio ?? 0, 1)
-    row.className = `room ${level(ratio)}${noSignal ? ' is-no-signal' : state === 'occupied' ? ' is-occupied' : ''}${compact ? ' is-compact' : ''}`
+    const entering = row.classList.contains('is-entering')
+    row.className = `room ${level(ratio)}${noSignal ? ' is-no-signal' : state === 'occupied' ? ' is-occupied' : ''}${compact ? ' is-compact' : ''}${entering ? ' is-entering' : ''}`
     const segment = segmentSize(room.capacity)
     // Where its bar would end, a compact row says what an empty bar could not. People there were
     // reported once so far, and place() moves the room up if the next reading still has them. An
@@ -444,8 +467,14 @@ export function liveOccupancy(options: LiveOccupancyOptions): LiveOccupancy {
     part(row, 'name').textContent = room.roomName
     const tag = part(row, 'tag')
     const nearlyFull = !noSignal && ratio > HIGH_LEVEL
-    // A room in use that no running booking holds. Known only while the bookings are.
-    const unbooked = !compact && state === 'occupied' && booked !== null && booked.running === undefined
+    // A room in use that no running booking holds (also checking the reading's timestamp so a booking
+    // that ended right after the last reading does not flash No Booking). Known only while the bookings are.
+    const readingMs = room.readingAt === null ? null : Date.parse(room.readingAt)
+    const heldAtReading =
+      booked !== null &&
+      (booked.running !== undefined ||
+        (readingMs !== null && (booked.endedHeld?.some((window) => window.start <= readingMs && readingMs < window.end) ?? false)))
+    const unbooked = !compact && state === 'occupied' && booked !== null && !heldAtReading
     // One tag per row: No Signal replaces Nearly Full, because an old count says nothing about now,
     // and both come before No Booking.
     tag.textContent = noSignal ? 'No Signal' : unbooked && !nearlyFull ? 'No Booking' : 'Nearly Full'
@@ -486,8 +515,17 @@ export function liveOccupancy(options: LiveOccupancyOptions): LiveOccupancy {
     const compactRows = rowsOf(true)
     const hoveredRow = rows.get(pointed.hovered ?? '')
     const hoveredIn = hoveredRow?.parentElement
+    const focusedRow =
+      document.activeElement instanceof HTMLElement && [...rows.values()].includes(document.activeElement)
+        ? document.activeElement
+        : undefined
+    restoringFocus = true
     arrange(list, barRows)
     arrange(compactList, compactRows)
+    if (focusedRow !== undefined && focusedRow.isConnected && document.activeElement !== focusedRow) {
+      focusedRow.focus({ preventScroll: true })
+    }
+    restoringFocus = false
     if (hoveredRow !== undefined && hoveredRow.parentElement !== hoveredIn) {
       // The row went to the other list, away from the pointer, and that fires no mouseleave.
       pointed.hovered = null
