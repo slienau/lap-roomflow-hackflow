@@ -69,5 +69,8 @@ The total time within a period during which a room was occupied, booked or not.
 The share of a room's booked time during which the room was actually occupied.
 _Avoid_: Usage rate, occupancy rate
 
+**Booked but unused hours**:
+The part of a room's booked hours during which the room was not occupied: booked hours × (1 − utilisation). Occupancy outside bookings does not reduce it.
+
 **No-show rate**:
 The share of resolved bookings (checked in or no-show) that ended as no-show.

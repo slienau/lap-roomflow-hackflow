@@ -21,12 +21,12 @@ A single-page app, built in a multi-stage Dockerfile and served by Nginx on port
 | KPI tiles: rooms, bookings today, rooms occupied now, no-show rate 7 d | `/api/analytics/kpis` | 4 number tiles |
 | Live occupancy | `/api/analytics/occupancy` | Horizontal bars `peopleCount / capacity`, green < 50 %, amber 50–90 %, red > 90 %; exact percentage on hover, "Nearly Full" tag over 90 %, counters for occupied and free rooms |
 | Bookings over time | `/api/analytics/bookings-per-day?days=14` | Line chart with shaded weekends, the daily average and today marked; above it the total, the daily average and the change against the previous 7 days. When the first days of the period have no bookings, a note says since when there are any, so a flat line on a fresh system explains itself |
-| Booked vs used | `/api/analytics/booked-vs-used?days=7` | Grouped bars per room, sorted by booked hours, exact hours in the tooltip; an info button explains the two terms; below it the totals, the booked time nobody used, and the room with the largest unused share |
-| Top rooms | `/api/analytics/top-rooms?days=7&limit=5` | Table with bookings, booked hours and utilisation %; rooms without a booking in the window are left out, although analytics returns them to fill the limit |
+| Booked vs used | `/api/analytics/booked-vs-used?days=7` | Grouped bars per room, sorted by booked hours, exact hours in the tooltip; an info button explains the two terms; below it the totals, the booked but unused hours, and the room with the most of them. Those two figures need each room's utilisation, so the card also calls `/api/analytics/top-rooms?days=7&limit=100` |
+| Top rooms | `/api/analytics/top-rooms?days=7&limit=5` | Table with bookings, booked hours and utilisation %; rooms without booked time in the window are left out, although analytics returns them to fill the limit |
 
 Response shapes: [analytics](./analytics.md#api). Until analytics is ready, develop against static JSON files with exactly these shapes: `npm run dev:mock` answers every API call from `dashboard/mock/*.json`. The mock code and data are left out of the production build.
 
-The charts are drawn with Chart.js; a period without data shows a short note instead of an empty chart or table.
+The charts are drawn with Chart.js; a period without data shows a short note, under the empty chart or instead of the Top Rooms table.
 
 Optional: a small "recent bookings" list (`GET /api/bookings?from=…`) showing status badges, which makes `CHECKED_IN`/`NO_SHOW` transitions visible during the demo.
 

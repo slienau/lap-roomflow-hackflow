@@ -1,11 +1,13 @@
 import { getJson } from '../api.ts'
 import { Chart, type Palette } from '../charts.ts'
 import type { LoadContext, Widget } from '../poller.ts'
-import type { BookedVsUsed } from '../types.ts'
+import type { BookedVsUsed, TopRoom } from '../types.ts'
 import { withStaleMark } from './stale.ts'
 
 // The work package fixes this element to the last 7 days.
 const DAYS = 7
+// Utilisation per room comes from the top-rooms endpoint; 100 is the largest limit it accepts.
+const ALL_ROOMS = 100
 
 function byId(id: string): HTMLElement {
   return document.getElementById(id) as HTMLElement
@@ -27,7 +29,8 @@ function shortName(roomName: string): string {
 
 /**
  * The Booked vs Used card: grouped bars per room of GET /analytics/booked-vs-used, and four
- * figures computed from the same rows. Booked hours and used hours are defined in GLOSSARY.md.
+ * figures; the two about unused booked time also need each room's utilisation from
+ * GET /analytics/top-rooms. Booked hours and used hours are defined in GLOSSARY.md.
  */
 export function bookedVsUsed(palette: Palette): Widget {
   const card = byId('booked-vs-used')
@@ -89,24 +92,27 @@ export function bookedVsUsed(palette: Palette): Widget {
     })
   }
 
-  function render(rows: BookedVsUsed[]): void {
+  function render(rows: BookedVsUsed[], utilisation: TopRoom[]): void {
     // From the most booked room to the least, so the chart reads left to right.
     rooms = [...rows].sort((a, b) => b.bookedHours - a.bookedHours || b.usedHours - a.usedHours)
     const booked = rooms.reduce((total, room) => total + room.bookedHours, 0)
     const used = rooms.reduce((total, room) => total + room.usedHours, 0)
     byId('usage-booked').textContent = formatHours(booked)
     byId('usage-used').textContent = formatHours(used)
-    // Booked time nobody used, summed per room. A plain used / booked percentage went above 100 %
-    // whenever rooms were occupied without a booking, which read like an error.
-    const unused = rooms.reduce((total, room) => total + Math.max(room.bookedHours - room.usedHours, 0), 0)
+    // Booked but unused hours (GLOSSARY.md) come from utilisation, which only counts occupancy inside
+    // bookings. Booked minus used hours would be too low: occupancy outside a booking would cancel
+    // out a no-show in the same room.
+    const unusedByRoom = utilisation
+      .filter((room) => room.utilisation !== null)
+      .map((room) => ({ roomName: room.roomName, hours: room.bookedHours * (1 - Math.min(room.utilisation ?? 0, 1)) }))
+    const unused = unusedByRoom.reduce((total, room) => total + room.hours, 0)
     byId('usage-unused').textContent = formatHours(unused)
 
-    // The room with the most booked time that nobody used.
-    const gap = rooms.reduce<BookedVsUsed | undefined>(
-      (widest, room) => (room.bookedHours - room.usedHours > (widest ? widest.bookedHours - widest.usedHours : 0) ? room : widest),
+    const gap = unusedByRoom.reduce<{ roomName: string; hours: number } | undefined>(
+      (widest, room) => (room.hours > (widest ? widest.hours : 0) ? room : widest),
       undefined,
     )
-    byId('usage-gap').textContent = gap ? formatHours(gap.bookedHours - gap.usedHours) : '–'
+    byId('usage-gap').textContent = gap ? formatHours(gap.hours) : '–'
     byId('usage-gap-label').textContent = gap ? `Largest Gap: ${gap.roomName}` : 'Largest Gap'
 
     note.hidden = booked > 0 || used > 0
@@ -127,12 +133,12 @@ export function bookedVsUsed(palette: Palette): Widget {
         if (context.buildingId) {
           params.buildingId = context.buildingId
         }
-        const rows = await getJson<BookedVsUsed[]>('/api/analytics/booked-vs-used', {
-          params,
-          signal: context.signal,
-          timeoutMs: context.timeoutMs,
-        })
-        render(rows)
+        const options = { signal: context.signal, timeoutMs: context.timeoutMs }
+        const [rows, utilisation] = await Promise.all([
+          getJson<BookedVsUsed[]>('/api/analytics/booked-vs-used', { ...options, params }),
+          getJson<TopRoom[]>('/api/analytics/top-rooms', { ...options, params: { ...params, limit: String(ALL_ROOMS) } }),
+        ])
+        render(rows, utilisation)
       }),
   }
 }
