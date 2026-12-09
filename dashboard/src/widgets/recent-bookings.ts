@@ -12,7 +12,7 @@ const DEFAULT_VISIBLE = 5
 const ICON = 'aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"'
 
 // Badge words and icons of the approved design (docs/design): a clock, a tick, a person crossed out, a circle struck through.
-const STATUS_DISPLAY: Record<BookingStatus, { label: string; className: string; icon: string }> = {
+export const STATUS_DISPLAY: Record<BookingStatus, { label: string; className: string; icon: string }> = {
   CONFIRMED: {
     label: 'Confirmed',
     className: 'status-confirmed',
@@ -48,12 +48,20 @@ export interface RecentBookingsOptions {
   getBookingStatus: () => BookingStatusFilter
   hasRoomsLoaded: () => boolean
   getRoom: (roomId: string) => Room | undefined
+  /** Called when `getBookings` has something new to say: after an answer, and after a failed load. */
+  onChange: () => void
 }
 
 export interface RecentBookings {
   widget: Widget
   /** Draws the list again from the last answer, e.g. after Booking Status or rooms changed. */
   rerender: () => void
+  /**
+   * The bookings of the last answer (the last 24 hours and everything upcoming), for the other
+   * elements that show a room's bookings. Null while Booking has not answered or its last load
+   * failed: bookings that may be out of date are not handed on.
+   */
+  getBookings: () => Booking[] | null
 }
 
 /**
@@ -167,6 +175,8 @@ export function recentBookings(options: RecentBookingsOptions): RecentBookings {
   // False until Booking has answered once: before that an empty list means "not known yet", so the
   // card must not say "No recent bookings." (e.g. when the rooms answer first, or Booking is down).
   let loaded = false
+  // False again after a failed load, see getBookings.
+  let current = false
   let lastBuildingId = ''
   let showAll = false
 
@@ -208,19 +218,31 @@ export function recentBookings(options: RecentBookingsOptions): RecentBookings {
 
   return {
     rerender: render,
+    getBookings: () => (current ? bookings : null),
     widget: {
       source: 'booking',
       load: (context: LoadContext) =>
         withStaleMark(card, context, async () => {
           const from = new Date(Date.now() - LOOKBACK_HOURS * MILLIS_PER_HOUR).toISOString()
-          bookings = await getJson<Booking[]>('/api/bookings', {
-            params: { from },
-            signal: context.signal,
-            timeoutMs: context.timeoutMs,
-          })
+          try {
+            bookings = await getJson<Booking[]>('/api/bookings', {
+              params: { from },
+              signal: context.signal,
+              timeoutMs: context.timeoutMs,
+            })
+          } catch (error) {
+            // A round dropped on purpose (filter change) says nothing about Booking.
+            if (!context.signal.aborted) {
+              current = false
+              options.onChange()
+            }
+            throw error
+          }
           loaded = true
+          current = true
           lastBuildingId = context.buildingId
           render()
+          options.onChange()
         }),
     },
   }

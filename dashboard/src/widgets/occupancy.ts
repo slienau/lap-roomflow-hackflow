@@ -1,13 +1,25 @@
 import { getJson } from '../api.ts'
 import { formatPercent, formatTime } from '../format.ts'
 import type { LoadContext, Widget } from '../poller.ts'
-import type { RoomOccupancy } from '../types.ts'
+import type { Booking, Building, Room, RoomOccupancy } from '../types.ts'
 
 /** What the Live Occupancy list says about a room. */
 export type RoomState = 'occupied' | 'free' | 'no-signal'
 
 /** '' shows every room. */
 export type RoomStatus = '' | RoomState
+
+export interface LiveOccupancyOptions {
+  getRoomStatus: () => RoomStatus
+  /** How old a reading may get before its room has no signal: 3 × SIMULATOR_INTERVAL. */
+  staleAfterMs: number
+  timeZone: string
+  /** What catalog and booking say about a room, from the data the page loads anyway. */
+  getBuilding: (buildingId: string) => Building | undefined
+  getRoom: (roomId: string) => Room | undefined
+  /** The bookings of the last 24 hours and the upcoming ones; null while Booking's data is not current. */
+  getBookings: () => Booking[] | null
+}
 
 export interface LiveOccupancy {
   widget: Widget
@@ -163,7 +175,8 @@ function settle(frame: HTMLElement, rows: HTMLElement[], before: Map<HTMLElement
  * The Live Occupancy card from GET /analytics/occupancy: the rooms in use as rows with a bar, the
  * other rooms as compact rows below them (docs/design), plus the three counters.
  */
-export function liveOccupancy(getRoomStatus: () => RoomStatus, staleAfterMs: number, campusTimezone: string): LiveOccupancy {
+export function liveOccupancy(options: LiveOccupancyOptions): LiveOccupancy {
+  const { getRoomStatus, staleAfterMs, timeZone } = options
   const lists = document.getElementById('rooms') as HTMLElement
   const list = document.getElementById('room-list') as HTMLElement
   const compactList = document.getElementById('room-list-compact') as HTMLElement
@@ -223,7 +236,7 @@ export function liveOccupancy(getRoomStatus: () => RoomStatus, staleAfterMs: num
     if (room.readingAt === null) {
       detail = 'no reading yet'
     } else if (noSignal) {
-      detail = `no signal, last reading at ${formatTime(new Date(room.readingAt), campusTimezone)}`
+      detail = `no signal, last reading at ${formatTime(new Date(room.readingAt), timeZone)}`
     }
     // People in a compact row were reported once so far: the row says so where its bar would be,
     // and place() moves the room up if the next reading still has them.
