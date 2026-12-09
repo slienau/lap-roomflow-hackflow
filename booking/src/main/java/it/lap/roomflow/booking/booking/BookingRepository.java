@@ -89,4 +89,42 @@ interface BookingRepository extends JpaRepository<Booking, UUID>, JpaSpecificati
             """)
     int checkInConfirmed(@Param("id") UUID id, @Param("readingAt") Instant readingAt,
             @Param("windowOpenedAfter") Instant windowOpenedAfter, @Param("now") Instant now);
+
+    /**
+     * The {@code CONFIRMED} bookings that are due to turn {@code NO_SHOW} at {@code now}
+     * (docs/services/booking.md#check-in-and-no-show), oldest window end first: the window end
+     * {@code W = min(start + window, end)} has passed, and either the readings consumer has caught up to it (the
+     * room's latest reading is at or after {@code W}) or {@code W + grace} has passed without such a reading.
+     */
+    @Query(value = """
+            SELECT b.id FROM booking b
+              LEFT JOIN room_last_reading r ON r.room_id = b.room_id
+             WHERE b.status = 'CONFIRMED'
+               AND LEAST(b.start_at + make_interval(secs => :windowSeconds), b.end_at) <= :now
+               AND (r.reading_at >= LEAST(b.start_at + make_interval(secs => :windowSeconds), b.end_at)
+                    OR LEAST(b.start_at + make_interval(secs => :windowSeconds), b.end_at) + make_interval(secs => :graceSeconds) <= :now)
+             ORDER BY LEAST(b.start_at + make_interval(secs => :windowSeconds), b.end_at), b.id
+             LIMIT :limit
+            """, nativeQuery = true)
+    List<UUID> findNoShowCandidates(@Param("now") Instant now, @Param("windowSeconds") double windowSeconds,
+            @Param("graceSeconds") double graceSeconds, @Param("limit") int limit);
+
+    /**
+     * Marks a {@code CONFIRMED} booking {@code NO_SHOW} if it is still due, with the conditions of
+     * {@link #findNoShowCandidates}. Returns 1 only for the one writer that made the transition: a reading that
+     * checked the booking in, a cancel, or a {@code PUT} that moved it since the query make it return 0
+     * (one transition per booking). {@code updatedAt} never moves backwards, see {@link #updateConfirmed}.
+     */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(value = """
+            UPDATE booking b
+               SET status = 'NO_SHOW', updated_at = GREATEST(:now, b.updated_at)
+             WHERE b.id = :id AND b.status = 'CONFIRMED'
+               AND LEAST(b.start_at + make_interval(secs => :windowSeconds), b.end_at) <= :now
+               AND (EXISTS (SELECT 1 FROM room_last_reading r
+                             WHERE r.room_id = b.room_id AND r.reading_at >= LEAST(b.start_at + make_interval(secs => :windowSeconds), b.end_at))
+                    OR LEAST(b.start_at + make_interval(secs => :windowSeconds), b.end_at) + make_interval(secs => :graceSeconds) <= :now)
+            """, nativeQuery = true)
+    int markNoShow(@Param("id") UUID id, @Param("now") Instant now, @Param("windowSeconds") double windowSeconds,
+            @Param("graceSeconds") double graceSeconds);
 }

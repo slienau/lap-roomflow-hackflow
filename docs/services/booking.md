@@ -84,7 +84,8 @@ Decided here because Booking owns the status ([ADR 0005](../adr/0005-check-in-ev
 
 - **Check-in** happens in the `sensors.occupancy` consumer (above).
 - **No-show:** a scheduler runs every `NO_SHOW_SWEEP_INTERVAL` and sets a `CONFIRMED` booking to `NO_SHOW` once its window end `W = min(start + CHECKIN_WINDOW, end)` has passed **and** the consumer has caught up to it: the room's `room_last_reading.reading_at ≥ W`. Readings of one room arrive in order, so every reading inside the window has been processed by then. Comparing with the wall clock alone would mark attended bookings `NO_SHOW` whenever the consumer lags, e.g. right after a restart.
-- **Fallback:** if no reading at or after `W` arrives (simulator down), the booking turns `NO_SHOW` once `now ≥ W + NO_SHOW_GRACE`.
+- **Fallback:** if no reading at or after `W` arrives (simulator down), the booking turns `NO_SHOW` once `now ≥ W + NO_SHOW_GRACE`. A consumer that lags more than `NO_SHOW_GRACE` behind can therefore still cause a wrong `NO_SHOW`; the default `PT2M` is far above the normal lag.
+- The sweep marks each due booking in its own transaction with a conditional update that repeats the due condition, so a booking that a reading checked in, or a `PUT` moved, since the query is skipped.
 - **One transition per booking.** The readings consumer, the scheduler, and `PUT`/`DELETE` can change the same booking at the same time. Every status change is a conditional update (`UPDATE booking SET status = ? WHERE id = ? AND status = 'CONFIRMED'`); only when it changed exactly one row is the outbox row written, in the same transaction. Otherwise the change is skipped (consumer, scheduler) or rejected with `409 ILLEGAL_STATUS_TRANSITION` (API). The check-in update also repeats the window condition, so a booking that a concurrent `PUT` moved out of the window is not checked in. This is what guarantees exactly one `BOOKING_CHECKED_IN`, `BOOKING_NO_SHOW` or `BOOKING_CANCELLED` per booking.
 - For the live demo, `CHECKIN_WINDOW=PT1M`: a booking starting 30 s from now resolves about 90 s later.
 
@@ -92,7 +93,7 @@ Decided here because Booking owns the status ([ADR 0005](../adr/0005-check-in-ev
 
 `CHECKIN_WINDOW`, `NO_SHOW_SWEEP_INTERVAL`, `NO_SHOW_GRACE` (see [`architecture.md`](../architecture.md#shared-configuration-variables)), `KAFKA_RETRY_BACKOFF` (first pause between consumer retries, default `PT2S`, [above](#events)), `OUTBOX_POLL_INTERVAL` (pause between two runs of the outbox relay, default `PT0.5S`, [above](#events)), plus datasource and Kafka settings.
 
-Note for the no-show sweep (#22): Spring Boot's scheduler has **one thread** by default, and the relay blocks it while the broker is down (each send waits up to Kafka's delivery timeout). The sweep must not wait behind it, so #22 adds a second scheduler thread (`spring.task.scheduling.pool.size`) together with the job.
+Spring Boot's scheduler has **one thread** by default, and the outbox relay blocks it while the broker is down (each send waits up to Kafka's delivery timeout). The no-show sweep must not wait behind it, so the scheduler has two threads (`spring.task.scheduling.pool.size: 2`, #22).
 
 ## Acceptance criteria
 

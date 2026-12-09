@@ -63,6 +63,15 @@ class BookingEventContractTests {
         assertMatchesExample(event, "booking-checked-in.json");
     }
 
+    @Test
+    void noShowEventMatchesContractExample() {
+        BookingEvent event = new BookingEvent(UUID.fromString("5d1e8f20-6a4b-4c7d-9e2f-1a3b5c7d9e05"),
+                BookingEventType.BOOKING_NO_SHOW, Instant.parse("2026-12-09T10:15:00Z"),
+                snapshot(90, BookingStatus.NO_SHOW), null);
+
+        assertMatchesExample(event, "booking-no-show.json");
+    }
+
     private void assertMatchesExample(BookingEvent event, String example) {
         assertThat(jsonMapper.readTree(jsonMapper.writeValueAsString(event)))
                 .isEqualTo(jsonMapper.readTree(ContractExamples.read(example)));
