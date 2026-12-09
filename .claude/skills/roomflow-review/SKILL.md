@@ -69,7 +69,7 @@ Send both in one message, both in the foreground (`run_in_background: false` on 
 
 No PR → print the report in chat and stop.
 
-With a PR, post everything as **one** review with event `COMMENT`. The human reviewer gives the verdict, as `docs/code-review.md` describes.
+With a PR, post everything as **one** review with event `COMMENT`. The verdict is the check result from step 6: `docs/code-review.md` describes how it and the open threads gate the merge.
 
 1. **Dedupe against earlier runs.** Every finding, inline or in the body, ends with a fingerprint `<!-- roomflow-review:<criterion>:<path or none>:<slug> -->` (slug = 2–4 words naming the problem). Step 1 read the earlier ones for a follow-up review; a full review after a force-push or base merge reads them now, with the same two commands.
    The workflow runs this skill on every push, so most runs find nothing new. Keep them silent:
