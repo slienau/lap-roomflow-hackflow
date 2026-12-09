@@ -34,7 +34,8 @@ for candidate in python3 python "py -3"; do
   fi
 done
 if [ ${#PYTHON[@]} -gt 0 ]; then
-  to_yaml() { "${PYTHON[@]}" -c 'import json, sys, yaml; yaml.safe_dump(json.load(sys.stdin), sys.stdout, sort_keys=False, allow_unicode=True, width=120)'; }
+  # Bytes in, UTF-8 with LF out: native Windows Python would otherwise use the locale code page and CRLF.
+  to_yaml() { "${PYTHON[@]}" -c 'import io, json, sys, yaml; out = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", newline="\n"); yaml.safe_dump(json.load(sys.stdin.buffer), out, sort_keys=False, allow_unicode=True, width=120); out.flush()'; }
 elif command -v yq > /dev/null && yq --version 2>&1 | grep -q mikefarah; then
   to_yaml() { yq -P -o yaml '.'; }
 else
