@@ -1,6 +1,7 @@
 package it.lap.roomflow.gateway;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
@@ -16,23 +17,26 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
-import java.util.concurrent.BlockingQueue;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.core.env.Environment;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
 /**
  * Verifies that Spring Cloud Gateway Server Web MVC forwards {@code text/event-stream}
- * responses on the existing analytics route chunk by chunk without buffering until close.
+ * responses on the existing analytics route chunk by chunk without buffering until close,
+ * and leaves the downstream HTTP client read timeout unset so idle streams stay open.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class AnalyticsStreamPassThroughTest {
@@ -45,6 +49,9 @@ class AnalyticsStreamPassThroughTest {
 
     @Value("${local.server.port}")
     int port;
+
+    @Autowired
+    Environment environment;
 
     @DynamicPropertySource
     static void analyticsUpstream(DynamicPropertyRegistry registry) {
@@ -80,20 +87,24 @@ class AnalyticsStreamPassThroughTest {
                     .contains("text/event-stream");
             assertThat(LAST_REQUEST_PATH.get()).isEqualTo("/analytics/stream");
 
-            BlockingQueue<String> lines = new LinkedBlockingQueue<>();
-            readerExecutor.submit(() -> readLines(response.body(), lines));
+            List<String> received = new CopyOnWriteArrayList<>();
+            readerExecutor.submit(() -> readLines(response.body(), received));
 
             // First chunk must arrive while the upstream handler is still blocked before the second chunk.
-            assertThat(awaitLine(lines, ": connected", Duration.ofSeconds(5))).isTrue();
-            assertThat(awaitLine(lines, "event: bookings-changed", Duration.ofSeconds(5))).isTrue();
-            assertThat(awaitLine(lines, "data: {\"at\":\"2026-12-09T10:15:02Z\"}", Duration.ofSeconds(5))).isTrue();
+            await().atMost(Duration.ofSeconds(5)).untilAsserted(() ->
+                    assertThat(received).contains(
+                            ": connected",
+                            "event: bookings-changed",
+                            "data: {\"at\":\"2026-12-09T10:15:02Z\"}"));
             assertThat(allowSecondChunk.getCount()).isEqualTo(1);
 
             // Release the second chunk while keeping the response open until we read it.
             allowSecondChunk.countDown();
-            assertThat(awaitLine(lines, ": heartbeat", Duration.ofSeconds(5))).isTrue();
-            assertThat(awaitLine(lines, "event: occupancy-changed", Duration.ofSeconds(5))).isTrue();
-            assertThat(awaitLine(lines, "data: {\"at\":\"2026-12-09T10:15:05Z\"}", Duration.ofSeconds(5))).isTrue();
+            await().atMost(Duration.ofSeconds(5)).untilAsserted(() ->
+                    assertThat(received).contains(
+                            ": heartbeat",
+                            "event: occupancy-changed",
+                            "data: {\"at\":\"2026-12-09T10:15:05Z\"}"));
             assertThat(allowClose.getCount()).isEqualTo(1);
 
             allowClose.countDown();
@@ -102,6 +113,12 @@ class AnalyticsStreamPassThroughTest {
             allowSecondChunk.countDown();
             allowClose.countDown();
         }
+    }
+
+    @Test
+    void leavesGatewayHttpClientReadTimeoutUnsetForIdleStreams() {
+        assertThat(environment.getProperty("spring.http.clients.read-timeout")).isNull();
+        assertThat(environment.getProperty("spring.http.clients.imperative.read-timeout")).isNull();
     }
 
     private static HttpServer startStubServer() {
@@ -150,27 +167,14 @@ class AnalyticsStreamPassThroughTest {
         }
     }
 
-    private static void readLines(InputStream body, BlockingQueue<String> lines) {
+    private static void readLines(InputStream body, List<String> received) {
         try (BufferedReader reader = new BufferedReader(new InputStreamReader(body, StandardCharsets.UTF_8))) {
             String line;
             while ((line = reader.readLine()) != null) {
-                lines.add(line);
+                received.add(line);
             }
         } catch (IOException ignored) {
             // Stream closed by test cleanup.
         }
-    }
-
-    private static boolean awaitLine(BlockingQueue<String> lines, String expected, Duration timeout)
-            throws InterruptedException {
-        long deadline = System.nanoTime() + timeout.toNanos();
-        while (System.nanoTime() < deadline) {
-            long remainingMs = Math.max(1L, TimeUnit.NANOSECONDS.toMillis(deadline - System.nanoTime()));
-            String line = lines.poll(remainingMs, TimeUnit.MILLISECONDS);
-            if (expected.equals(line)) {
-                return true;
-            }
-        }
-        return false;
     }
 }
