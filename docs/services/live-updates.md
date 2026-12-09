@@ -130,8 +130,10 @@ Gateway:
 
 Dashboard:
 
-- [ ] With the stream connected, a new booking shows in Recent Bookings and the KPI tiles within 3 s, and the network tab shows only the requests of the widgets named for `bookings-changed`.
-- [ ] While the stream is connected, full rounds run every `DASHBOARD_LIVE_REFRESH_INTERVAL`; the sidebar reads "Live updates".
-- [ ] Demo step 5: with analytics stopped, the banner appears as today and full rounds return to `DASHBOARD_REFRESH_INTERVAL`; after the restart the stream reconnects without a page reload.
-- [ ] With `LIVE_UPDATES_ENABLED=false`, the browser opens no stream and the dashboard behaves as before this package.
-- [ ] `demo/demo.sh` runs green with the extension on and with it off.
+- [x] With the stream connected, a new booking shows in Recent Bookings and the KPI tiles within 3 s, and the network tab shows only the requests of the widgets named for `bookings-changed`.
+- [x] While the stream is connected, full rounds run every `DASHBOARD_LIVE_REFRESH_INTERVAL`; the sidebar reads "Live updates".
+- [x] Demo step 5: with analytics stopped, the banner appears as today and full rounds return to `DASHBOARD_REFRESH_INTERVAL`; after the restart the stream reconnects without a page reload.
+- [x] With `LIVE_UPDATES_ENABLED=false`, the browser opens no stream and the dashboard behaves as before this package.
+- [x] `demo/demo.sh` runs green with the extension on and with it off.
+
+Dashboard criteria verified on 2026-12-09 on a real stack (Windows + Docker Desktop, this package's dashboard with analytics from main), with requests read from the Nginx access log: [PR 134](https://github.com/slienau/lap-roomflow-hackflow/pull/134#issuecomment-7559125984).
