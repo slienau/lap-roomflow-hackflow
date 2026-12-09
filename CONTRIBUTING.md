@@ -41,7 +41,7 @@ Each service folder has a `CLAUDE.md` with its own build, test and log commands.
 
 **One task = one issue = one branch = one PR.**
 
-1. **Pick an issue** from the [project board](https://github.com/users/slienau/projects/2), assign yourself, move it to *In progress*. No issue yet? Create one first ([PLAN.md](docs/PLAN.md#tracking-work-with-github-issues)).
+1. **Pick an issue** from the [project board](https://github.com/users/slienau/projects/2), assign yourself, move it to *In progress*. The board does neither for you; from the PR on it moves the card itself ([PLAN.md](docs/PLAN.md#tracking-work-with-github-issues)). No issue yet? Create one first ([PLAN.md](docs/PLAN.md#tracking-work-with-github-issues)).
 2. **Branch from fresh `main`:** `<service>/<issue#>-<short-topic>`, e.g. `booking/14-overlap-rule`. Use `infra` for compose/CI and `docs` for docs-only work. One Claude Code session per branch, in its own worktree.
 3. **Read the work package** in `docs/services/<service>.md` and the docs it links to before writing code. If the issue and the docs disagree, the docs win.
 4. **Build it** following the [guidelines](docs/guidelines.md). Update the docs in the same branch whenever behaviour is decided or changed.
@@ -75,6 +75,7 @@ Then try your change **through the gateway** (`http://localhost:8000/api/...`) o
 - **Small:** one issue, ideally under ~400 changed lines. Split bigger work into sub-issues.
 - **Title:** what the PR does, in the imperative (`Add check-in and no-show sweep`). It becomes the subject of the merge commit on `main`.
 - **Body:** what and why in a few lines, how you tested it, anything the reviewer should look at closely, and `Closes #<issue>`.
+- **`Closes #<issue>` is required in every PR body**, naming the sub-issue the PR implements. Only `Closes`, `Fixes` or `Resolves` link the PR to the issue; the link is what moves the card to *In review* and closes the issue on merge. `Part of #<n>` or `Refs #<n>` link nothing: use them only in addition, for the parent issue or related work. A PR that finishes only part of its issue still needs an issue of its own to close: split off a sub-issue.
 - **Draft PRs** are welcome for early feedback; mark *Ready for review* when you want the review.
 - **Contract changes** (anything in [`docs/events.md`](docs/events.md), [`contracts/`](contracts/), [`docs/api.md`](docs/api.md), or a public endpoint shape) go into their own PR labelled `contract-change`, reviewed by the owner of every affected service, and announced in the team chat.
 - **Merge with "Create a merge commit"**: the repository allows no squash or rebase merges. GitHub deletes the branch after the merge.
