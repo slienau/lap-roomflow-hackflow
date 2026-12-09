@@ -4,7 +4,7 @@
 
 The assignment's third extension: "live dashboard updates through WebSocket or Server-Sent Events". Decision and trade-offs: [ADR 0010](../adr/0010-live-updates-as-change-signals.md).
 
-Until this package is done, the dashboard only polls ([dashboard](./dashboard.md)), and none of the variables [below](#configuration) is read.
+Analytics already reads `STREAM_SIGNAL_INTERVAL` and `STREAM_HEARTBEAT_INTERVAL` and serves `/analytics/stream`. Until the gateway and dashboard parts are done, the dashboard only polls ([dashboard](./dashboard.md)), and `LIVE_UPDATES_ENABLED` and `DASHBOARD_LIVE_REFRESH_INTERVAL` are not read yet.
 
 ## How it works
 
@@ -117,10 +117,10 @@ Each variable is added to `application.yaml` or the Nginx template, to `docker-c
 
 Analytics:
 
-- [ ] `curl -N http://localhost:8000/api/analytics/stream` shows `bookings-changed` within 2 s of a `POST /api/bookings`, and `occupancy-changed` while the simulator runs.
-- [ ] Several events of one kind inside one `STREAM_SIGNAL_INTERVAL` give one signal of that kind.
-- [ ] A duplicate event sends no signal (test with `contracts/events/`).
-- [ ] A client that disconnects causes no error in event processing, and later signals still reach the other clients.
+- [x] `curl -N http://localhost:8000/api/analytics/stream` shows `bookings-changed` within 2 s of a `POST /api/bookings`, and `occupancy-changed` while the simulator runs.
+- [x] Several events of one kind inside one `STREAM_SIGNAL_INTERVAL` give one signal of that kind.
+- [x] A duplicate event sends no signal (test with `contracts/events/`).
+- [x] A client that disconnects causes no error in event processing, and later signals still reach the other clients.
 
 Gateway:
 

@@ -146,7 +146,7 @@ Only Booking changes a booking's status. Clients may only set `CANCELLED`; `CHEC
 | `DASHBOARD_REFRESH_INTERVAL` | `PT5S` | dashboard | How often the dashboard polls the API; clamped to 5 to 10 s. |
 | `OUTBOX_POLL_INTERVAL` | `PT0.5S` | catalog, booking | How often the outbox relay looks for unsent events ([ADR 0004](./adr/0004-transactional-outbox.md)). |
 | `AUTH_ENABLED` | `false` | gateway | Turns JWT checks at the gateway on or off ([ADR 0007](./adr/0007-auth-at-the-gateway.md)). Stays `false` until the [Keycloak extension](./services/keycloak.md) is done. |
-| `STREAM_SIGNAL_INTERVAL` | `PT1S` | analytics | At most one change signal per kind is sent in this interval. Read once the [live updates extension](./services/live-updates.md#configuration) is built, like the three variables below. |
+| `STREAM_SIGNAL_INTERVAL` | `PT1S` | analytics | At most one change signal per kind is sent in this interval. |
 | `STREAM_HEARTBEAT_INTERVAL` | `PT15S` | analytics | How often an open stream gets a heartbeat comment. |
-| `LIVE_UPDATES_ENABLED` | `true` | dashboard | `false` keeps the dashboard from opening the stream; it then only polls. |
+| `LIVE_UPDATES_ENABLED` | `true` | dashboard | `false` keeps the dashboard from opening the stream; it then only polls. Read once the dashboard part of the [live updates extension](./services/live-updates.md#configuration) is built, like `DASHBOARD_LIVE_REFRESH_INTERVAL`. |
 | `DASHBOARD_LIVE_REFRESH_INTERVAL` | `PT30S` | dashboard | How often the dashboard reloads everything while the stream is connected. |
