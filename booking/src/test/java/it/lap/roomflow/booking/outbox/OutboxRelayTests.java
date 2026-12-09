@@ -40,6 +40,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 class OutboxRelayTests {
 
     private static final String TOPIC = "outbox.relay.test";
+
+    private static final String EVENT_TYPE = "TEST_EVENT";
     private static final Duration TIMEOUT = Duration.ofSeconds(30);
 
     @Autowired
@@ -118,7 +120,7 @@ class OutboxRelayTests {
         for (String payload : payloads) {
             UUID eventId = UUID.randomUUID();
             // One transaction per row, like one booking change per request.
-            transactions.executeWithoutResult(status -> outbox.add(eventId, TOPIC, key, payload));
+            transactions.executeWithoutResult(status -> outbox.add(eventId, EVENT_TYPE, TOPIC, key, payload));
             eventIds.add(eventId);
         }
         return eventIds;

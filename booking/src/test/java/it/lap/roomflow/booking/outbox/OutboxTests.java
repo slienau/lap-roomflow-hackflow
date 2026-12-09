@@ -23,6 +23,8 @@ class OutboxTests {
 
     private static final String TOPIC = "outbox.test";
 
+    private static final String EVENT_TYPE = "TEST_EVENT";
+
     @Autowired
     private Outbox outbox;
 
@@ -36,7 +38,7 @@ class OutboxTests {
     void refusesToAddOutsideATransaction() {
         UUID eventId = UUID.randomUUID();
 
-        assertThatThrownBy(() -> outbox.add(eventId, TOPIC, "key", "{}"))
+        assertThatThrownBy(() -> outbox.add(eventId, EVENT_TYPE, TOPIC, "key", "{}"))
                 .isInstanceOf(IllegalTransactionStateException.class);
         assertThat(rows(eventId)).isZero();
     }
@@ -45,7 +47,7 @@ class OutboxTests {
     void storesRecordWithTheCallersTransaction() {
         UUID eventId = UUID.randomUUID();
 
-        transactions.executeWithoutResult(status -> outbox.add(eventId, TOPIC, "key", "{}"));
+        transactions.executeWithoutResult(status -> outbox.add(eventId, EVENT_TYPE, TOPIC, "key", "{}"));
 
         assertThat(rows(eventId)).isOne();
     }
@@ -55,7 +57,7 @@ class OutboxTests {
         UUID eventId = UUID.randomUUID();
 
         transactions.executeWithoutResult(status -> {
-            outbox.add(eventId, TOPIC, "key", "{}");
+            outbox.add(eventId, EVENT_TYPE, TOPIC, "key", "{}");
             status.setRollbackOnly();
         });
 

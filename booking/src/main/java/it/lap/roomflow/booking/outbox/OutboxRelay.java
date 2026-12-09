@@ -65,20 +65,21 @@ public class OutboxRelay {
     private boolean publish(OutboxMessage message) {
         try {
             // No own timeout: Kafka's delivery timeout completes the future, with the broker's answer or an error.
-            kafkaTemplate.send(message.getTopic(), message.getMessageKey(), message.getPayload()).get();
+            kafkaTemplate.send(message.getTopic(), message.getEventKey(), message.getPayload()).get();
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             log.warn("Interrupted while publishing eventId={}; it stays unsent", message.getEventId());
             return false;
         } catch (ExecutionException | RuntimeException e) {
             // Never the payload: it contains the organizer's e-mail address (docs/guidelines.md: logging).
-            log.warn("Publishing eventId={} to {} failed, retrying on the next poll: {}", message.getEventId(),
-                    message.getTopic(), NestedExceptionUtils.getMostSpecificCause(e).getMessage());
+            log.warn("Publishing {} eventId={} to {} failed, retrying on the next poll: {}", message.getEventType(),
+                    message.getEventId(), message.getTopic(),
+                    NestedExceptionUtils.getMostSpecificCause(e).getMessage());
             return false;
         }
         repository.markSent(message.getId(), Instant.now(clock));
-        log.debug("Published eventId={} to {} key={}", message.getEventId(), message.getTopic(),
-                message.getMessageKey());
+        log.debug("Published {} eventId={} to {} key={}", message.getEventType(), message.getEventId(),
+                message.getTopic(), message.getEventKey());
         return true;
     }
 }

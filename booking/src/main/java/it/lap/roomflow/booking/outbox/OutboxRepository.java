@@ -19,11 +19,12 @@ interface OutboxRepository extends JpaRepository<OutboxMessage, Long> {
      */
     @Modifying(flushAutomatically = true)
     @Query(value = """
-            INSERT INTO outbox (event_id, topic, message_key, payload, created_at)
-            VALUES (:eventId, :topic, :messageKey, :payload, :createdAt)
+            INSERT INTO outbox (event_id, event_type, topic, event_key, payload, created_at)
+            VALUES (:eventId, :eventType, :topic, :eventKey, :payload, :createdAt)
             """, nativeQuery = true)
-    void insert(@Param("eventId") UUID eventId, @Param("topic") String topic, @Param("messageKey") String messageKey,
-            @Param("payload") String payload, @Param("createdAt") Instant createdAt);
+    void insert(@Param("eventId") UUID eventId, @Param("eventType") String eventType, @Param("topic") String topic,
+            @Param("eventKey") String eventKey, @Param("payload") String payload,
+            @Param("createdAt") Instant createdAt);
 
     /** The oldest unsent rows, in the order they were inserted. Served by {@code outbox_unsent_idx}. */
     List<OutboxMessage> findBySentAtIsNullOrderByIdAsc(Limit limit);

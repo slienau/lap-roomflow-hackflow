@@ -82,6 +82,8 @@ class BookingEventsTests extends BookingApiTestSupport {
         List<String> events = outboxPayloads(roomId);
         assertThat(events).extracting(BookingEventsTests::eventType)
                 .containsExactly("BOOKING_CREATED", "BOOKING_CANCELLED");
+        // The event_type column repeats the payload's eventType.
+        assertThat(outboxEventTypes(roomId)).containsExactly("BOOKING_CREATED", "BOOKING_CANCELLED");
         assertThat((String) JsonPath.read(events.getLast(), "$.reason")).isEqualTo("USER");
         assertThat((String) JsonPath.read(events.getLast(), "$.booking.status")).isEqualTo("CANCELLED");
     }
@@ -179,7 +181,14 @@ class BookingEventsTests extends BookingApiTestSupport {
     }
 
     private List<String> outboxPayloads(UUID roomId) {
-        return jdbc.sql("SELECT payload FROM outbox WHERE topic = ? AND message_key = ? ORDER BY id")
+        return jdbc.sql("SELECT payload FROM outbox WHERE topic = ? AND event_key = ? ORDER BY id")
+                .params(BookingEvents.TOPIC, roomId.toString())
+                .query(String.class)
+                .list();
+    }
+
+    private List<String> outboxEventTypes(UUID roomId) {
+        return jdbc.sql("SELECT event_type FROM outbox WHERE topic = ? AND event_key = ? ORDER BY id")
                 .params(BookingEvents.TOPIC, roomId.toString())
                 .query(String.class)
                 .list();

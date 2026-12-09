@@ -37,6 +37,7 @@ public class BookingEvents {
         BookingEvent event = new BookingEvent(UUID.randomUUID(), type, booking.getUpdatedAt(),
                 BookingEvent.Snapshot.of(booking), reason);
         // Key = roomId: all events of a room land in one partition, in order (docs/events.md#producer-rules).
-        outbox.add(event.eventId(), TOPIC, booking.getRoomId().toString(), jsonMapper.writeValueAsString(event));
+        outbox.add(event.eventId(), type.name(), TOPIC, booking.getRoomId().toString(),
+                jsonMapper.writeValueAsString(event));
     }
 }

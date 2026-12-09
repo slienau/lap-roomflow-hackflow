@@ -40,7 +40,7 @@ Business rules (409, see [`api.md`](../api.md) for codes):
 - `room_replica(id, building_id, name, capacity, type, deleted boolean, updated_at)`: written only by the `catalog.rooms` consumer.
 - `room_last_reading(room_id, reading_at)`: timestamp of the latest processed reading per room, written only by the `sensors.occupancy` consumer. No foreign key to `room_replica` (no order across topics).
 - `processed_event(event_id, processed_at)`: see [`events.md`](../events.md#consumer-rules).
-- `outbox(id, event_id, topic, message_key, payload, created_at, sent_at)`: the transactional outbox ([ADR 0004](../adr/0004-transactional-outbox.md)). `id` is an identity column and gives the publishing order; `payload` is the event's JSON text (`text`, sent unchanged, [ADR 0009](../adr/0009-events-as-json-strings.md)); `sent_at` is null until the broker acknowledged the record. A partial index covers the unsent rows. Sent rows are kept; nothing deletes them.
+- `outbox(id, event_id, event_type, topic, event_key, payload, created_at, sent_at)`: the transactional outbox ([ADR 0004](../adr/0004-transactional-outbox.md)). `id` is an identity column and gives the publishing order; `payload` is the event's JSON text (`text`, sent unchanged, [ADR 0009](../adr/0009-events-as-json-strings.md)); `sent_at` is null until the broker acknowledged the record. A partial index covers the unsent rows. Sent rows are kept; nothing deletes them.
 
 Persistence: Spring Data JPA, schema by Flyway. Status changes and the overlap lock use explicit queries (`@Modifying` conditional `UPDATE`, `SELECT … FOR UPDATE`).
 

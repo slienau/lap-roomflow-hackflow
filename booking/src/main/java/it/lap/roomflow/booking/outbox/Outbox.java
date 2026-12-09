@@ -27,12 +27,12 @@ public class Outbox {
     }
 
     /**
-     * Stores a record for {@code topic}. Rows get their id, and so their publishing order, when inserted. Callers
+     * Stores a record for {@code topic}; {@code eventType} is the name of its event type, e.g. {@code BOOKING_CREATED}. Rows get their id, and so their publishing order, when inserted. Callers
      * insert after the statement that locks the changed entity, so two records about one entity get ids in commit
      * order (docs/services/booking.md#events).
      */
     @Transactional(propagation = Propagation.MANDATORY)
-    public void add(UUID eventId, String topic, String key, String payload) {
-        repository.insert(eventId, topic, key, payload, Instant.now(clock));
+    public void add(UUID eventId, String eventType, String topic, String eventKey, String payload) {
+        repository.insert(eventId, eventType, topic, eventKey, payload, Instant.now(clock));
     }
 }

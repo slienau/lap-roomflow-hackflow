@@ -20,9 +20,11 @@ class OutboxMessage {
 
     private UUID eventId;
 
+    private String eventType;
+
     private String topic;
 
-    private String messageKey;
+    private String eventKey;
 
     private String payload;
 
@@ -41,12 +43,16 @@ class OutboxMessage {
         return eventId;
     }
 
+    String getEventType() {
+        return eventType;
+    }
+
     String getTopic() {
         return topic;
     }
 
-    String getMessageKey() {
-        return messageKey;
+    String getEventKey() {
+        return eventKey;
     }
 
     String getPayload() {

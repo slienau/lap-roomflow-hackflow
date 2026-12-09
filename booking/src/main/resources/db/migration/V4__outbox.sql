@@ -5,8 +5,9 @@
 CREATE TABLE outbox (
     id          bigint       GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     event_id    uuid         NOT NULL UNIQUE,
+    event_type  varchar(50)  NOT NULL,
     topic       varchar(255) NOT NULL,
-    message_key varchar(255) NOT NULL,
+    event_key   varchar(255) NOT NULL,
     payload     text         NOT NULL,
     created_at  timestamptz  NOT NULL,
     -- null = not yet acknowledged by the broker
