@@ -128,6 +128,7 @@ services:
       DB_USER: catalog
       DB_PASSWORD: ${CATALOG_DB_PASSWORD:-catalog}
       KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:-broker:9092}
+      OUTBOX_POLL_INTERVAL: ${OUTBOX_POLL_INTERVAL:-PT0.5S}
     depends_on:
       catalog-db:
         condition: service_healthy
