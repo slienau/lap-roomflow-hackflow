@@ -90,7 +90,7 @@ The full workflow (issues, branches, commits, PRs, merging) is in [CONTRIBUTING.
 | Keycloak eats a day (issuer/hostname, healthchecks) | Moved to the extensions package after M2; `AUTH_ENABLED=false` by default; known gotchas in [keycloak](./services/keycloak.md). |
 | Spring Boot 4 APIs differ from what people (and Claude) remember | Check Spring Kafka, Gateway and Boot APIs through Context7 ([ADR 0002](./adr/0002-spring-boot-for-all-services.md)). |
 | 15-minute check-in window breaks the 5-minute demo | `CHECKIN_WINDOW=PT1M` for the demo; `[attend]`/`[no-show]` title hints. |
-| Empty charts in the demo | Demo-history stretch decided at M2, or create bookings early on demo day. |
+| Empty charts in the demo | Demo-history stretch: no-go at M2 ([simulator](./services/simulator.md#stretch-demo-history)). Create bookings early on demo day. |
 | Five Claude sessions produce five styles | Root `CLAUDE.md`, shared docs, project skills from the first reference implementation. |
 | Rate limits / one person's Claude account blocked | Everyone uses their own account; keep sessions focused, `/clear` between tasks. |
 
@@ -109,5 +109,5 @@ Settled on day 1 (2026-12-08) and written into the linked docs.
 9. Keycloak and Notification are an extensions package that starts after M2; until then `AUTH_ENABLED` defaults to `false` and their containers are not in compose.
 10. Every service runs as exactly one instance ([architecture](./architecture.md#cross-cutting-conventions)).
 11. The demo script retries `400 UNKNOWN_ROOM` for up to 5 s after creating a room ([dashboard](./services/dashboard.md#demo-script)).
-12. Demo history: decided at M2 ([simulator](./services/simulator.md#stretch-demo-history)).
+12. Demo history: no-go at M2; bookings are created early on demo day instead ([simulator](./services/simulator.md#stretch-demo-history)).
 13. Work is tracked in GitHub Issues with a project board ([above](#tracking-work-with-github-issues)).
