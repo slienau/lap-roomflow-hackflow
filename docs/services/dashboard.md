@@ -46,6 +46,15 @@ When the [Keycloak extension](./keycloak.md) is enabled, all `GET` endpoints sta
 
 A Bruno collection with the same requests is optional.
 
+Running it (decided in #36):
+
+- Start the stack with `CHECKIN_WINDOW=PT1M docker compose up --build -d --wait`, then run `demo/demo.sh`. It pauses for Enter between steps; `--no-pause` runs straight through (rehearsals, `/roomflow-review --handin`). `GATEWAY` (default `http://localhost:8000`) and `DASHBOARD` (default `http://localhost:8080`) override the addresses.
+- Every step checks its own result and the script stops at the first one that is not green, with exit code 1. Lines starting with `LOOK` say what to show on the dashboard.
+- Step 1 checks that the gateway answers and the services are healthy, and that booking-service runs with a check-in window of at most 2 minutes (read from its container), because step 4 would otherwise take 15 minutes.
+- Each run creates its own building (`Demo Hall <HHMMSS>`), so it can run again on the same stack without a clean start. Step 2 creates room `D-101`; step 4 adds `D-102` for the `[no-show]` booking, because both step 4 bookings start at the same time.
+- Step 5 counts the bookings created in the demo building through `GET /api/analytics/bookings-per-day?buildingId=` before the stop and after the start, so it passes only when analytics has caught up on exactly the bookings the script created.
+- Step 6 waits up to 30 s for both future bookings of `D-101` to be `CANCELLED`; the checked-in `[attend]` booking keeps its status, as [booking](./booking.md) specifies.
+
 ## Acceptance criteria
 
 - [x] All five elements render with live data and refresh without page reload.
