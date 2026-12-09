@@ -11,7 +11,15 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
+import org.apache.kafka.clients.admin.AdminClient;
+import org.apache.kafka.clients.admin.AdminClientConfig;
+import org.apache.kafka.clients.consumer.OffsetAndMetadata;
+import org.apache.kafka.clients.producer.RecordMetadata;
+import org.apache.kafka.common.TopicPartition;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -28,6 +36,7 @@ import org.springframework.kafka.listener.MessageListenerContainer;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
+import org.testcontainers.kafka.KafkaContainer;
 
 @Import({ TestcontainersConfiguration.class, CatchUpAfterDowntimeTests.FixedClockConfig.class })
 @SpringBootTest(properties = {
@@ -60,6 +69,9 @@ class CatchUpAfterDowntimeTests {
     @Autowired
     private KafkaListenerEndpointRegistry kafkaListenerEndpointRegistry;
 
+    @Autowired
+    private KafkaContainer kafkaContainer;
+
     private MockMvc mockMvc;
 
     @BeforeEach
@@ -83,17 +95,31 @@ class CatchUpAfterDowntimeTests {
         UUID buildingId = UUID.randomUUID();
         UUID roomId = UUID.randomUUID();
 
-        // 1. Pre-downtime: publish room + first booking while consumers are active
-        kafkaTemplate.send("catalog.rooms", roomId.toString(), roomCreatedJson(roomId, buildingId));
-        kafkaTemplate.send("bookings.events", roomId.toString(),
-                bookingCreatedJson(roomId, "2026-04-17T06:30:00Z", "2026-04-17T07:00:00Z", "2026-04-17T08:00:00Z"));
+        // 1. Pre-downtime: publish room + first booking + empty sensor reading while consumers are active
+        RecordMetadata roomMeta = kafkaTemplate
+                .send("catalog.rooms", roomId.toString(), roomCreatedJson(roomId, buildingId))
+                .get(10, TimeUnit.SECONDS)
+                .getRecordMetadata();
+        RecordMetadata bookingMeta = kafkaTemplate
+                .send("bookings.events", roomId.toString(),
+                        bookingCreatedJson(roomId, "2026-04-17T06:30:00Z", "2026-04-17T07:00:00Z", "2026-04-17T08:00:00Z"))
+                .get(10, TimeUnit.SECONDS)
+                .getRecordMetadata();
+        RecordMetadata sensorMeta = kafkaTemplate
+                .send("sensors.occupancy", roomId.toString(),
+                        sensorReadingJson(roomId, "2026-04-17T09:59:50Z", 0))
+                .get(10, TimeUnit.SECONDS)
+                .getRecordMetadata();
 
-        await().atMost(Duration.ofSeconds(15)).untilAsserted(() ->
-                mockMvc.perform(get("/analytics/kpis").param("buildingId", buildingId.toString()))
-                        .andExpect(status().isOk())
-                        .andExpect(jsonPath("$.rooms").value(1))
-                        .andExpect(jsonPath("$.bookingsToday").value(1))
-                        .andExpect(jsonPath("$.roomsOccupiedNow").value(0)));
+        await().atMost(Duration.ofSeconds(15)).untilAsserted(() -> {
+            mockMvc.perform(get("/analytics/kpis").param("buildingId", buildingId.toString()))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.rooms").value(1))
+                    .andExpect(jsonPath("$.bookingsToday").value(1))
+                    .andExpect(jsonPath("$.roomsOccupiedNow").value(0));
+            assertThat(jdbc.sql("SELECT COUNT(*) FROM processed_event").query(Long.class).single())
+                    .isEqualTo(3);
+        });
 
         // 2. Simulate analytics downtime by stopping all Kafka listener containers
         kafkaListenerEndpointRegistry.stop();
@@ -103,17 +129,38 @@ class CatchUpAfterDowntimeTests {
 
         // 3. Publish 2 new bookings + 1 fresh sensor reading while analytics is down
         kafkaTemplate.send("bookings.events", roomId.toString(),
-                bookingCreatedJson(roomId, "2026-04-17T08:00:00Z", "2026-04-17T08:00:00Z", "2026-04-17T09:00:00Z"));
+                bookingCreatedJson(roomId, "2026-04-17T08:00:00Z", "2026-04-17T08:00:00Z", "2026-04-17T09:00:00Z"))
+                .get(10, TimeUnit.SECONDS);
         kafkaTemplate.send("bookings.events", roomId.toString(),
-                bookingCreatedJson(roomId, "2026-04-17T08:30:00Z", "2026-04-17T09:00:00Z", "2026-04-17T10:00:00Z"));
+                bookingCreatedJson(roomId, "2026-04-17T08:30:00Z", "2026-04-17T09:00:00Z", "2026-04-17T10:00:00Z"))
+                .get(10, TimeUnit.SECONDS);
         kafkaTemplate.send("sensors.occupancy", roomId.toString(),
-                sensorReadingJson(roomId, "2026-04-17T09:59:55Z", 6));
+                sensorReadingJson(roomId, "2026-04-17T09:59:55Z", 6))
+                .get(10, TimeUnit.SECONDS);
 
-        // Verify nothing was consumed while stopped
-        mockMvc.perform(get("/analytics/kpis").param("buildingId", buildingId.toString()))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.bookingsToday").value(1))
-                .andExpect(jsonPath("$.roomsOccupiedNow").value(0));
+        // Verify nothing is consumed across a sustained window while listeners remain stopped
+        await().during(Duration.ofSeconds(2)).atMost(Duration.ofSeconds(3)).untilAsserted(() ->
+                mockMvc.perform(get("/analytics/kpis").param("buildingId", buildingId.toString()))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.bookingsToday").value(1))
+                        .andExpect(jsonPath("$.roomsOccupiedNow").value(0)));
+
+        // Verify pre-downtime offsets are actually committed for all 3 topics before restarting
+        try (AdminClient admin = AdminClient.create(Map.of(
+                AdminClientConfig.BOOTSTRAP_SERVERS_CONFIG, kafkaContainer.getBootstrapServers()))) {
+            Map<TopicPartition, OffsetAndMetadata> committedOffsets = admin
+                    .listConsumerGroupOffsets("analytics-service")
+                    .partitionsToOffsetAndMetadata()
+                    .get(10, TimeUnit.SECONDS);
+            for (RecordMetadata meta : List.of(roomMeta, bookingMeta, sensorMeta)) {
+                TopicPartition tp = new TopicPartition(meta.topic(), meta.partition());
+                OffsetAndMetadata committed = committedOffsets.get(tp);
+                assertThat(committed)
+                        .as("Committed offset for %s", tp)
+                        .isNotNull();
+                assertThat(committed.offset()).isEqualTo(meta.offset() + 1);
+            }
+        }
 
         // 4. Restart consumers and verify automatic catch-up from committed offsets
         kafkaListenerEndpointRegistry.start();
@@ -147,7 +194,7 @@ class CatchUpAfterDowntimeTests {
         long processedCount = jdbc.sql("SELECT COUNT(*) FROM processed_event")
                 .query(Long.class)
                 .single();
-        assertThat(processedCount).isEqualTo(5);
+        assertThat(processedCount).isEqualTo(6);
     }
 
     private static String roomCreatedJson(UUID roomId, UUID buildingId) {
