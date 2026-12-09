@@ -6,8 +6,37 @@ export function formatTime(date: Date, timeZone: string): string {
 /** Greeting for the time of day in the campus time zone. */
 export function greeting(date: Date, timeZone: string): string {
   const hour = Number(new Intl.DateTimeFormat('en-GB', { timeZone, hour: 'numeric', hourCycle: 'h23' }).format(date))
-  if (hour < 12) {
+  // The small hours still belong to the evening before.
+  if (hour >= 5 && hour < 12) {
     return 'Good Morning'
   }
-  return hour < 18 ? 'Good Afternoon' : 'Good Evening'
+  return hour >= 12 && hour < 18 ? 'Good Afternoon' : 'Good Evening'
+}
+
+/** A fraction 0.0–1.0 as a whole percentage such as '13 %'; '–' when there is no value. */
+export function formatPercent(fraction: number | null): string {
+  return fraction === null ? '–' : `${Math.round(fraction * 100)} %`
+}
+
+/** Formats [startIso, endIso) in the campus time zone, omitting today's date when both instants fall on today. */
+export function formatBookingWindow(startIso: string, endIso: string, timeZone: string, now = new Date()): string {
+  const start = new Date(startIso)
+  const end = new Date(endIso)
+  const dateFmt = new Intl.DateTimeFormat('en-GB', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' })
+  const shortDateFmt = new Intl.DateTimeFormat('en-GB', { timeZone, day: 'numeric', month: 'short' })
+  const hmFmt = new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+
+  const todayKey = dateFmt.format(now)
+  const startKey = dateFmt.format(start)
+  const endKey = dateFmt.format(end)
+  const startHm = hmFmt.format(start)
+  const endHm = hmFmt.format(end)
+
+  if (startKey === todayKey && endKey === todayKey) {
+    return `${startHm}–${endHm}`
+  }
+  if (startKey === endKey) {
+    return `${shortDateFmt.format(start)}, ${startHm}–${endHm}`
+  }
+  return `${shortDateFmt.format(start)} ${startHm}–${shortDateFmt.format(end)} ${endHm}`
 }

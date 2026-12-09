@@ -1,0 +1,14 @@
+[
+  {"roomId": "00000000-0000-4000-a000-000000000101", "roomName": "A-101 Lecture Hall", "buildingId": "00000000-0000-4000-a000-0000000000b1", "capacity": 120, "peopleCount": 104, "occupancyRatio": 0.867, "readingAt": "2026-12-09T09:00:00Z"},
+  {"roomId": "00000000-0000-4000-a000-000000000102", "roomName": "A-102 Lecture Hall", "buildingId": "00000000-0000-4000-a000-0000000000b1", "capacity": 80, "peopleCount": 30, "occupancyRatio": 0.375, "readingAt": "2026-12-09T09:00:00Z"},
+  {"roomId": "00000000-0000-4000-a000-000000000103", "roomName": "B-101 Computer Lab", "buildingId": "00000000-0000-4000-a000-0000000000b2", "capacity": 30, "peopleCount": 28, "occupancyRatio": 0.933, "readingAt": "2026-12-09T09:00:00Z"},
+  {"roomId": "00000000-0000-4000-a000-000000000104", "roomName": "B-102 Electronics Lab", "buildingId": "00000000-0000-4000-a000-0000000000b2", "capacity": 24, "peopleCount": 0, "occupancyRatio": 0.0, "readingAt": "2026-12-09T09:00:00Z"},
+  {"roomId": "00000000-0000-4000-a000-000000000105", "roomName": "B-103 Chemistry Lab", "buildingId": "00000000-0000-4000-a000-0000000000b2", "capacity": 20, "peopleCount": 13, "occupancyRatio": 0.65, "readingAt": "2026-12-09T09:00:00Z"},
+  {"roomId": "00000000-0000-4000-a000-000000000106", "roomName": "B-104 Robotics Lab", "buildingId": "00000000-0000-4000-a000-0000000000b2", "capacity": 25, "peopleCount": 0, "occupancyRatio": 0.0, "readingAt": "2026-12-09T09:00:00Z"},
+  {"roomId": "00000000-0000-4000-a000-000000000107", "roomName": "A-201 Meeting Room", "buildingId": "00000000-0000-4000-a000-0000000000b1", "capacity": 4, "peopleCount": 0, "occupancyRatio": 0.0, "readingAt": "2026-12-09T09:00:00Z"},
+  {"roomId": "00000000-0000-4000-a000-000000000108", "roomName": "A-202 Meeting Room", "buildingId": "00000000-0000-4000-a000-0000000000b1", "capacity": 6, "peopleCount": 5, "occupancyRatio": 0.833, "readingAt": "2026-12-09T09:00:00Z"},
+  {"roomId": "00000000-0000-4000-a000-000000000109", "roomName": "A-203 Seminar Room", "buildingId": "00000000-0000-4000-a000-0000000000b1", "capacity": 12, "peopleCount": 3, "occupancyRatio": 0.25, "readingAt": "2026-12-09T09:00:00Z"},
+  {"roomId": "00000000-0000-4000-a000-000000000110", "roomName": "B-201 Meeting Room", "buildingId": "00000000-0000-4000-a000-0000000000b2", "capacity": 8, "peopleCount": 0, "occupancyRatio": 0.0, "readingAt": "2026-12-09T09:00:00Z"},
+  {"roomId": "00000000-0000-4000-a000-000000000111", "roomName": "B-202 Meeting Room", "buildingId": "00000000-0000-4000-a000-0000000000b2", "capacity": 10, "peopleCount": 0, "occupancyRatio": 0.0, "readingAt": "2026-12-09T09:00:00Z"},
+  {"roomId": "00000000-0000-4000-a000-000000000112", "roomName": "B-203 Focus Room", "buildingId": "00000000-0000-4000-a000-0000000000b2", "capacity": 4, "peopleCount": 4, "occupancyRatio": 1.0, "readingAt": "2026-12-09T09:00:00Z"}
+]

@@ -21,9 +21,9 @@ On every start the simulator **seeks both topics to the beginning** and rebuilds
 ## Reading rules (per room, per tick)
 
 1. Deleted rooms get no readings.
-2. **No booking in progress** (no `CONFIRMED`/`CHECKED_IN` booking covering now): `peopleCount = 0`, except a small chance (≈ 3 %) of 1–2 people passing through.
-3. **Booking in progress:** decide once per booking, deterministically from its id, whether it is a no-show (`NO_SHOW_PROBABILITY`).
-   - No-show: `0` for the whole booking.
+2. **No booking in progress** (no `CONFIRMED`/`CHECKED_IN` booking covering now): `peopleCount = 0`, except a small chance (≈ 3 %) of 1–2 people passing through. Inside the slot of a `NO_SHOW` booking it is always `0` (see 3).
+3. **Booking in progress:** decide once per booking, deterministically from its id, whether it is a no-show (`NO_SHOW_PROBABILITY`). A booking that is already `CHECKED_IN` always attends, even if `NO_SHOW_PROBABILITY` changed since.
+   - No-show: `0` for the whole booking. Once booking has set it `NO_SHOW` (also by its grace fallback), its slot reads `0` whatever the seed or the title says, instead of passers-by, unless another booking covers now: a `NO_SHOW` booking no longer blocks the room, so a booking made into its slot follows its own rule.
    - Attended: the first reading at or after `start` is ≥ 1, so check-in happens well inside the window; afterwards `round(expectedAttendees × uniform(0.7, 1.0))`, capped at room capacity, varying slightly between ticks.
 4. **Demo override:** a booking title containing `[no-show]` is always a no-show; `[attend]` always attends. This makes demo step 4 deterministic.
 
@@ -31,13 +31,17 @@ Each live reading has a fresh `eventId`, `timestamp = now`, key = `roomId` ([`ev
 
 ## Configuration
 
-`SIMULATOR_INTERVAL` (default `PT5S`), `NO_SHOW_PROBABILITY` (default `0.2`), Kafka settings.
+`SIMULATOR_INTERVAL` (default `PT5S`), `NO_SHOW_PROBABILITY` (default `0.2`), Kafka settings. `NO_SHOW_PROBABILITY` must be between 0 and 1; any other value stops the simulator at startup.
 
 ## Stretch: demo history
 
 Empty 7- and 14-day charts make a weak demo. Option, decided at M2 and only if the required demo runs end to end: Booking seeds a few days of past bookings, and the simulator backfills matching historical readings with past timestamps once at first start.
 
-**Decision:** open, taken at M2 ([#31](https://github.com/slienau/lap-roomflow-hackflow/issues/31)). Go only if all three hold: `demo/demo.sh` runs all 6 steps green; the booking owner has time for the seed; and on a fresh `docker compose up`, **booking and analytics** both catch up with the historical readings within 1 minute, measured by running demo step 4 right after `up`. Otherwise the fallback from [PLAN.md](../PLAN.md) applies: create bookings early on demo day.
+**Decision: no-go**, taken at M2 on 2026-12-09 ([#31](https://github.com/slienau/lap-roomflow-hackflow/issues/31)). The fallback from [PLAN.md](../PLAN.md) applies: create bookings early on demo day. After the last `docker compose down -v` before the demo, with `CHECKIN_WINDOW=PT1M`, book a few `[attend]` bookings and one `[no-show]` booking in **seed rooms** (not rooms the demo deletes), each a few minutes long and all ending before the demo starts. Then the KPI tiles (no-show rate, utilisation) and the booked-vs-used and top-rooms charts show plausible values, though only for today; the 7- and 14-day charts have no earlier days. Running `demo/demo.sh` instead is not enough: its step 6 deletes the room of its only checked-in booking, so the no-show rate would start at 100 %.
+
+Of the three go criteria only the first held: `demo/demo.sh` ran all 6 steps green twice in a row on the real stack, on the branch of [PR #107](https://github.com/slienau/lap-roomflow-hackflow/pull/107) ([#36](https://github.com/slienau/lap-roomflow-hackflow/issues/36)). Nobody had time set aside for the booking seed, and the catch-up criterion could only be measured after building the seed and the backfill: about a day of work before the code freeze, with the risk the section below describes for demo step 4. The design below stays as a record in case it is picked up as an extension.
+
+The go criteria were: `demo/demo.sh` runs all 6 steps green; the booking owner has time for the seed; and on a fresh `docker compose up`, **booking and analytics** both catch up with the historical readings within 1 minute, measured by running demo step 4 right after `up`.
 
 What each chart needs ([analytics.md](./analytics.md#computation-rules)):
 

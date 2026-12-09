@@ -1,0 +1,14 @@
+[
+  {"id": "00000000-0000-4000-a000-000000000101", "buildingId": "00000000-0000-4000-a000-0000000000b1", "name": "A-101 Lecture Hall", "capacity": 120, "type": "LECTURE", "equipment": ["projector", "microphone"]},
+  {"id": "00000000-0000-4000-a000-000000000102", "buildingId": "00000000-0000-4000-a000-0000000000b1", "name": "A-102 Lecture Hall", "capacity": 80, "type": "LECTURE", "equipment": ["projector"]},
+  {"id": "00000000-0000-4000-a000-000000000103", "buildingId": "00000000-0000-4000-a000-0000000000b2", "name": "B-101 Computer Lab", "capacity": 30, "type": "LAB", "equipment": ["workstations", "projector"]},
+  {"id": "00000000-0000-4000-a000-000000000104", "buildingId": "00000000-0000-4000-a000-0000000000b2", "name": "B-102 Electronics Lab", "capacity": 24, "type": "LAB", "equipment": ["oscilloscopes"]},
+  {"id": "00000000-0000-4000-a000-000000000105", "buildingId": "00000000-0000-4000-a000-0000000000b2", "name": "B-103 Chemistry Lab", "capacity": 20, "type": "LAB", "equipment": ["fume-hood"]},
+  {"id": "00000000-0000-4000-a000-000000000106", "buildingId": "00000000-0000-4000-a000-0000000000b2", "name": "B-104 Robotics Lab", "capacity": 25, "type": "LAB", "equipment": ["workstations"]},
+  {"id": "00000000-0000-4000-a000-000000000107", "buildingId": "00000000-0000-4000-a000-0000000000b1", "name": "A-201 Meeting Room", "capacity": 4, "type": "MEETING", "equipment": ["screen"]},
+  {"id": "00000000-0000-4000-a000-000000000108", "buildingId": "00000000-0000-4000-a000-0000000000b1", "name": "A-202 Meeting Room", "capacity": 6, "type": "MEETING", "equipment": ["whiteboard", "screen"]},
+  {"id": "00000000-0000-4000-a000-000000000109", "buildingId": "00000000-0000-4000-a000-0000000000b1", "name": "A-203 Seminar Room", "capacity": 12, "type": "SEMINAR", "equipment": ["projector", "whiteboard"]},
+  {"id": "00000000-0000-4000-a000-000000000110", "buildingId": "00000000-0000-4000-a000-0000000000b2", "name": "B-201 Meeting Room", "capacity": 8, "type": "MEETING", "equipment": ["screen"]},
+  {"id": "00000000-0000-4000-a000-000000000111", "buildingId": "00000000-0000-4000-a000-0000000000b2", "name": "B-202 Meeting Room", "capacity": 10, "type": "MEETING", "equipment": ["whiteboard"]},
+  {"id": "00000000-0000-4000-a000-000000000112", "buildingId": "00000000-0000-4000-a000-0000000000b2", "name": "B-203 Focus Room", "capacity": 4, "type": "MEETING", "equipment": []}
+]

@@ -61,8 +61,8 @@ Set by the walking skeleton ([ADR 0002](../adr/0002-spring-boot-for-all-services
 | springdoc-openapi | 3.2.1 |
 | ArchUnit (`archunit-junit6`, test) | 1.5.1 |
 | Maven / wrapper | 3.10.2 / 3.3.4 (`only-script`) |
-| Dashboard npm packages | `vite` 8.4.2, `typescript` 7.0.2, `@fontsource-variable/inter` 5.3.1 (the Inter typeface, bundled so the page loads no font from outside) |
-| Images | `apache/kafka:4.4.0`, `postgres:18.7-alpine`, `kafbat/kafka-ui:v1.5.1`, `eclipse-temurin:21.0.13_9-jdk` (build), `eclipse-temurin:21.0.13_9-jre-alpine` (runtime), `node:26.14.0-alpine`, `nginx:1.30.8-alpine` |
+| Dashboard npm packages | `vite` 8.4.2, `typescript` 7.0.2, `@fontsource-variable/inter` 5.3.1 (the Inter typeface, bundled so the page loads no font from outside), `chart.js` 4.6.3 (line and bar charts) |
+| Images | `apache/kafka:4.4.0`, `postgres:18.7-alpine`, `kafbat/kafka-ui:v1.5.1`, `mailhog/mailhog:v1.0.1`, `eclipse-temurin:21.0.13_9-jdk` (build), `eclipse-temurin:21.0.13_9-jre-alpine` (runtime), `node:26.14.0-alpine`, `nginx:1.30.8-alpine` |
 
 Testcontainers uses the same image tags as compose.
 
@@ -80,12 +80,14 @@ Part of the walking skeleton. A GitHub Actions workflow runs on every PR and on 
 - `npm ci && npm run build` for the dashboard;
 - `docker compose config` to validate the compose file.
 
-A second workflow, `.github/workflows/roomflow-review.yml` (check **Roomflow review**), runs the `/roomflow-review` project skill with `anthropics/claude-code-action` on every non-draft PR: when it is opened, reopened or marked ready for review, and on every push to it. One run takes several minutes on Opus at high effort and is billed to the plan behind the secret, so a push while a review runs cancels that run, and PRs that still change a lot stay drafts. A failed run is repeated with *Re-run jobs* on the PR's latest run in the Actions tab. Pushes to a draft PR show the check as skipped. It posts its findings as one comment-only review as `github-actions[bot]` and turns red only on tier-1 findings ([code-review.md](../code-review.md#the-flow)).
+A second workflow, `.github/workflows/roomflow-review.yml` (check **Roomflow review**), runs the `/roomflow-review` project skill with `anthropics/claude-code-action` on every non-draft PR: when it is opened, reopened or marked ready for review, and on every push to it. One run takes several minutes on Opus at high effort and is billed to the plan behind the secret, so a push while a review runs cancels that run, and PRs that still change a lot stay drafts. A failed run is repeated with *Re-run jobs* on the PR's latest run in the Actions tab. On a draft PR the job passes after its first step, without a review. It posts its findings as one comment-only review as `github-actions[bot]`. It turns red on tier-1 findings and when it can't review the PR: a fork or Dependabot PR, no secret, or no result file from the skill ([code-review.md](../code-review.md#the-flow)).
 
-- **Secret:** `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`, billed to that person's Claude plan) or `ANTHROPIC_API_KEY`; without one the check fails with a message saying so. PRs from forks and from Dependabot never receive secrets, so the job is skipped for them.
+- **Secret:** `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`, billed to that person's Claude plan) or `ANTHROPIC_API_KEY`; without one the check fails with a message saying so. PRs from forks and from Dependabot never receive secrets, so they can't be reviewed: the check fails with a message saying so. It is not skipped, because a skipped job counts as passed for a required check. Push such a branch to this repository, or let the admin merge it with a bypass.
 - **Skill version:** `claude-code-action` replaces `.claude/` with the base branch's copy before it runs, so a PR is always reviewed by the skill as it is on `main`; a PR that changes the skill sees its own version only after the merge.
 
-It is deliberately **not** a required check: its result depends on a model run and on one plan's usage limit, and a failure would block every merge until the admin intervenes. The human approval the ruleset requires is the gate.
+It is a **required check** (decided 2026-12-09; it replaces the human approval the ruleset required before): a PR merges only when the check is green and every review conversation is resolved. Its result depends on a model run and on one plan's usage limit, so a run can fail without a finding and block the merge. Re-run it first; if it keeps failing, the admin merges with the ruleset's bypass. On a draft PR the check passes without a review, which is harmless: a draft can't be merged, and marking it ready starts the review. The job reads the draft state live from GitHub in its first step and has no job-level `if`: a skipped job counts as passed, and a re-run reuses the event payload of its first attempt, so re-running a run that started on a draft would otherwise be skipped again and replace a red result on the same commit.
+
+A PR's workflows run from the PR itself (only `.claude/` comes from `main`), so a PR can change its own required checks. The ruleset can't prevent that; a PR that touches the review gate therefore needs a human review ([code-review.md](../code-review.md#prs-that-still-need-a-human-review)).
 
 ### Architecture checks
 
@@ -98,14 +100,14 @@ Every Spring service has an `ArchitectureTest` ([ArchUnit](https://www.archunit.
 | No `@Autowired` fields: constructor injection only | all |
 | A class with a `@KafkaListener` does not use a Spring Data repository, `JdbcClient`, `JdbcTemplate`/`NamedParameterJdbcTemplate` or `EntityManager` directly; it calls a service | catalog, booking, analytics, simulator |
 
-When a rule fails, the test output names the class, the rule and the doc it comes from. Fix the code; change a rule only in a PR to this section, reviewed by P5.
+When a rule fails, the test output names the class, the rule and the doc it comes from. Fix the code; change a rule only in a PR to this section, reviewed by P5 ([code-review.md](../code-review.md#prs-that-still-need-a-human-review)).
 
-Once the workflow is on `main`, `main` is protected: changes only through a PR with one approving review and green CI, no direct pushes.
+Once the workflow is on `main`, `main` is protected: changes only through a PR with green checks and resolved review conversations, no direct pushes.
 
-This is the repository ruleset **Protect main** (Settings → Rules → Rulesets), applying to the default branch with no bypass, admins included:
+This is the repository ruleset **Protect main** (Settings → Rules → Rulesets), applying to the default branch. The repository admin role can bypass it on a pull request (merge although a rule is not met), not with a direct push; nobody else can bypass it:
 
-- pull request required, 1 approval from someone other than the author (GitHub does not count an author's own review, and nobody can bypass, so the admin's PRs need a teammate too); stale approvals are not dismissed on new pushes; the Copilot-only setting "extra approval for unattributed changes" is on, so a PR with unattributed Copilot-generated changes needs a second approval;
-- required checks, from GitHub Actions: `Maven verify (all services)`, `Dashboard build`, `Compose config` (the job `name`s in `.github/workflows/ci.yml`);
+- pull request required, 0 approvals; every review conversation must be resolved before merging (inline comments of the **Roomflow review** and of humans alike); the Copilot-only setting "extra approval for unattributed changes" is on but has no effect with 0 approvals;
+- required checks, from GitHub Actions: `Maven verify (all services)`, `Dashboard build`, `Compose config` (the job `name`s in `.github/workflows/ci.yml`) and `Roomflow review` (the job `name` in `.github/workflows/roomflow-review.yml`);
 - the branch need not be up to date with `main` before merging;
 - no force pushes, no deletion.
 
@@ -120,9 +122,11 @@ This is the repository ruleset **Protect main** (Settings → Rules → Rulesets
 - **Checkout:** warns if `.env` exists or the working tree has uncommitted changes, because then the run does not test what a fresh clone gets.
 - **Clean start**, twice by default: `docker compose down -v`, `docker compose up --build -d`, then every long-running service must become healthy (or running, if it has no healthcheck) and `kafka-init` must exit 0. `--fresh-images` also removes the images and rebuilds without the BuildKit cache.
 - **Topics:** all six topics exist with 3 partitions.
-- **Restarts:** each long-running service in turn is stopped for `DOWNTIME` seconds (default 15). Meanwhile the script creates events on every topic that service consumes: a `SENSOR_READING` for an unknown room (consumers tolerate unknown references) and a room with a unique `restart-test-…` name and a booking in an existing room through the gateway (`POST /api/rooms`, `POST /api/bookings`; the booking is for one attendee in a room that is not a `restart-test-…` room, so booking-service already knows it and it has capacity; a just-created room may not have reached its replica yet). After the start the whole stack must be healthy again, those topics must have new events, every consumer group (`booking-service`, `analytics-service`, `sensor-simulator`) must reach lag 0 within `LAG_TIMEOUT` seconds (default 120), meaning it consumed what was published while it was down, and no `.DLT` topic may have grown.
+- **Restarts:** each long-running service in turn is stopped for `DOWNTIME` seconds (default 15). Meanwhile the script creates events on every topic that service consumes: a `SENSOR_READING` for an unknown room (consumers tolerate unknown references) and a room with a unique `restart-test-…` name and a booking in an existing room through the gateway (`POST /api/rooms`, `POST /api/bookings`; the booking is for one attendee in a room that is not a `restart-test-…` room, so booking-service already knows it and it has capacity; a just-created room may not have reached its replica yet). After the start the whole stack must be healthy again, those topics must have new events, every consumer group (`booking-service`, `analytics-service`, `sensor-simulator`, `notification-service`) must reach lag 0 within `LAG_TIMEOUT` seconds (default 120), meaning it consumed what was published while it was down, and no `.DLT` topic may have grown.
 
-Before M2, a consumer group that does not exist yet or an endpoint that is still missing is a SKIP. **At M2 and before the hand-in, run it with `--strict`**: then those, and a local `.env` or uncommitted changes, are failures, and issue #5 is done when that run is green. A group that can't be read for another reason (e.g. the coordinator still loading after a broker restart) is retried until `LAG_TIMEOUT` and then fails.
+- **Check-in across a booking-service restart:** when the running `booking-service` has a `CHECKIN_WINDOW` of at most 2 minutes, written as `PTnM` or `PTnS` (e.g. `PT1M`, as for the demo; the script reads it from the container, so start the stack with `CHECKIN_WINDOW=PT1M` in the shell), before stopping `booking-service` the script books a `restart-test [attend]` booking that starts 25 s later in an existing room. It keeps `booking-service` down until that booking's check-in window has ended (plus 10 s), and after the start the booking must reach `CHECKED_IN` within `LAG_TIMEOUT`; `NO_SHOW` is a failure ([booking.md acceptance criteria](./booking.md#acceptance-criteria)). With any other window this check is a SKIP (a FAIL with `--strict`).
+
+Before M2, a consumer group that does not exist yet or an endpoint that is still missing is a SKIP. **At M2 and before the hand-in, run `CHECKIN_WINDOW=PT1M scripts/restart-test.sh --strict`**: then those, and a local `.env` or uncommitted changes, are failures, and issue #5 is done when that run is green. A group that can't be read for another reason (e.g. the coordinator still loading after a broker restart) is retried until `LAG_TIMEOUT` and then fails.
 
 `down -v` deletes all RoomFlow volumes. Use `--skip-clean-start` to test restarts against the running stack, and pass service names to restart only those.
 
@@ -130,15 +134,17 @@ Before M2, a consumer group that does not exist yet or an endpoint that is still
 
 A script `scripts/export-openapi.sh` fetches `/api/docs/{service}` from the running stack and writes `openapi/{catalog,booking,analytics}.yaml` for the hand-in.
 
-- Run it against the running stack (`docker compose up --build -d`) from the repo root. `GATEWAY` overrides the default `http://localhost:8000`. It needs `curl`, `jq`, and `python3` with PyYAML or mikefarah `yq` v4 to turn springdoc's JSON into YAML (the gateway route serves JSON).
+- Run it against the running stack (`docker compose up --build -d`) from the repo root. `GATEWAY` overrides the default `http://localhost:8000`. It needs `curl`, `jq`, and Python 3 with PyYAML or mikefarah `yq` v4 to turn springdoc's JSON into YAML (the gateway route serves JSON). It tries `python3`, `python` and `py -3` in that order, because on Windows `python3` is often only the Microsoft Store alias; there, install PyYAML with `py -m pip install --user pyyaml`.
 - The `servers` entry springdoc generates is the service's internal address. The script replaces it with `http://localhost:8000/api`, the gateway's `/api` prefix as seen from the host, whatever `GATEWAY` was, so the paths in the exported specs work as written.
 - It fails if a service doesn't answer within 30 s, returns no OpenAPI document or its spec has no paths yet. `openapi/` is replaced only when all three were exported, so a failed run never leaves a mix of fresh and stale specs. Commit `openapi/` only after a run that exports all three completely, at M3 and again if an endpoint changes before M4.
 
 ## Acceptance criteria
 
-- [ ] `git clone` + `docker compose up --build` on a machine without any images starts everything healthy, with no manual step.
-- [ ] `docker compose down -v && docker compose up --build` works repeatedly.
-- [ ] `docker compose restart booking-service` (and every other service) loses no events.
-- [ ] All six topics exist with 3 partitions before any service starts.
-- [ ] `grep` finds no URL, password or interval hard-coded in service code.
-- [ ] CI runs on every PR, and `main` accepts changes only through a PR with green CI.
+- [x] `git clone` + `docker compose up --build` on a machine without any images starts everything healthy, with no manual step.
+- [x] `docker compose down -v && docker compose up --build` works repeatedly.
+- [x] `docker compose restart booking-service` (and every other service) loses no events.
+- [x] All six topics exist with 3 partitions before any service starts.
+- [x] `grep` finds no URL, password or interval hard-coded in service code.
+- [x] CI runs on every PR, and `main` accepts changes only through a PR with green CI.
+
+Verified at M2 (2026-12-09) with `CHECKIN_WINDOW=PT1M scripts/restart-test.sh --strict --fresh-images` on `main` at 359cf2f: 0 failed, 0 skipped ([#5](https://github.com/slienau/lap-roomflow-hackflow/issues/5)). That run did not check the `notification-service` group yet; the restart of notification-service with that group checked was run separately afterwards with this script on the same stack (`--strict --skip-clean-start notification-service`: 0 failed, 0 skipped, [result](https://github.com/slienau/lap-roomflow-hackflow/issues/5#issuecomment-7555206163)). Re-run the whole script before the hand-in.

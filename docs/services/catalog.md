@@ -21,7 +21,7 @@ Source of truth for Buildings and Rooms. Publishes every room change on `catalog
 | `PUT` | `/rooms/{id}` | Publishes `ROOM_UPDATED`. |
 | `DELETE` | `/rooms/{id}` | Hard delete, publishes `ROOM_DELETED`. Booking cancels the room's bookings that are not checked in and have not ended, on its own. |
 
-Validation: `name` non-blank (≤ 100 chars), `address` non-blank, `capacity` 1–1000, `type` ∈ `LECTURE`/`LAB`/`MEETING`, `equipment` list of non-blank strings (may be empty). Room names are unique within a building (409 otherwise).
+Validation: `name` non-blank (≤ 100 chars), `address` non-blank, `capacity` 1–1000, `type` ∈ `LECTURE`/`LAB`/`MEETING`, `equipment` required, a list of non-blank strings (`[]` for none). Room names are unique within a building (409 otherwise).
 
 Conventions: [`api.md`](../api.md).
 
@@ -29,13 +29,17 @@ Conventions: [`api.md`](../api.md).
 
 - `building(id, name, address)`
 - `room(id, building_id → building, name, capacity, type, equipment text[])`
-- `outbox(...)`: see [ADR 0004](../adr/0004-transactional-outbox.md)
+- `outbox(id, event_id, event_type, topic, event_key, payload, created_at, sent_at)`: one row per event, published by a relay in `id` order and marked sent after the broker acknowledged it; see [ADR 0004](../adr/0004-transactional-outbox.md)
 
 Persistence: Spring Data JPA, schema managed by Flyway.
 
 ## Events
 
 Produces `ROOM_CREATED`, `ROOM_UPDATED`, `ROOM_DELETED` on `catalog.rooms` ([`events.md`](../events.md)). Consumes nothing.
+
+## Configuration
+
+`OUTBOX_POLL_INTERVAL` (default `PT0.5S`, see [`architecture.md`](../architecture.md#shared-configuration-variables)), database and Kafka settings.
 
 ## Seed data
 

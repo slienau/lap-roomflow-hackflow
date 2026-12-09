@@ -9,23 +9,28 @@ The dashboard is 20 % of the grade, and the demo script is the hand-in's proof t
 A single-page app, built in a multi-stage Dockerfile and served by Nginx on port 8080.
 
 - **Stack:** Vite + plain TypeScript + Chart.js. No framework needed for five widgets and one filter. Multi-stage Dockerfile: Node build stage, Nginx runtime stage.
-- **Same-origin API:** Nginx proxies `/api/` to `GATEWAY_URL` (default `http://gateway:8080`, the gateway's container port; the host sees it as 8000, see [container ports](../architecture.md#containers)), so the SPA calls relative `/api/...` URLs and needs no CORS. The target is filled in at container start by the official Nginx image's template mechanism (`nginx/default.conf.template` → `/etc/nginx/templates/`). Nginx resolves the gateway through Docker's DNS (`resolver 127.0.0.11`) at request time, so a recreated gateway container is picked up without restarting the dashboard. Nginx listens on 80 inside the container, mapped to host port 8080. In `npm run dev`, Vite proxies `/api` to `http://localhost:8000`.
+- **Same-origin API:** Nginx proxies `/api/` to `GATEWAY_URL` (default `http://gateway:8080`, the gateway's container port; the host sees it as 8000, see [container ports](../architecture.md#containers)), so the SPA calls relative `/api/...` URLs and needs no CORS. The target is filled in at container start by the official Nginx image's template mechanism (`nginx/default.conf.template` → `/etc/nginx/templates/`). Nginx resolves the gateway through Docker's DNS (`resolver 127.0.0.11`) at request time, so a recreated gateway container is picked up without restarting the dashboard. Nginx listens on 80 inside the container, mapped to host port 8080. The entry page `index.html` is served with `Cache-Control: no-cache`, so a browser tab opened before a rebuild picks up the new build on its next load; the hashed asset files may be cached. In `npm run dev`, Vite proxies `/api` to `http://localhost:8000`.
 - **Refresh:** polls all endpoints every `DASHBOARD_REFRESH_INTERVAL` (default `PT5S`; clamped to the 5 to 10 s the assignment allows). Show a "last updated" time and a non-blocking error banner when a poll fails; the banner names the unavailable service and disappears once it answers again.
 - **Runtime configuration:** a browser cannot read environment variables, so Nginx serves `CAMPUS_TIMEZONE` and `DASHBOARD_REFRESH_INTERVAL` as `/config.json` (a `location` in `nginx/default.conf.template`, filled by the same template mechanism as `GATEWAY_URL`), and the SPA fetches it when it starts. Both variables need a value (the Dockerfile sets defaults), or Nginx does not start. In `npm run dev`, Vite serves the same document from the repository's `.env`.
 - **Building filter:** a *Filter* button opens a panel with one choice per building from `GET /api/buildings` ("All Buildings" + each building; the list is reloaded with every poll). The selected `buildingId` is passed to every analytics call and kept in the URL query.
+- **Room Status filter:** a second group in the same panel (All, Occupied, Free) narrows the Live Occupancy list in the browser; it sends no request and is not kept in the URL. A "No Signal" state for stale readings is planned separately (#72).
+- **Booking Status filter:** a third group in the same panel (All, Confirmed, Checked In, No-Show, Cancelled) narrows the Recent Bookings list in the browser; it sends no request and is not kept in the URL.
 - **Design:** layout, palette and wording follow [`docs/design/`](../design/README.md).
 
 | Element | Endpoint | Visual |
 |---|---|---|
 | KPI tiles: rooms, bookings today, rooms occupied now, no-show rate 7 d | `/api/analytics/kpis` | 4 number tiles |
-| Live occupancy | `/api/analytics/occupancy` | Horizontal bars `peopleCount / capacity`, green < 50 %, amber 50–90 %, red > 90 % |
-| Bookings over time | `/api/analytics/bookings-per-day?days=14` | Line chart |
-| Booked vs used | `/api/analytics/booked-vs-used?days=7` | Grouped bars per room |
-| Top rooms | `/api/analytics/top-rooms?days=7&limit=5` | Table with utilisation % |
+| Live occupancy | `/api/analytics/occupancy` | Horizontal bars `peopleCount / capacity`, green < 50 %, amber 50–90 %, red > 90 %; exact percentage on hover, "Nearly Full" tag over 90 %, counters for occupied and free rooms |
+| Bookings over time | `/api/analytics/bookings-per-day?days=14` | Line chart with shaded weekends, the daily average and today marked; above it the total, the daily average and the change against the previous 7 days. When the first days of the period have no bookings, a note says since when there are any, so a flat line on a fresh system explains itself |
+| Booked vs used | `/api/analytics/booked-vs-used?days=7` | Grouped bars per room, sorted by booked hours, exact hours in the tooltip; an info button explains the two terms; below it the totals, the booked but unused hours, and the room with the most of them. Those two figures need each room's utilisation, so the card also calls `/api/analytics/top-rooms?days=7&limit=100` |
+| Top rooms | `/api/analytics/top-rooms?days=7&limit=5` | Table with bookings, booked hours and utilisation %; rooms without booked time in the window are left out, although analytics returns them to fill the limit |
+| Recent bookings (optional) | `/api/bookings?from=…` (with `/api/rooms` for names and building filter) | Compact list ordered with ongoing bookings first, then upcoming (soonest first), then past (most recent first), showing Title Case status badges (`Confirmed`, `Checked In`, `No-Show`, `Cancelled`) and a *Show All* toggle above 5 entries. Until `/api/rooms` has loaded once, missing rooms are labelled `Unknown Room` and the building filter is skipped; once loaded, a missing room is labelled `Deleted Room` |
 
 Response shapes: [analytics](./analytics.md#api). Until analytics is ready, develop against static JSON files with exactly these shapes: `npm run dev:mock` answers every API call from `dashboard/mock/*.json`. The mock code and data are left out of the production build.
 
-Optional: a small "recent bookings" list (`GET /api/bookings?from=…`) showing status badges, which makes `CHECKED_IN`/`NO_SHOW` transitions visible during the demo.
+The charts are drawn with Chart.js; a period without data shows a short note, under the empty chart or instead of the Top Rooms table.
+
+Recent bookings uses `GET /api/bookings?from=…` (resolved against `GET /api/rooms`) to display live `CONFIRMED`, `CHECKED_IN`, `NO_SHOW`, and `CANCELLED` badge transitions during the demo.
 
 When the [Keycloak extension](./keycloak.md) is enabled, all `GET` endpoints stay public, so the dashboard needs no login ([ADR 0007](../adr/0007-auth-at-the-gateway.md)).
 
@@ -43,9 +48,18 @@ When the [Keycloak extension](./keycloak.md) is enabled, all `GET` endpoints sta
 
 A Bruno collection with the same requests is optional.
 
+Running it (decided in #36):
+
+- Start the stack with `CHECKIN_WINDOW=PT1M docker compose up --build -d --wait`, then run `demo/demo.sh`. It pauses for Enter between steps; `--no-pause` runs straight through (rehearsals, `/roomflow-review --handin`). `GATEWAY` (default `http://localhost:8000`) and `DASHBOARD` (default `http://localhost:8080`) override the addresses.
+- Every step checks its own result and the script stops at the first one that is not green, with exit code 1. Lines starting with `LOOK` say what to show on the dashboard.
+- Step 1 checks that the gateway answers and the services are healthy (it waits up to 90 s for a healthcheck that still says `starting`, e.g. right after the previous run's step 5), and that booking-service runs with a check-in window of at most 2 minutes (read from its container), because step 4 would otherwise take 15 minutes.
+- Each run creates its own building (`Demo Hall <HHMMSS>`), so it can run again on the same stack without a clean start. Step 2 creates room `D-101`; step 4 adds `D-102` for the `[no-show]` booking, because both step 4 bookings start at the same time.
+- Step 5 counts the bookings created in the demo building through `GET /api/analytics/bookings-per-day?buildingId=` before the stop and after the start, so it passes only when analytics has caught up on exactly the bookings the script created. If the script stops between the stop and the start (a failed booking, Ctrl+C in the pause), an `EXIT` trap starts analytics-service again.
+- Step 6 waits up to 30 s for both future bookings of `D-101` to be `CANCELLED`, and checks that the checked-in `[attend]` booking keeps its status, as [booking](./booking.md) specifies.
+
 ## Acceptance criteria
 
-- [ ] All five elements render with live data and refresh without page reload.
-- [ ] The building filter changes every element.
-- [ ] Analytics being down shows an error banner, and the dashboard recovers by itself.
-- [ ] `demo/demo.sh` runs all 6 steps green on a clean machine, twice in a row.
+- [x] All five elements render with live data and refresh without page reload.
+- [x] The building filter changes every element.
+- [x] Analytics being down shows an error banner, and the dashboard recovers by itself.
+- [x] `demo/demo.sh` runs all 6 steps green on a clean machine, twice in a row.

@@ -23,9 +23,11 @@
           <a class="nav-link" href="#occupancy">Live Occupancy</a>
           <a class="nav-link" href="#bookings-per-day">Bookings</a>
           <a class="nav-link" href="#booked-vs-used">Booked vs Used</a>
+          <a class="nav-link" href="#recent-bookings">Recent Bookings</a>
         </div>
         <div class="sidebar-note">
           <div class="greeting" id="greeting"></div>
+          <p class="campus-line" id="campus-line"></p>
         </div>
         <div class="sidebar-status">
           <div id="refresh-note"></div>
@@ -51,6 +53,14 @@
                 <div class="filter-group-title">Building <span>Whole page</span></div>
                 <div class="chips" id="building-choices"></div>
               </div>
+              <div>
+                <div class="filter-group-title">Room Status <span>Live Occupancy</span></div>
+                <div class="chips" id="room-status-choices"></div>
+              </div>
+              <div>
+                <div class="filter-group-title">Booking Status <span>Recent Bookings</span></div>
+                <div class="chips" id="booking-status-choices"></div>
+              </div>
               <div class="filter-actions">
                 <button type="button" class="link-button" id="filter-reset">Reset</button>
                 <button type="button" class="primary-button" id="filter-done">Done</button>
@@ -61,8 +71,39 @@
 
         <div class="banner" id="banner" role="status" hidden></div>
 
-        <section class="card" id="kpis" aria-label="Key figures">
-          <p class="placeholder" id="kpis-probe">Key figures appear here.</p>
+        <section class="kpi-row" id="kpis" aria-label="Key figures">
+          <div class="kpi-tile">
+            <div>
+              <div class="kpi-label">Rooms</div>
+              <div class="kpi-value" id="kpi-rooms">–</div>
+              <div class="kpi-sub" id="kpi-rooms-sub"></div>
+            </div>
+            <span class="kpi-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 21V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17" /><path d="M4 21h16" /><path d="M14.5 12v.5" /></svg></span>
+          </div>
+          <div class="kpi-tile">
+            <div>
+              <div class="kpi-label">Bookings Today</div>
+              <div class="kpi-value" id="kpi-bookings">–</div>
+              <div class="kpi-sub" id="kpi-bookings-sub">Starting today, not cancelled</div>
+            </div>
+            <span class="kpi-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18" /><path d="M8 3v4" /><path d="M16 3v4" /></svg></span>
+          </div>
+          <div class="kpi-tile is-highlight">
+            <div>
+              <div class="kpi-label">Rooms Occupied Now</div>
+              <div class="kpi-value" id="kpi-occupied">–</div>
+              <div class="kpi-sub" id="kpi-occupied-sub"></div>
+            </div>
+            <span class="kpi-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="8" r="3.5" /><path d="M5 20c0-3.9 3.1-7 7-7s7 3.1 7 7" /></svg></span>
+          </div>
+          <div class="kpi-tile">
+            <div>
+              <div class="kpi-label">No-Show Rate</div>
+              <div class="kpi-value" id="kpi-no-show">–</div>
+              <div class="kpi-sub" id="kpi-no-show-sub">Last 7 days</div>
+            </div>
+            <span class="kpi-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10" cy="8" r="3.5" /><path d="M3 20c0-3.9 3.1-7 7-7" /><path d="M16 15l5 5" /><path d="M21 15l-5 5" /></svg></span>
+          </div>
         </section>
 
         <div class="row">
@@ -71,28 +112,100 @@
               <h2>Live Occupancy</h2>
               <span class="live-pill"><span class="live-dot" aria-hidden="true"></span><strong>Live</strong>Last Updated<strong id="last-updated">–</strong></span>
             </div>
-            <p class="placeholder">Room occupancy appears here.</p>
+            <div class="occupancy-summary">
+              <div class="counters">
+                <span class="counter"><span class="dot is-occupied" aria-hidden="true"></span><strong id="count-occupied">–</strong>Occupied</span>
+                <span class="counter"><span class="dot is-free" aria-hidden="true"></span><strong id="count-free">–</strong>Free</span>
+              </div>
+              <div class="legend">
+                <span><span class="swatch is-low" aria-hidden="true"></span>&lt; 50 %</span>
+                <span><span class="swatch is-mid" aria-hidden="true"></span>50–90 %</span>
+                <span><span class="swatch is-high" aria-hidden="true"></span>&gt; 90 %</span>
+              </div>
+            </div>
+            <div class="room-list" id="room-list"></div>
+            <p class="placeholder" id="room-list-empty" hidden>No rooms to show.</p>
           </section>
           <div class="column">
             <section class="card" id="bookings-per-day">
-              <div class="card-header"><h2>Bookings Over Time</h2></div>
-              <p class="placeholder">Bookings created per day appear here.</p>
+              <div class="card-header">
+                <h2>Bookings Over Time</h2>
+                <span class="card-caption">Created per day, last 14 days</span>
+              </div>
+              <div class="stats">
+                <div class="stat"><div class="stat-value" id="bookings-total">–</div><div class="stat-label">Total, 14 Days</div></div>
+                <div class="stat"><div class="stat-value" id="bookings-average">–</div><div class="stat-label">Daily Average</div></div>
+                <div class="stat" id="bookings-trend">
+                  <div class="stat-value">
+                    <svg class="trend-arrow" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17l6-6 4 4 6-7" /><path d="M15 8h5v5" /></svg>
+                    <span id="bookings-trend-value">–</span>
+                  </div>
+                  <div class="stat-label">vs Previous 7 Days</div>
+                </div>
+              </div>
+              <div class="chart-box">
+                <canvas id="bookings-chart" role="img" aria-label="Line chart of the bookings created per day over the last 14 days, with weekends shaded, the daily average and today marked"></canvas>
+              </div>
+              <p class="chart-note" id="bookings-note" hidden></p>
             </section>
             <section class="card" id="top-rooms">
-              <div class="card-header"><h2>Top Rooms</h2></div>
-              <p class="placeholder">The most booked rooms appear here.</p>
+              <div class="card-header">
+                <h2>Top Rooms</h2>
+                <span class="card-caption">5 most booked, last 7 days</span>
+              </div>
+              <table class="top-table" id="top-rooms-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Room</th>
+                    <th scope="col" class="num">Bookings</th>
+                    <th scope="col" class="num">Booked Hours</th>
+                    <th scope="col">Utilisation</th>
+                  </tr>
+                </thead>
+                <tbody id="top-rooms-body"></tbody>
+              </table>
+              <p class="chart-note" id="top-rooms-note" hidden>No room was booked in the last 7 days. The most booked rooms appear here once there are bookings.</p>
             </section>
           </div>
         </div>
 
         <div class="row">
           <section class="card card-wide" id="booked-vs-used">
-            <div class="card-header"><h2>Booked vs Used</h2></div>
-            <p class="placeholder">Booked and used hours per room appear here.</p>
+            <div class="card-header">
+              <h2>Booked vs Used</h2>
+              <div class="chart-legend">
+                <span><span class="swatch is-booked" aria-hidden="true"></span>Booked Hours</span>
+                <span><span class="swatch is-used" aria-hidden="true"></span>Used Hours</span>
+                <span>Per room, last 7 days</span>
+                <button type="button" class="info-button" id="usage-info-button" aria-expanded="false" aria-controls="usage-info" aria-label="What Booked Hours and Used Hours mean">
+                  <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8.5" /><path d="M12 11v5" /><path d="M12 7.5v.5" /></svg>
+                </button>
+              </div>
+            </div>
+            <p class="info-panel" id="usage-info" hidden>
+              <strong>Booked Hours</strong> is the time reserved by bookings that were not cancelled. <strong>Used Hours</strong> is the time with at least one person in the room, booked or not. Used above Booked means the room was occupied without a booking; Used below Booked points to no-shows or early finishes. <strong>Booked but Unused</strong> is the booked time with nobody in the room, whatever happened outside the bookings.
+            </p>
+            <div class="chart-box">
+              <canvas id="usage-chart" role="img" aria-label="Grouped bars of booked hours and used hours per room over the last 7 days, sorted by booked hours"></canvas>
+            </div>
+            <p class="chart-note" id="usage-note" hidden></p>
+            <div class="stats stats-below">
+              <div class="stat"><div class="stat-value" id="usage-booked">–</div><div class="stat-label">Booked Hours</div></div>
+              <div class="stat"><div class="stat-value" id="usage-used">–</div><div class="stat-label">Used Hours</div></div>
+              <div class="stat"><div class="stat-value" id="usage-unused">–</div><div class="stat-label">Booked but Unused</div></div>
+              <div class="stat stat-wide"><div class="stat-value" id="usage-gap">–</div><div class="stat-label" id="usage-gap-label">Most Unused</div></div>
+            </div>
           </section>
           <section class="card" id="recent-bookings">
-            <div class="card-header"><h2>Recent Bookings</h2></div>
-            <p class="placeholder">Recent bookings appear here.</p>
+            <div class="card-header">
+              <h2>Recent Bookings</h2>
+              <span class="card-caption">Last 24 hours and upcoming</span>
+            </div>
+            <ul class="booking-list" id="recent-bookings-list"></ul>
+            <p class="placeholder" id="recent-bookings-empty" hidden>No recent bookings.</p>
+            <div class="card-footer" id="recent-bookings-footer" hidden>
+              <button type="button" class="link-button" id="recent-bookings-toggle">Show All</button>
+            </div>
           </section>
         </div>
       </main>

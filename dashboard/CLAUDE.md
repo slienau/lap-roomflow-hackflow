@@ -4,7 +4,7 @@ Vite + plain TypeScript SPA, served by Nginx. Work package: [`docs/services/dash
 
 - Install: `npm ci`
 - Develop: `npm run dev` (proxies `/api` to the gateway at `localhost:8000`, so run the stack with `docker compose up -d`)
-- Develop without a backend: `npm run dev:mock` (answers API calls from `mock/*.json`; `sessionStorage.setItem('mockFail', 'analytics')` in the browser console simulates an outage, `removeItem` ends it)
+- Develop without a backend: `npm run dev:mock` (answers API calls from `mock/*.json`; `sessionStorage.setItem('mockFail', 'analytics')` in the browser console simulates an outage (also `'catalog'` or `'booking'`), `removeItem` ends it)
 - Build: `npm run build` (type-check with `tsc`, then `vite build` into `dist/`)
 - Run in the stack: `docker compose up --build -d dashboard`, open `http://localhost:8080`
 
@@ -12,4 +12,4 @@ The SPA only calls relative `/api/...` URLs. In the container, Nginx proxies `/a
 
 Refresh interval and time zone come from the environment, never from TypeScript: Nginx serves them as `/config.json` (same template), and `vite.config.ts` serves the same document in development. A variable used in the template must have an `ENV` default in the Dockerfile, or Nginx fails to start with "unknown variable".
 
-Structure: `src/poller.ts` runs every `Widget` once per round; a widget fetches its own endpoint through `src/api.ts` and renders into its own card in `index.html`. Look and wording follow [`docs/design/`](../docs/design/README.md).
+Structure: `src/poller.ts` runs every `Widget` once per round; a widget fetches its own endpoint through `src/api.ts` and renders into its own card in `index.html`. Look and wording follow [`docs/design/`](../docs/design/README.md). Charts use Chart.js through `src/charts.ts` (registered parts, palette read from `style.css`, shared defaults); create a chart once and update its data in place on every poll.

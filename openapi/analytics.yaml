@@ -1,0 +1,356 @@
+openapi: 3.1.0
+info:
+  title: OpenAPI definition
+  version: v0
+servers:
+- url: http://localhost:8000/api
+  description: RoomFlow gateway
+tags:
+- name: Analytics
+  description: Read-model KPIs and occupancy metrics
+paths:
+  /analytics/top-rooms:
+    get:
+      tags:
+      - Analytics
+      summary: Get top-booked rooms
+      description: Returns active rooms ordered by booking count then booked hours, with query-time utilisation inside bookings.
+      operationId: getTopRooms
+      parameters:
+      - name: days
+        in: query
+        description: Lookback window in days (1-365)
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 7
+          maximum: 365
+          minimum: 1
+      - name: limit
+        in: query
+        description: Maximum number of rooms to return (1-100)
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 5
+          maximum: 100
+          minimum: 1
+      - name: buildingId
+        in: query
+        description: Optional building ID filter
+        required: false
+        schema:
+          type:
+          - string
+          - 'null'
+          format: uuid
+      responses:
+        '200':
+          description: Top rooms returned
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TopRoomResponse'
+        '400':
+          description: Invalid query parameter
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /analytics/occupancy:
+    get:
+      tags:
+      - Analytics
+      summary: Get live room occupancy
+      description: Returns the latest occupancy snapshot for each active room.
+      operationId: getLiveOccupancy
+      parameters:
+      - name: buildingId
+        in: query
+        description: Optional building ID filter
+        required: false
+        schema:
+          type:
+          - string
+          - 'null'
+          format: uuid
+      responses:
+        '200':
+          description: Occupancy snapshots returned
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/RoomOccupancyResponse'
+        '400':
+          description: Invalid query parameter
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /analytics/kpis:
+    get:
+      tags:
+      - Analytics
+      summary: Get KPI tile metrics
+      description: Returns room count, today's bookings, live occupied rooms, and 7-day no-show rate.
+      operationId: getKpis
+      parameters:
+      - name: buildingId
+        in: query
+        description: Optional building ID filter
+        required: false
+        schema:
+          type:
+          - string
+          - 'null'
+          format: uuid
+      responses:
+        '200':
+          description: KPI summary returned
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/KpisResponse'
+        '400':
+          description: Invalid query parameter
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /analytics/bookings-per-day:
+    get:
+      tags:
+      - Analytics
+      summary: Get bookings created per day
+      description: Returns one entry per day in the campus timezone, zero-filled and ordered oldest first.
+      operationId: getBookingsPerDay
+      parameters:
+      - name: days
+        in: query
+        description: Number of days to include (1-365)
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 14
+          maximum: 365
+          minimum: 1
+      - name: buildingId
+        in: query
+        description: Optional building ID filter
+        required: false
+        schema:
+          type:
+          - string
+          - 'null'
+          format: uuid
+      responses:
+        '200':
+          description: Daily booking counts returned
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/BookingsPerDayResponse'
+        '400':
+          description: Invalid query parameter
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /analytics/booked-vs-used:
+    get:
+      tags:
+      - Analytics
+      summary: Get booked vs used hours per room
+      description: Returns non-cancelled booked hours and measured occupied hours per active room.
+      operationId: getBookedVsUsed
+      parameters:
+      - name: days
+        in: query
+        description: Lookback window in days (1-365)
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 7
+          maximum: 365
+          minimum: 1
+      - name: buildingId
+        in: query
+        description: Optional building ID filter
+        required: false
+        schema:
+          type:
+          - string
+          - 'null'
+          format: uuid
+      responses:
+        '200':
+          description: Booked vs used series returned
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/BookedVsUsedResponse'
+        '400':
+          description: Invalid query parameter
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+components:
+  schemas:
+    ProblemDetail:
+      type: object
+      properties:
+        type:
+          type: string
+          format: uri
+        title:
+          type: string
+        status:
+          type: integer
+          format: int32
+        detail:
+          type: string
+        instance:
+          type: string
+          format: uri
+        properties:
+          type: object
+          additionalProperties: {}
+    TopRoomResponse:
+      type: object
+      properties:
+        roomId:
+          type: string
+          format: uuid
+          description: Room identifier
+        roomName:
+          type: string
+          description: Room name
+          example: A-101
+        bookingCount:
+          type: integer
+          format: int64
+          description: Non-cancelled bookings starting in the window
+          example: 9
+        bookedHours:
+          type: number
+          format: double
+          description: Total non-cancelled booked hours overlapping the window
+          example: 18.0
+        utilisation:
+          type:
+          - number
+          - 'null'
+          format: double
+          description: Share of booked time during which the room was occupied inside bookings; null if bookedHours is 0
+          example: 0.75
+    RoomOccupancyResponse:
+      type: object
+      properties:
+        roomId:
+          type: string
+          format: uuid
+          description: Room identifier
+        roomName:
+          type: string
+          description: Room name
+          example: A-101
+        buildingId:
+          type: string
+          format: uuid
+          description: Building identifier
+        capacity:
+          type: integer
+          format: int32
+          description: Room seating capacity
+          example: 30
+        peopleCount:
+          type: integer
+          format: int32
+          description: Latest reported people count (0 if no reading yet)
+          example: 12
+        occupancyRatio:
+          type:
+          - number
+          - 'null'
+          format: double
+          description: Ratio of peopleCount to capacity; null if capacity <= 0
+          example: 0.4
+        readingAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: UTC timestamp of the latest reading; null if no reading yet
+    KpisResponse:
+      type: object
+      properties:
+        rooms:
+          type: integer
+          format: int64
+          description: Active (non-deleted) rooms
+          example: 12
+        bookingsToday:
+          type: integer
+          format: int64
+          description: Non-cancelled bookings starting today in the campus timezone
+          example: 18
+        roomsOccupiedNow:
+          type: integer
+          format: int64
+          description: Active rooms whose latest fresh reading reports at least one person
+          example: 5
+        noShowRate7d:
+          type:
+          - number
+          - 'null'
+          format: double
+          description: Share of resolved bookings (CHECKED_IN or NO_SHOW) in the last 7 days that ended as NO_SHOW; null when
+            none
+          example: 0.125
+    BookingsPerDayResponse:
+      type: object
+      properties:
+        date:
+          type: string
+          format: date
+          description: Calendar date in the campus timezone
+          example: '2026-04-17'
+        count:
+          type: integer
+          format: int64
+          description: Bookings created on that date (including cancelled bookings)
+          example: 14
+    BookedVsUsedResponse:
+      type: object
+      properties:
+        roomId:
+          type: string
+          format: uuid
+          description: Room identifier
+        roomName:
+          type: string
+          description: Room name
+          example: A-101
+        bookedHours:
+          type: number
+          format: double
+          description: Total non-cancelled booked hours overlapping the window
+          example: 16.5
+        usedHours:
+          type: number
+          format: double
+          description: Total occupied hours measured in the window
+          example: 11.25

@@ -20,10 +20,10 @@ Extensions carry no explicit weight. They never get priority over a red required
 |---|---|---|---|
 | P1 | Julia | [catalog](./services/catalog.md), [gateway](./services/gateway.md) | Catalog is small; gateway routing is part of the walking skeleton. |
 | P2 | Sebastian | [booking](./services/booking.md) | Critical path, most business rules. Strongest backend dev. |
-| P3 | Niladri | [analytics](./services/analytics.md) | Helps P2 with check-in/no-show tests on day 2 if ahead. |
+| P3 | Niladri | [analytics](./services/analytics.md), [notification](./services/notification.md) | Helps P2 with check-in/no-show tests on day 2 if ahead. |
 | P4 | Magnus | [dashboard + demo script](./services/dashboard.md) | Works against mock JSON until analytics is up. |
 | P5 | Matheus | [infrastructure](./services/infrastructure.md), [simulator](./services/simulator.md) | Owns compose and CI after the skeleton. |
-| _tbd_ | _tbd_ | **Extensions:** [keycloak](./services/keycloak.md), [notification](./services/notification.md) | Starts after M2; assigned then. |
+| _tbd_ | _tbd_ | **Extension:** [keycloak](./services/keycloak.md) | [Notification](./services/notification.md) is owned by P3 (Niladri); keycloak starts after M2. |
 
 Names were assigned after the walking skeleton (M0). Each owner is responsible for their package's acceptance criteria. Anyone may implement in any folder after talking to the owner.
 
@@ -31,7 +31,11 @@ Names were assigned after the walking skeleton (M0). Each owner is responsible f
 
 - Every work package has a **parent issue**; its tasks are **sub-issues** of at most half a day each. The walking skeleton is a sub-issue of infrastructure.
 - Each issue holds a 2–3 line scope, a link to the exact section of its work package, and the acceptance criteria it closes as a checklist. **The docs stay the source of truth:** if an issue and a doc disagree, the doc wins and the issue is corrected.
-- The [GitHub Project board](https://github.com/users/slienau/projects/2) (Todo → In progress → In review → Done) shows who does what. Its built-in workflows move a card to *In review* when a linked PR opens and to *Done* when the issue closes.
+- The [GitHub Project board](https://github.com/users/slienau/projects/2) (Todo → In progress → In review → Done) shows who does what. Its built-in workflows do this on their own:
+  - A new issue in the repository is added to the board as *Todo*.
+  - A card moves to *In review* when a PR is linked to its issue, which needs `Closes #<issue>` in the PR body ([CONTRIBUTING.md](../CONTRIBUTING.md#pull-requests)).
+  - A card moves to *Done* when its issue closes, which the merge of the linked PR does.
+- The board does not do these, so you do them by hand: assigning the issue, moving it to *In progress*, and closing a parent issue. The owner closes the parent issue once its last sub-issue is closed.
 - Milestones: M0–M4 from the timeline below, plus an undated `Extensions` milestone.
 - Labels: one per service (`catalog`, `booking`, `analytics`, `dashboard`, `simulator`, `gateway`, `infra`, `keycloak`, `notification`), plus `extension`, `contract-change`, `bug`, `blocked`.
 - To pick up a sub-issue, assign yourself and move it to *In progress*.
@@ -71,7 +75,7 @@ The full workflow (issues, branches, commits, PRs, merging) is in [CONTRIBUTING.
 
 - **Issues first:** every piece of work has a GitHub issue ([above](#tracking-work-with-github-issues)).
 - **Branches:** `<service>/<issue#>-<short-topic>` (e.g. `booking/14-overlap-rule`). One branch per Claude Code session (worktrees, see [claude-code.md](./claude-code.md)).
-- **PRs:** small, one approving review from a teammate (enforced), merged by the author. The PR body says `Closes #<issue>`. `main` is protected: changes land only through a PR with an approval and green CI.
+- **PRs:** small, merged by the author once CI and the automated **Roomflow review** are green and every review comment is resolved (enforced); no human approval is needed, with [a few exceptions](./code-review.md#prs-that-still-need-a-human-review). The PR body says `Closes #<issue>`. `main` is protected: changes land only through a PR with green checks and resolved review comments.
 - **Contract changes** (anything in [events.md](./events.md), `contracts/`, [api.md](./api.md), or a public endpoint shape): one PR labelled `contract-change` that updates docs + examples, reviewed by the owner of every affected service. Announce in the team chat.
 - **Docs are the source of truth.** If code and docs disagree, fix whichever is wrong in the same PR.
 - **Decisions** that are hard to reverse go into a new ADR in `docs/adr/`.
@@ -86,7 +90,7 @@ The full workflow (issues, branches, commits, PRs, merging) is in [CONTRIBUTING.
 | Keycloak eats a day (issuer/hostname, healthchecks) | Moved to the extensions package after M2; `AUTH_ENABLED=false` by default; known gotchas in [keycloak](./services/keycloak.md). |
 | Spring Boot 4 APIs differ from what people (and Claude) remember | Check Spring Kafka, Gateway and Boot APIs through Context7 ([ADR 0002](./adr/0002-spring-boot-for-all-services.md)). |
 | 15-minute check-in window breaks the 5-minute demo | `CHECKIN_WINDOW=PT1M` for the demo; `[attend]`/`[no-show]` title hints. |
-| Empty charts in the demo | Demo-history stretch decided at M2, or create bookings early on demo day. |
+| Empty charts in the demo | Demo-history stretch: no-go at M2 ([simulator](./services/simulator.md#stretch-demo-history)). Create bookings early on demo day. |
 | Five Claude sessions produce five styles | Root `CLAUDE.md`, shared docs, project skills from the first reference implementation. |
 | Rate limits / one person's Claude account blocked | Everyone uses their own account; keep sessions focused, `/clear` between tasks. |
 
@@ -105,5 +109,5 @@ Settled on day 1 (2026-12-08) and written into the linked docs.
 9. Keycloak and Notification are an extensions package that starts after M2; until then `AUTH_ENABLED` defaults to `false` and their containers are not in compose.
 10. Every service runs as exactly one instance ([architecture](./architecture.md#cross-cutting-conventions)).
 11. The demo script retries `400 UNKNOWN_ROOM` for up to 5 s after creating a room ([dashboard](./services/dashboard.md#demo-script)).
-12. Demo history: decided at M2 ([simulator](./services/simulator.md#stretch-demo-history)).
+12. Demo history: no-go at M2; bookings are created early on demo day instead ([simulator](./services/simulator.md#stretch-demo-history)).
 13. Work is tracked in GitHub Issues with a project board ([above](#tracking-work-with-github-issues)).

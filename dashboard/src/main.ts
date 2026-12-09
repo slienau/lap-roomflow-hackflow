@@ -1,10 +1,16 @@
 import './style.css'
 import { renderBanner } from './banner.ts'
+import { applyChartDefaults, readPalette } from './charts.ts'
 import { loadConfig } from './config.ts'
 import { createBuildingFilter } from './filter.ts'
 import { formatTime, greeting } from './format.ts'
 import { startPoller } from './poller.ts'
-import { kpiProbe } from './widgets/kpi-probe.ts'
+import { bookedVsUsed } from './widgets/booked-vs-used.ts'
+import { bookingsOverTime } from './widgets/bookings-over-time.ts'
+import { kpiTiles } from './widgets/kpis.ts'
+import { liveOccupancy } from './widgets/occupancy.ts'
+import { recentBookings, roomsCatalog } from './widgets/recent-bookings.ts'
+import { topRooms } from './widgets/top-rooms.ts'
 
 function element<T extends HTMLElement>(id: string): T {
   const found = document.getElementById(id)
@@ -31,17 +37,45 @@ async function start(): Promise<void> {
   element('timezone-note').textContent = `Times in ${campusTimezone}`
 
   const lastUpdated = element('last-updated')
+  const roomsContext = element('kpi-rooms-sub')
   let lastSuccess: string | null = null
-  const filter = createBuildingFilter(() => poller.pollNow())
+  const filter = createBuildingFilter(
+    () => poller.pollNow(),
+    () => occupancy.rerender(),
+    () => bookings.rerender(),
+  )
+  const occupancy = liveOccupancy(filter.getRoomStatus)
+  const catalog = roomsCatalog(() => bookings.rerender())
+  const bookings = recentBookings({
+    timeZone: campusTimezone,
+    getBookingStatus: filter.getBookingStatus,
+    hasRoomsLoaded: catalog.hasLoaded,
+    getRoom: catalog.getRoom,
+  })
+  const palette = readPalette()
+  applyChartDefaults(palette)
   const poller = startPoller({
-    widgets: [filter.widget, kpiProbe(element('kpis'), element('kpis-probe'))],
+    widgets: [
+      filter.widget,
+      catalog.widget,
+      kpiTiles(filter.describeSelection),
+      occupancy.widget,
+      bookingsOverTime(palette),
+      bookedVsUsed(palette),
+      topRooms(),
+      bookings.widget,
+    ],
     intervalMs: refreshMs,
     getBuildingId: filter.getBuildingId,
     onRound: (failed) => {
-      if (failed.length === 0) {
+      // The time belongs to the analytics data on screen; an outage of another service must not freeze it.
+      if (!failed.includes('analytics')) {
         lastSuccess = formatTime(new Date(), campusTimezone)
         lastUpdated.textContent = lastSuccess
       }
+      // The building list and the key figures load side by side, so in the first round the Rooms
+      // tile cannot say yet how many buildings it covers; fill that in once the round is over.
+      roomsContext.textContent = filter.describeSelection()
       renderBanner(banner, failed, refreshSeconds, lastSuccess)
     },
   })

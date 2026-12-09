@@ -7,6 +7,10 @@ spring:
     url: ${DB_URL:jdbc:postgresql://catalog-db:5432/catalog}
     username: ${DB_USER:catalog}
     password: ${DB_PASSWORD:}
+  jackson:
+    deserialization:
+      # "capacity": 1.5 is a 400, not silently rounded down to 1.
+      accept-float-as-int: false
   jpa:
     open-in-view: false
     hibernate:
@@ -18,6 +22,22 @@ spring:
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
       value-serializer: org.apache.kafka.common.serialization.StringSerializer
       acks: all
+      properties:
+        enable.idempotence: true
+
+catalog:
+  outbox:
+    # How often the relay looks for unsent events (docs/adr/0004-transactional-outbox.md: ~500 ms).
+    poll-interval: ${OUTBOX_POLL_INTERVAL:PT0.5S}
+
+server:
+  request:
+    header:
+      forwarded:
+        # Behind the gateway, Location headers use the client's host and the /api prefix
+        # (X-Forwarded-Host, X-Forwarded-Prefix, sent by the gateway).
+        strategy: framework
+        use-prefix: true
 
 management:
   endpoints:

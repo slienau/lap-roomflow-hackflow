@@ -31,7 +31,7 @@ How the five of us use Claude Code so that five parallel sessions produce one co
 2. **Plan mode** (Shift+Tab). Check the plan against the acceptance criteria before accepting. For bigger features, `/feature-dev` runs a guided explore → architect → implement → review flow.
 3. **Test first for business rules.** The `tdd` skill works well for the booking rules and consumer idempotency.
 4. **Verify in Docker**, not just with `mvn test`: `docker compose up --build <service>` and call it through the gateway.
-5. **Review:** optionally run `/roomflow-review` locally first (rubric, issue and contracts, plus `/code-review high` for bugs). Open the PR; the **Roomflow review** workflow runs the same skill and posts its findings on the PR, again on every push. Fix what is real, then request a human reviewer ([code-review.md](./code-review.md)).
+5. **Review:** optionally run `/roomflow-review` locally first (rubric, issue and contracts, plus `/code-review high` for bugs). Open the PR; the **Roomflow review** workflow runs the same skill and posts its findings on the PR, again on every push. The check is required: fix what is real, reply to the rest and resolve the review's threads, then merge once every thread is resolved. No human approval is needed, with [a few exceptions](./code-review.md#prs-that-still-need-a-human-review) ([code-review.md](./code-review.md)).
 6. `/clear` before the next task. Long sessions drift.
 
 ## Project skills
@@ -42,7 +42,7 @@ Shared skills in `.claude/skills/` make every session reproduce the same pattern
 |---|---|---|---|
 | `kafka-consumer` | Listener + `processed_event` dedup in one transaction, error handler with 3 attempts and DLT, contract test against `contracts/events/` | P2 | booking's `catalog.rooms` consumer |
 | `outbox-producer` | Outbox table, relay, key = `roomId`, envelope fields | P1 | catalog's room events |
-| `rest-endpoint` | Controller + Bean Validation + Problem Details advice + springdoc annotations | P1 | catalog's room endpoints |
+| `rest-endpoint` | Controller + Bean Validation + Problem Details advice + springdoc annotations | P1 | catalog's building endpoints |
 | `spring-service` | Dockerfile, healthcheck, env-based config, Flyway, compose entry | P5 | the walking skeleton |
 | `roomflow-review` | Review of a PR against the grading rubric, its issue, the contracts and the demo steps, plus `/code-review high` on the first run (later runs: a bug review of the new commits only; docs-only PRs: none); posts its findings as a review on the PR. Runs on every non-draft PR and on every push to it (`.github/workflows/roomflow-review.yml`). `--handin` audits the whole repo and runs `demo/demo.sh` live | P2 | the spec's evaluation section and [code-review.md](./code-review.md) |
 

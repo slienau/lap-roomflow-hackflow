@@ -1,0 +1,42 @@
+# Every value a deployment may change comes from an env var: ${VAR:default}.
+# Defaults match docker-compose.yml; secrets default to empty, never to a real value.
+spring:
+  application:
+    name: notification-service
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://notification-db:5432/notification}
+    username: ${DB_USER:notification}
+    password: ${DB_PASSWORD:}
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:broker:9092}
+    consumer:
+      # Fixed group id = compose service name (docs/events.md, consumer rule 3).
+      group-id: notification-service
+      # A new group starts at the beginning, so it sees events published before it joined.
+      auto-offset-reset: earliest
+      # Events are JSON strings without type headers (ADR 0009).
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+    producer:
+      # Dead letters are re-published as the unchanged string records (ADR 0009).
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      acks: all
+  mail:
+    host: ${SPRING_MAIL_HOST:mailhog}
+    port: ${SPRING_MAIL_PORT:1025}
+
+roomflow:
+  kafka:
+    # First pause between the 3 attempts of a failing record (then 5x as long) before it goes to <topic>.DLT
+    # (docs/events.md, rule 4). PT2S gives 2 s + 10 s, enough for a database restart.
+    retry-backoff: ${KAFKA_RETRY_BACKOFF:PT2S}
+  notification:
+    campus-timezone: ${CAMPUS_TIMEZONE:Europe/Berlin}
+    mail-from: ${MAIL_FROM:noreply@roomflow.local}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
