@@ -164,10 +164,16 @@ export function recentBookings(options: RecentBookingsOptions): RecentBookings {
   const toggle = document.getElementById('recent-bookings-toggle') as HTMLButtonElement
 
   let bookings: Booking[] = []
+  // False until Booking has answered once: before that an empty list means "not known yet", so the
+  // card must not say "No recent bookings." (e.g. when the rooms answer first, or Booking is down).
+  let loaded = false
   let lastBuildingId = ''
   let showAll = false
 
   function render(): void {
+    if (!loaded) {
+      return
+    }
     const nowMs = Date.now()
     const roomsLoaded = options.hasRoomsLoaded()
     const statusFilter = options.getBookingStatus()
@@ -212,6 +218,7 @@ export function recentBookings(options: RecentBookingsOptions): RecentBookings {
             signal: context.signal,
             timeoutMs: context.timeoutMs,
           })
+          loaded = true
           lastBuildingId = context.buildingId
           render()
         }),
