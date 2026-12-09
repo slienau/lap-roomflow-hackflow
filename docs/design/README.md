@@ -32,4 +32,4 @@ Status colours: Available `#81B5A0` (occupancy under 50 %, Checked In), Warning 
 - One page: a charcoal sidebar whose entries jump to sections of that page, and a card grid with the five required elements plus the optional recent bookings list.
 - The live marker and the "Last Updated" time sit in the Live Occupancy card.
 - One **Filter** button in the header opens a panel. *Building* filters the whole page through the `buildingId` parameter of the analytics endpoints and is kept in the URL. *Room Status* (Live Occupancy list) and *Booking Status* (Recent Bookings list) filter in the browser.
-- Details stay one step away instead of always on screen: exact occupancy percentages and booked/used hours on hover, the Booked vs Used definitions behind an info button, older recent bookings behind "Show All".
+- Details stay one step away instead of always on screen: exact occupancy percentages and booked/used hours on hover, the Booked vs Used definitions behind an info button, recent bookings beyond the first five behind "Show All" in the card header. The expanded list leaves the Booked vs Used card beside it at its own height.

@@ -18,8 +18,15 @@ export function formatPercent(fraction: number | null): string {
   return fraction === null ? '–' : `${Math.round(fraction * 100)} %`
 }
 
-/** Formats [startIso, endIso) in the campus time zone, omitting today's date when both instants fall on today. */
-export function formatBookingWindow(startIso: string, endIso: string, timeZone: string, now = new Date()): string {
+export interface BookingWindow {
+  /** Start and end clock times, such as '14:00–15:30'. */
+  time: string
+  /** '' when the booking starts and ends today; otherwise its day, such as '10 Dec' or '9 Dec – 10 Dec'. */
+  date: string
+}
+
+/** Splits [startIso, endIso) into clock times and, unless both instants fall on today, the day, in the campus time zone. */
+export function formatBookingWindow(startIso: string, endIso: string, timeZone: string, now = new Date()): BookingWindow {
   const start = new Date(startIso)
   const end = new Date(endIso)
   const dateFmt = new Intl.DateTimeFormat('en-GB', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' })
@@ -29,14 +36,13 @@ export function formatBookingWindow(startIso: string, endIso: string, timeZone: 
   const todayKey = dateFmt.format(now)
   const startKey = dateFmt.format(start)
   const endKey = dateFmt.format(end)
-  const startHm = hmFmt.format(start)
-  const endHm = hmFmt.format(end)
+  const time = `${hmFmt.format(start)}–${hmFmt.format(end)}`
 
   if (startKey === todayKey && endKey === todayKey) {
-    return `${startHm}–${endHm}`
+    return { time, date: '' }
   }
   if (startKey === endKey) {
-    return `${shortDateFmt.format(start)}, ${startHm}–${endHm}`
+    return { time, date: shortDateFmt.format(start) }
   }
-  return `${shortDateFmt.format(start)} ${startHm}–${shortDateFmt.format(end)} ${endHm}`
+  return { time, date: `${shortDateFmt.format(start)} – ${shortDateFmt.format(end)}` }
 }
