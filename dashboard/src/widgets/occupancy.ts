@@ -67,6 +67,26 @@ function level(ratio: number): string {
   return ratio >= MID_LEVEL ? 'is-mid' : 'is-low'
 }
 
+/**
+ * Makes `rows` the children of `container`, in that order, and moves only what is out of place. A
+ * row that is inserted again starts without a transition, so its bar would jump to the new width;
+ * a row that is left alone glides there.
+ */
+function arrange(container: HTMLElement, rows: HTMLElement[]): void {
+  const wanted = new Set<Element>(rows)
+  for (const child of [...container.children]) {
+    if (!wanted.has(child)) {
+      child.remove()
+    }
+  }
+  rows.forEach((row, index) => {
+    const current = container.children[index]
+    if (current !== row) {
+      container.insertBefore(row, current ?? null)
+    }
+  })
+}
+
 /** The Live Occupancy card: one row per room from GET /analytics/occupancy, plus the three counters. */
 export function liveOccupancy(getRoomStatus: () => RoomStatus, staleAfterMs: number, campusTimezone: string): LiveOccupancy {
   const list = document.getElementById('room-list') as HTMLElement
@@ -134,12 +154,7 @@ export function liveOccupancy(getRoomStatus: () => RoomStatus, staleAfterMs: num
     const shown = rooms
       .filter((room) => status === '' || states.get(room.roomId) === status)
       .sort((a, b) => a.roomName.localeCompare(b.roomName, 'en', { numeric: true }))
-    const shownIds = new Set(shown.map((room) => room.roomId))
-    for (const [roomId, row] of rows) {
-      if (!shownIds.has(roomId)) {
-        row.remove()
-      }
-    }
+    arrange(list, shown.map((room) => rowFor(room, states.get(room.roomId) ?? 'no-signal')))
     // Rooms that left the answer (deleted, or outside the building) lose their row for good.
     const knownIds = new Set(rooms.map((room) => room.roomId))
     for (const roomId of [...rows.keys()]) {
@@ -147,7 +162,6 @@ export function liveOccupancy(getRoomStatus: () => RoomStatus, staleAfterMs: num
         rows.delete(roomId)
       }
     }
-    list.append(...shown.map((room) => rowFor(room, states.get(room.roomId) ?? 'no-signal')))
     empty.hidden = shown.length > 0
   }
 
