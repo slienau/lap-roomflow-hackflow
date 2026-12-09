@@ -29,13 +29,17 @@ Conventions: [`api.md`](../api.md).
 
 - `building(id, name, address)`
 - `room(id, building_id → building, name, capacity, type, equipment text[])`
-- `outbox(...)`: see [ADR 0004](../adr/0004-transactional-outbox.md)
+- `outbox(id, event_id, event_type, topic, event_key, payload, created_at, sent_at)`: one row per event, published by a relay in `id` order and marked sent after the broker acknowledged it; see [ADR 0004](../adr/0004-transactional-outbox.md)
 
 Persistence: Spring Data JPA, schema managed by Flyway.
 
 ## Events
 
 Produces `ROOM_CREATED`, `ROOM_UPDATED`, `ROOM_DELETED` on `catalog.rooms` ([`events.md`](../events.md)). Consumes nothing.
+
+## Configuration
+
+`OUTBOX_POLL_INTERVAL` (default `PT0.5S`, see [`architecture.md`](../architecture.md#shared-configuration-variables)), database and Kafka settings.
 
 ## Seed data
 

@@ -58,7 +58,7 @@ class RoomFailureTest {
     @Test
     void returnsNotFoundWhenRoomIsDeletedDuringUpdate() {
         UUID roomId = UUID.randomUUID();
-        given(rooms.findById(roomId)).willReturn(
+        given(rooms.findByIdForUpdate(roomId)).willReturn(
                 Optional.of(new Room(roomId, buildingId, "A-101", 30, RoomType.LAB, List.of())));
         given(buildings.existsById(buildingId)).willReturn(true);
         given(rooms.saveAndFlush(any())).willThrow(

@@ -135,4 +135,5 @@ Only Booking changes a booking's status. Clients may only set `CANCELLED`; `CHEC
 | `NO_SHOW_PROBABILITY` | `0.2` | simulator | Chance that a booking gets no occupancy at all. |
 | `CAMPUS_TIMEZONE` | `Europe/Berlin` | analytics, dashboard | Time zone for day buckets. |
 | `DASHBOARD_REFRESH_INTERVAL` | `PT5S` | dashboard | How often the dashboard polls the API; clamped to 5 to 10 s. |
+| `OUTBOX_POLL_INTERVAL` | `PT0.5S` | catalog, booking | How often the outbox relay looks for unsent events ([ADR 0004](./adr/0004-transactional-outbox.md)). |
 | `AUTH_ENABLED` | `false` | gateway | Turns JWT checks at the gateway on or off ([ADR 0007](./adr/0007-auth-at-the-gateway.md)). Stays `false` until the [Keycloak extension](./services/keycloak.md) is done. |

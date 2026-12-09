@@ -128,6 +128,7 @@ services:
       DB_USER: catalog
       DB_PASSWORD: ${CATALOG_DB_PASSWORD:-catalog}
       KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:-broker:9092}
+      OUTBOX_POLL_INTERVAL: ${OUTBOX_POLL_INTERVAL:-PT0.5S}
     depends_on:
       catalog-db:
         condition: service_healthy
@@ -148,6 +149,7 @@ services:
       NO_SHOW_SWEEP_INTERVAL: ${NO_SHOW_SWEEP_INTERVAL:-PT10S}
       NO_SHOW_GRACE: ${NO_SHOW_GRACE:-PT2M}
       KAFKA_RETRY_BACKOFF: ${KAFKA_RETRY_BACKOFF:-PT2S}
+      OUTBOX_POLL_INTERVAL: ${OUTBOX_POLL_INTERVAL:-PT0.5S}
     depends_on:
       booking-db:
         condition: service_healthy
