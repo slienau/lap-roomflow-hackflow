@@ -12,34 +12,48 @@ Source of truth for Bookings. Enforces overlap and capacity rules against a loca
 
 | Method | Path | Notes |
 |---|---|---|
-| `GET` | `/bookings?roomId=&from=&to=` | Filters optional. `from`/`to` select bookings that **overlap** `[from, to)`. |
-| `POST` | `/bookings` | Body: `roomId`, `organizer`, `title`, `start`, `end`, `expectedAttendees`. Created as `CONFIRMED`. |
+| `GET` | `/bookings?roomId=&from=&to=` | Filters optional. `from`/`to` select bookings that **overlap** `[from, to)`: `end > from` and `start < to`; a single bound applies only its half, and `from ≥ to` matches nothing. Returns bookings of every status, ordered by `start`. |
+| `POST` | `/bookings` | Body: `roomId`, `organizer`, `title`, `start`, `end`, `expectedAttendees`. Created as `CONFIRMED`; 201 with a relative `Location: bookings/{id}`, which resolves against the called URI, so it is also correct through the gateway's `/api` prefix. |
 | `GET` | `/bookings/{id}` | |
-| `PUT` | `/bookings/{id}` | Changes writable fields; rules re-checked against all other active bookings. `roomId` is immutable: a different `roomId` → 400 with a field error (to move a booking, cancel it and create a new one; events are keyed by `roomId`, so a move would split one booking's events across two partitions). Only `CONFIRMED` bookings can be changed. `status` may only be set to `CANCELLED`: that cancels the booking exactly like `DELETE` (`BOOKING_CANCELLED` with `reason = USER`) and ignores every other field in the body. Any other change publishes `BOOKING_UPDATED`. |
-| `DELETE` | `/bookings/{id}` | **Cancels** the booking (status `CANCELLED`, `reason = USER`), returns 204. The record stays for analytics ([ADR 0008](../adr/0008-delete-booking-means-cancel.md)). |
+| `PUT` | `/bookings/{id}` | Changes writable fields; rules re-checked against all other active bookings. `roomId` is immutable: a different `roomId` → 400 with a field error (to move a booking, cancel it and create a new one; events are keyed by `roomId`, so a move would split one booking's events across two partitions). Only `CONFIRMED` bookings can be changed. `status` may only be set to `CANCELLED`: that cancels the booking exactly like `DELETE` (`BOOKING_CANCELLED` with `reason = USER`) and ignores every other field in the body: they need not be present or pass validation, but must still be readable (a malformed UUID, time or number is a 400 with a field error, see below). `status` absent or `CONFIRMED` changes the fields; any other value, including an unknown one, → 400 with a field error on `status`. Any other change publishes `BOOKING_UPDATED`. |
+| `DELETE` | `/bookings/{id}` | **Cancels** the booking (status `CANCELLED`, `reason = USER`), returns 204. The record stays for analytics ([ADR 0008](../adr/0008-delete-booking-means-cancel.md)). Only `CONFIRMED` bookings can be cancelled; cancelling any other, including an already cancelled one, → 409 `ILLEGAL_STATUS_TRANSITION`. |
 
 Validation (400): `organizer` is an e-mail address; `title` non-blank (≤ 200 chars); `start < end`; `start` not more than 1 minute in the past (on `PUT` only checked when `start` changes, so an ongoing booking can still be edited or cancelled); `expectedAttendees ≥ 1`; `roomId` exists and is not deleted in the replica (`UNKNOWN_ROOM`).
 
+Responses carry the fields of `booking` in the booking events ([`contracts/events/booking-created.json`](../../contracts/events/booking-created.json)): `id`, `roomId`, `organizer`, `title`, `start`, `end`, `expectedAttendees`, `status`, `createdAt`.
+
+A 400 for invalid fields lists every invalid field in `errors`, found in one pass: the field constraints, `start < end` (reported on `end`), a past `start`, a changed `roomId` and an unknown or deleted room (on `PUT` only while the booking is `CONFIRMED`; otherwise it gets 409 `ILLEGAL_STATUS_TRANSITION`). If the room is one of them, the problem also carries `code: UNKNOWN_ROOM`. A value that cannot be read (e.g. an unknown `status`, a malformed UUID or time, a fractional or too large number) is a field error on that field; see [`api.md#error-body`](../api.md#error-body) for why it is reported alone.
+
 Business rules (409, see [`api.md`](../api.md) for codes):
 
-- `CAPACITY_EXCEEDED`: `expectedAttendees > room.capacity`.
-- `BOOKING_OVERLAP`: another **active** booking (`CONFIRMED` or `CHECKED_IN`) of the same room overlaps. Intervals are half-open `[start, end)`, so back-to-back bookings are allowed.
+- `CAPACITY_EXCEEDED`: `expectedAttendees > room.capacity`; as many attendees as the capacity are allowed.
+- `BOOKING_OVERLAP`: another **active** booking (`CONFIRMED` or `CHECKED_IN`) of the same room overlaps. Intervals are half-open `[start, end)`, so back-to-back bookings are allowed. On `PUT` the booking itself does not count. `detail` names the first conflicting booking (by `start`) with its interval and `id`.
 - `ILLEGAL_STATUS_TRANSITION`: e.g. cancelling a `NO_SHOW` booking.
 
-**Concurrency:** two simultaneous requests for the same slot must not both succeed. Lock the room replica row (`SELECT … FOR UPDATE`) inside the transaction that checks overlap and inserts. Stretch: a PostgreSQL exclusion constraint on `(room_id, tstzrange(start, end))` for active bookings.
+`POST` and `PUT` check in this order and stop at the first failure, so a response carries one `code`: 400 for invalid fields (all of them in one response, as above), then `ILLEGAL_STATUS_TRANSITION` (`PUT` only), then `CAPACITY_EXCEEDED`, then `BOOKING_OVERLAP`. A 409 has no `errors`. `PUT` replaces the whole booking, so it checks capacity against the room's current capacity and overlap against all other active bookings even when, say, only the `title` changes. A cancelling `PUT` and `DELETE` check neither rule.
+
+**Concurrency:** two simultaneous requests for the same slot must not both succeed. Lock the room replica row (`SELECT … FOR UPDATE`) inside the transaction that checks overlap and inserts. The room lookup of the validation is this locking read; the overlap query runs after it as a statement of its own, so under PostgreSQL's default READ COMMITTED it sees the booking of a request that held the lock before. Lock order is the room row first, then booking rows; anything that locks both (such as the `ROOM_DELETED` reaction cancelling bookings) must follow it, or two transactions can deadlock. Stretch: a PostgreSQL exclusion constraint on `(room_id, tstzrange(start, end))` for active bookings.
 
 ## Data model
 
 - `booking(id, room_id, organizer, title, start_at, end_at, expected_attendees, status, created_at, updated_at, occupancy_seen boolean)`
 - `room_replica(id, building_id, name, capacity, type, deleted boolean, updated_at)`: written only by the `catalog.rooms` consumer.
 - `room_last_reading(room_id, reading_at)`: timestamp of the latest processed reading per room, written only by the `sensors.occupancy` consumer. No foreign key to `room_replica` (no order across topics).
-- `processed_event(event_id, processed_at)` and `outbox(...)`: see [`events.md`](../events.md).
+- `processed_event(event_id, processed_at)`: see [`events.md`](../events.md#consumer-rules).
+- `outbox(id, event_id, event_type, topic, event_key, payload, created_at, sent_at)`: the transactional outbox ([ADR 0004](../adr/0004-transactional-outbox.md)). `id` is an identity column and gives the publishing order; `payload` is the event's JSON text (`text`, sent unchanged, [ADR 0009](../adr/0009-events-as-json-strings.md)); `sent_at` is null until the broker acknowledged the record. A partial index covers the unsent rows. Sent rows are kept; nothing deletes them.
 
 Persistence: Spring Data JPA, schema by Flyway. Status changes and the overlap lock use explicit queries (`@Modifying` conditional `UPDATE`, `SELECT … FOR UPDATE`).
 
 ## Events
 
 Produces on `bookings.events`: `BOOKING_CREATED`, `BOOKING_UPDATED`, `BOOKING_CANCELLED` (with `reason`), `BOOKING_CHECKED_IN`, `BOOKING_NO_SHOW`.
+
+Publishing (decided in #19):
+
+- Every successful change writes **exactly one** event to the `outbox` in its own transaction: `POST` one `BOOKING_CREATED`, `PUT` one `BOOKING_UPDATED` (also when no field changed), `DELETE` and `PUT` with `status = CANCELLED` one `BOOKING_CANCELLED` with `reason = USER`. A rejected request (400, 404, 409, including a second cancel) writes none. Check-in, no-show and room deletion (#20–#22) publish through the same `BookingEvents.publish`.
+- The outbox row is always inserted **after** the statement that locks the booking row (the insert, or the conditional `UPDATE`), in the same transaction. Two events of one booking therefore get their `id` in commit order, and the relay publishes them in that order.
+- The event `timestamp` is the booking's `updated_at` after the change; for `BOOKING_CREATED` that equals `createdAt`. `updated_at` never moves backwards (`GREATEST(now, updated_at)` in the conditional updates): the service reads the clock before it locks the row, so of two changes that overtake each other the later one could otherwise carry the older time, and analytics drops a booking event older than the one it stored.
+- **Relay** (`OutboxRelay`): every `OUTBOX_POLL_INTERVAL` it reads the unsent rows ordered by `id` and sends them one at a time with key and value unchanged, waiting for the broker's acknowledgement (no own timeout: Kafka's delivery timeout completes the send). Only then is `sent_at` set. The first failure ends the run with a `WARN` naming the `eventId` (never the payload: it holds the organizer's e-mail address); the next run starts again at that row, forever, so a row is never skipped and a broker outage only delays events. No database transaction is held while waiting for the broker. A crash after the acknowledgement and before `sent_at` is set publishes the row again, which idempotent consumers absorb ([ADR 0004](../adr/0004-transactional-outbox.md)).
 
 Consumes:
 
@@ -48,7 +62,7 @@ Consumes:
 | `catalog.rooms` | Upsert the replica. On `ROOM_DELETED`: set `deleted = true` and cancel every `CONFIRMED` booking of that room with `end > event timestamp` (`reason = ROOM_DELETED`), all in one transaction. This covers upcoming bookings and ongoing ones that have not checked in yet; otherwise the latter would turn `NO_SHOW` because a deleted room gets no readings. `CHECKED_IN` bookings are left alone. The cut-off is the event timestamp, not the processing time, so a late consumer cancels the same bookings. |
 | `sensors.occupancy` | Record the reading's timestamp as the room's latest reading (`room_last_reading`, also for rooms not yet in the replica). If `peopleCount ≥ 1` and the timestamp lies in the **check-in window** `[start, min(start + CHECKIN_WINDOW, end))` of a `CONFIRMED` booking of that room, set it `CHECKED_IN`. The window never extends past the booking's end, so people arriving for a back-to-back booking cannot check in the previous one. Readings before `start` never count (the team's reading of the spec's "within 15 minutes of the start"). |
 
-Capacity changes (`ROOM_UPDATED`) do not touch existing bookings; they only affect new requests.
+Capacity changes (`ROOM_UPDATED`) do not touch existing bookings; they only affect later requests, including a `PUT` of an existing booking.
 
 Room replica details (decided in #16; the project skill `kafka-consumer` describes the pattern):
 
@@ -71,7 +85,9 @@ Decided here because Booking owns the status ([ADR 0005](../adr/0005-check-in-ev
 
 ## Configuration
 
-`CHECKIN_WINDOW`, `NO_SHOW_SWEEP_INTERVAL`, `NO_SHOW_GRACE` (see [`architecture.md`](../architecture.md#shared-configuration-variables)), `KAFKA_RETRY_BACKOFF` (first pause between consumer retries, default `PT2S`, [above](#events)), plus datasource and Kafka settings.
+`CHECKIN_WINDOW`, `NO_SHOW_SWEEP_INTERVAL`, `NO_SHOW_GRACE` (see [`architecture.md`](../architecture.md#shared-configuration-variables)), `KAFKA_RETRY_BACKOFF` (first pause between consumer retries, default `PT2S`, [above](#events)), `OUTBOX_POLL_INTERVAL` (pause between two runs of the outbox relay, default `PT0.5S`, [above](#events)), plus datasource and Kafka settings.
+
+Note for the no-show sweep (#22): Spring Boot's scheduler has **one thread** by default, and the relay blocks it while the broker is down (each send waits up to Kafka's delivery timeout). The sweep must not wait behind it, so #22 adds a second scheduler thread (`spring.task.scheduling.pool.size`) together with the job.
 
 ## Acceptance criteria
 
