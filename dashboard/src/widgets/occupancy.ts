@@ -32,6 +32,20 @@ const ROW_TEMPLATE = `
 // A bar is split into at most this many segments.
 const MAX_SEGMENTS = 12
 
+// A room changes lists only after this many readings in a row say so. One reading with people in an
+// empty room (someone passing through) then shows in its compact row, and the lists stay as they are.
+const STEADY_READINGS = 2
+
+/** Where a room is listed. */
+interface Placement {
+  /** With the rooms in use, as a row with a bar; otherwise in the compact list. */
+  inUse: boolean
+  /** How many readings in a row have said the opposite. */
+  against: number
+  /** The reading counted last, so a redraw or a second request for the same reading counts once. */
+  readingAt: string | null
+}
+
 /**
  * People per bar segment: the smallest round number (1, 2, 5, 10, 20, 25, 50, …) that splits the
  * capacity into at most MAX_SEGMENTS, so the dividers stand for real head counts.
@@ -103,8 +117,8 @@ export function liveOccupancy(getRoomStatus: () => RoomStatus, staleAfterMs: num
   const countNoSignal = document.getElementById('count-no-signal') as HTMLElement
   // Rows are kept per room and updated in place, so the bars move instead of being redrawn.
   const rows = new Map<string, HTMLElement>()
-  // Which rooms are listed with a bar, as rooms in use; the others are in the compact list.
-  let inUse = new Map<string, boolean>()
+  // Which list each room is in: with a bar, as a room in use, or in the compact list.
+  let placements = new Map<string, Placement>()
   let rooms: RoomOccupancy[] = []
   // Until analytics has answered once there is nothing to draw: the counters keep their '–' instead
   // of claiming the campus has no rooms. An empty answer is a real result, hence a flag.
@@ -116,14 +130,23 @@ export function liveOccupancy(getRoomStatus: () => RoomStatus, staleAfterMs: num
 
   /** Sorts the rooms of a new answer into the two lists. */
   function place(now: number): void {
-    const placed = new Map<string, boolean>()
+    const placed = new Map<string, Placement>()
     for (const room of rooms) {
       const state = roomState(room, now, staleAfterMs)
-      const before = inUse.get(room.roomId)
+      // A room seen for the first time goes where its reading puts it.
+      const placement = placements.get(room.roomId) ?? { inUse: state === 'occupied', against: 0, readingAt: room.readingAt }
       // A room without a signal stays where it was: an old count says nothing about now.
-      placed.set(room.roomId, state === 'no-signal' && before !== undefined ? before : state === 'occupied')
+      if (state !== 'no-signal' && room.readingAt !== placement.readingAt) {
+        placement.against = (state === 'occupied') === placement.inUse ? 0 : placement.against + 1
+        if (placement.against >= STEADY_READINGS) {
+          placement.inUse = !placement.inUse
+          placement.against = 0
+        }
+        placement.readingAt = room.readingAt
+      }
+      placed.set(room.roomId, placement)
     }
-    inUse = placed
+    placements = placed
   }
 
   function rowFor(room: RoomOccupancy, state: RoomState, compact: boolean): HTMLElement {
@@ -180,7 +203,7 @@ export function liveOccupancy(getRoomStatus: () => RoomStatus, staleAfterMs: num
       .sort((a, b) => a.roomName.localeCompare(b.roomName, 'en', { numeric: true }))
     const rowsOf = (compact: boolean) =>
       shown
-        .filter((room) => (inUse.get(room.roomId) ?? false) !== compact)
+        .filter((room) => (placements.get(room.roomId)?.inUse ?? false) !== compact)
         .map((room) => rowFor(room, states.get(room.roomId) ?? 'no-signal', compact))
     arrange(list, rowsOf(false))
     arrange(compactList, rowsOf(true))
