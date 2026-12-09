@@ -5,11 +5,11 @@ on:
   push:
     branches: [main]
 
-# A push to a PR cancels the run of its previous commit. Runs on main are never cancelled:
-# each one decides from its own push whether Maven runs, so a cancelled run of a merge that
-# changed a module would never be made up for by the next one.
+# A push to a PR cancels the run of its previous commit. Every push to main gets a group
+# of its own, so its run is neither cancelled nor replaced while it waits: each run decides
+# from its own push whether Maven runs, and a later run would not make up for a dropped one.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:

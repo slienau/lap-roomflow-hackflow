@@ -15,7 +15,8 @@ name: roomflow-review
 # do this, because a workflow it skips leaves the required check pending.
 # Required check of the ruleset "Protect main": a PR merges only when it is green. It
 # fails on tier-1 findings (a broken demo step or hand-in item) and when it can't review
-# the PR (fork or Dependabot PR, no secret, no result file). See docs/code-review.md.
+# the PR (fork or Dependabot PR, no secret, no result file), unless the PR is a draft or
+# docs-only and so needs no review. See docs/code-review.md.
 #
 # claude-code-action replaces .claude/ with the base branch's copy before it runs, so a
 # PR is always reviewed by the skill as it is on main.
