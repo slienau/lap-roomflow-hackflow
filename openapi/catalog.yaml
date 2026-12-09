@@ -1,0 +1,615 @@
+openapi: 3.1.0
+info:
+  title: OpenAPI definition
+  version: v0
+servers:
+- url: http://localhost:8000/api
+  description: RoomFlow gateway
+paths:
+  /rooms/{id}:
+    get:
+      tags:
+      - Rooms
+      summary: Get one room
+      operationId: findById
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: The room
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/RoomResponse'
+        '400':
+          description: The id is not a UUID
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                invalid id:
+                  description: invalid id
+                  value:
+                    type: about:blank
+                    title: Bad Request
+                    status: 400
+                    detail: 'Failed to convert ''id'' with value: ''not-a-uuid'''
+                    instance: /buildings/not-a-uuid
+        '404':
+          description: Unknown room
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              example:
+                type: about:blank
+                title: Not Found
+                status: 404
+                detail: Room 7a2b6c1e-1d0f-4b5e-9c3a-2f1e0d9c8b7a does not exist
+                instance: /rooms/7a2b6c1e-1d0f-4b5e-9c3a-2f1e0d9c8b7a
+    put:
+      tags:
+      - Rooms
+      summary: Replace a room's building, name, capacity, type and equipment
+      operationId: update
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RoomRequest'
+        required: true
+      responses:
+        '200':
+          description: Room updated
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/RoomResponse'
+        '400':
+          description: Invalid input, unknown buildingId or an id that is not a UUID
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                validation:
+                  description: validation
+                  value:
+                    type: about:blank
+                    title: Bad Request
+                    status: 400
+                    detail: Request validation failed
+                    instance: /rooms
+                    errors:
+                    - field: capacity
+                      message: must be less than or equal to 1000
+                    - field: buildingId
+                      message: building 7a2b6c1e-1d0f-4b5e-9c3a-2f1e0d9c8b7a does not exist
+                invalid id:
+                  description: invalid id
+                  value:
+                    type: about:blank
+                    title: Bad Request
+                    status: 400
+                    detail: 'Failed to convert ''id'' with value: ''not-a-uuid'''
+                    instance: /buildings/not-a-uuid
+        '404':
+          description: Unknown room
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              example:
+                type: about:blank
+                title: Not Found
+                status: 404
+                detail: Room 7a2b6c1e-1d0f-4b5e-9c3a-2f1e0d9c8b7a does not exist
+                instance: /rooms/7a2b6c1e-1d0f-4b5e-9c3a-2f1e0d9c8b7a
+        '409':
+          description: The building already has a room with this name
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              example:
+                type: about:blank
+                title: Conflict
+                status: 409
+                detail: Building 00000000-0000-4000-a000-0000000000b1 already has a room named A-101 Lecture Hall
+                instance: /rooms
+    delete:
+      tags:
+      - Rooms
+      summary: Delete a room (hard delete)
+      operationId: delete
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '204':
+          description: Room deleted
+        '400':
+          description: The id is not a UUID
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                invalid id:
+                  description: invalid id
+                  value:
+                    type: about:blank
+                    title: Bad Request
+                    status: 400
+                    detail: 'Failed to convert ''id'' with value: ''not-a-uuid'''
+                    instance: /buildings/not-a-uuid
+        '404':
+          description: Unknown room
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              example:
+                type: about:blank
+                title: Not Found
+                status: 404
+                detail: Room 7a2b6c1e-1d0f-4b5e-9c3a-2f1e0d9c8b7a does not exist
+                instance: /rooms/7a2b6c1e-1d0f-4b5e-9c3a-2f1e0d9c8b7a
+  /buildings/{id}:
+    get:
+      tags:
+      - Buildings
+      summary: Get one building
+      operationId: findById_1
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: The building
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/BuildingResponse'
+        '400':
+          description: The id is not a UUID
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                invalid id:
+                  description: invalid id
+                  value:
+                    type: about:blank
+                    title: Bad Request
+                    status: 400
+                    detail: 'Failed to convert ''id'' with value: ''not-a-uuid'''
+                    instance: /buildings/not-a-uuid
+        '404':
+          description: Unknown building
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              example:
+                type: about:blank
+                title: Not Found
+                status: 404
+                detail: Building 7a2b6c1e-1d0f-4b5e-9c3a-2f1e0d9c8b7a does not exist
+                instance: /buildings/7a2b6c1e-1d0f-4b5e-9c3a-2f1e0d9c8b7a
+    put:
+      tags:
+      - Buildings
+      summary: Replace a building's name and address
+      operationId: update_1
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BuildingRequest'
+        required: true
+      responses:
+        '200':
+          description: Building updated
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/BuildingResponse'
+        '400':
+          description: Invalid input or an id that is not a UUID
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                validation:
+                  description: validation
+                  value:
+                    type: about:blank
+                    title: Bad Request
+                    status: 400
+                    detail: Request validation failed
+                    instance: /buildings
+                    errors:
+                    - field: name
+                      message: must not be blank
+                invalid id:
+                  description: invalid id
+                  value:
+                    type: about:blank
+                    title: Bad Request
+                    status: 400
+                    detail: 'Failed to convert ''id'' with value: ''not-a-uuid'''
+                    instance: /buildings/not-a-uuid
+        '404':
+          description: Unknown building
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              example:
+                type: about:blank
+                title: Not Found
+                status: 404
+                detail: Building 7a2b6c1e-1d0f-4b5e-9c3a-2f1e0d9c8b7a does not exist
+                instance: /buildings/7a2b6c1e-1d0f-4b5e-9c3a-2f1e0d9c8b7a
+    delete:
+      tags:
+      - Buildings
+      summary: Delete a building that has no rooms
+      operationId: delete_1
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '204':
+          description: Building deleted
+        '400':
+          description: The id is not a UUID
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                invalid id:
+                  description: invalid id
+                  value:
+                    type: about:blank
+                    title: Bad Request
+                    status: 400
+                    detail: 'Failed to convert ''id'' with value: ''not-a-uuid'''
+                    instance: /buildings/not-a-uuid
+        '404':
+          description: Unknown building
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              example:
+                type: about:blank
+                title: Not Found
+                status: 404
+                detail: Building 7a2b6c1e-1d0f-4b5e-9c3a-2f1e0d9c8b7a does not exist
+                instance: /buildings/7a2b6c1e-1d0f-4b5e-9c3a-2f1e0d9c8b7a
+        '409':
+          description: The building still has rooms
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              example:
+                type: about:blank
+                title: Conflict
+                status: 409
+                detail: Building Main Building (00000000-0000-4000-a000-0000000000b1) still has rooms; delete them first
+                instance: /buildings/00000000-0000-4000-a000-0000000000b1
+                code: BUILDING_NOT_EMPTY
+  /rooms:
+    get:
+      tags:
+      - Rooms
+      summary: List rooms; all filters are optional and combinable
+      operationId: search
+      parameters:
+      - name: buildingId
+        in: query
+        description: Only rooms in this building
+        required: false
+        schema:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        example: 00000000-0000-4000-a000-0000000000b1
+      - name: minCapacity
+        in: query
+        description: Only rooms with at least this capacity
+        required: false
+        schema:
+          type:
+          - integer
+          - 'null'
+          format: int32
+        example: 20
+      - name: type
+        in: query
+        description: Only rooms of this type
+        required: false
+        schema:
+          type:
+          - string
+          - 'null'
+          enum:
+          - LECTURE
+          - LAB
+          - MEETING
+        example: LAB
+      responses:
+        '200':
+          description: Matching rooms, sorted by name
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/RoomResponse'
+        '400':
+          description: A filter has the wrong type
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                invalid filter:
+                  description: invalid filter
+                  value:
+                    type: about:blank
+                    title: Bad Request
+                    status: 400
+                    detail: 'Failed to convert ''type'' with value: ''KITCHEN'''
+                    instance: /rooms
+    post:
+      tags:
+      - Rooms
+      summary: Create a room
+      operationId: create
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RoomRequest'
+        required: true
+      responses:
+        '201':
+          description: Room created
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/RoomResponse'
+        '400':
+          description: Invalid input or unknown buildingId
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              example:
+                type: about:blank
+                title: Bad Request
+                status: 400
+                detail: Request validation failed
+                instance: /rooms
+                errors:
+                - field: capacity
+                  message: must be less than or equal to 1000
+                - field: buildingId
+                  message: building 7a2b6c1e-1d0f-4b5e-9c3a-2f1e0d9c8b7a does not exist
+        '409':
+          description: The building already has a room with this name
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              example:
+                type: about:blank
+                title: Conflict
+                status: 409
+                detail: Building 00000000-0000-4000-a000-0000000000b1 already has a room named A-101 Lecture Hall
+                instance: /rooms
+  /buildings:
+    get:
+      tags:
+      - Buildings
+      summary: List all buildings
+      operationId: findAll
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/BuildingResponse'
+    post:
+      tags:
+      - Buildings
+      summary: Create a building
+      operationId: create_1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BuildingRequest'
+        required: true
+      responses:
+        '201':
+          description: Building created
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/BuildingResponse'
+        '400':
+          description: Invalid input
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              example:
+                type: about:blank
+                title: Bad Request
+                status: 400
+                detail: Request validation failed
+                instance: /buildings
+                errors:
+                - field: name
+                  message: must not be blank
+components:
+  schemas:
+    RoomRequest:
+      type: object
+      properties:
+        buildingId:
+          type: string
+          format: uuid
+          example: 00000000-0000-4000-a000-0000000000b1
+        name:
+          type: string
+          example: A-101 Lecture Hall
+          maxLength: 100
+          minLength: 0
+        capacity:
+          type: integer
+          format: int32
+          example: 120
+          maximum: 1000
+          minimum: 1
+        type:
+          type: string
+          enum:
+          - LECTURE
+          - LAB
+          - MEETING
+          example: LECTURE
+        equipment:
+          type: array
+          description: May be empty
+          items:
+            type: string
+            example: projector
+            minLength: 1
+      required:
+      - buildingId
+      - capacity
+      - equipment
+      - name
+      - type
+    ProblemDetail:
+      type: object
+      properties:
+        type:
+          type: string
+          format: uri
+        title:
+          type: string
+        status:
+          type: integer
+          format: int32
+        detail:
+          type: string
+        instance:
+          type: string
+          format: uri
+        properties:
+          type: object
+          additionalProperties: {}
+    RoomResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          example: 00000000-0000-4000-a000-000000000101
+        buildingId:
+          type: string
+          format: uuid
+          example: 00000000-0000-4000-a000-0000000000b1
+        name:
+          type: string
+          example: A-101 Lecture Hall
+        capacity:
+          type: integer
+          format: int32
+          example: 120
+        type:
+          type: string
+          enum:
+          - LECTURE
+          - LAB
+          - MEETING
+          example: LECTURE
+        equipment:
+          type: array
+          items:
+            type: string
+            example: projector
+    BuildingRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          example: Main Building
+          maxLength: 100
+          minLength: 0
+        address:
+          type: string
+          example: Via Roma 1, 39100 Bolzano
+          minLength: 1
+      required:
+      - address
+      - name
+    BuildingResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          example: 00000000-0000-4000-a000-0000000000b1
+        name:
+          type: string
+          example: Main Building
+        address:
+          type: string
+          example: Via Roma 1, 39100 Bolzano
