@@ -60,4 +60,4 @@ Running it (decided in #36):
 - [x] All five elements render with live data and refresh without page reload.
 - [x] The building filter changes every element.
 - [x] Analytics being down shows an error banner, and the dashboard recovers by itself.
-- [ ] `demo/demo.sh` runs all 6 steps green on a clean machine, twice in a row.
+- [x] `demo/demo.sh` runs all 6 steps green on a clean machine, twice in a row.
