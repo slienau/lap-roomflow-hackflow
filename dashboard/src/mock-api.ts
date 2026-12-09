@@ -17,10 +17,14 @@ export function mockGet<T>(path: string, params: Record<string, string>): T {
   if (data === undefined) {
     throw new Error(`No mock file for ${path}`)
   }
-  const buildingId = params.buildingId
-  if (buildingId && Array.isArray(data)) {
-    const rows = data as { buildingId?: string }[]
-    return rows.filter((row) => row.buildingId === undefined || row.buildingId === buildingId) as T
+  if (!Array.isArray(data)) {
+    return data as T
   }
-  return data as T
+  let rows = data as { buildingId?: string }[]
+  const buildingId = params.buildingId
+  if (buildingId) {
+    rows = rows.filter((row) => row.buildingId === undefined || row.buildingId === buildingId)
+  }
+  const limit = Number(params.limit)
+  return (limit > 0 ? rows.slice(0, limit) : rows) as T
 }

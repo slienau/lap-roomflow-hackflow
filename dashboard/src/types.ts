@@ -27,3 +27,26 @@ export interface RoomOccupancy {
   /** UTC instant of the latest reading; null while the room has none, e.g. right after it was created. */
   readingAt: string | null
 }
+
+/** Bookings created on one calendar day in the campus time zone; `date` is `YYYY-MM-DD`. */
+export interface BookingsPerDay {
+  date: string
+  count: number
+}
+
+/** Booked and used hours of one room in the requested window (GLOSSARY.md: booked hours, used hours). */
+export interface BookedVsUsed {
+  roomId: string
+  roomName: string
+  bookedHours: number
+  usedHours: number
+}
+
+export interface TopRoom {
+  roomId: string
+  roomName: string
+  bookingCount: number
+  bookedHours: number
+  /** Fraction 0.0–1.0 of the booked time the room was occupied; null when it has no booked time. */
+  utilisation: number | null
+}
