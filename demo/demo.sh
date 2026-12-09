@@ -8,20 +8,23 @@
 # then run from anywhere:
 #   demo/demo.sh              pauses for Enter between steps (live demo)
 #   demo/demo.sh --no-pause   runs straight through (rehearsal, CI-like checks)
-# Env: GATEWAY (default http://localhost:8000), DASHBOARD (default http://localhost:8080).
+# Env: GATEWAY (default http://localhost:8000), DASHBOARD (default http://localhost:8080), KEYCLOAK
+# (default http://localhost:8180, only used when the gateway checks tokens, i.e. AUTH_ENABLED=true).
 # Needs bash, curl, jq and docker compose (step 5 stops and starts analytics-service).
 set -euo pipefail
 
 GATEWAY="${GATEWAY:-http://localhost:8000}"
 GATEWAY="${GATEWAY%/}"
 DASHBOARD="${DASHBOARD:-http://localhost:8080}"
+KEYCLOAK="${KEYCLOAK:-http://localhost:8180}"
+KEYCLOAK="${KEYCLOAK%/}"
 PAUSE=true
 [ -t 0 ] || PAUSE=false
 
 for arg in "$@"; do
   case "$arg" in
     --no-pause) PAUSE=false ;;
-    -h|--help) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "unknown option: $arg (see --help)" >&2; exit 2 ;;
   esac
 done
@@ -76,11 +79,34 @@ hours_from_now() {
 # Time of an ISO instant as HH:MM UTC, for the output.
 hhmm() { sed -E 's/^.*T([0-9]{2}:[0-9]{2}).*$/\1 UTC/' <<< "$1"; }
 
+# Keycloak extension (docs/services/keycloak.md): when the gateway checks tokens (step 1 finds out), every
+# write carries a token of demo-admin, whose role admin covers catalog and booking writes. Reads stay public.
+AUTH=false
+TOKEN=""
+TOKEN_AT=0
+fresh_token() {
+  $AUTH || return 0
+  # Tokens live 30 minutes; a new one after 20 keeps a long, paused live demo going.
+  if [ -n "$TOKEN" ] && [ $((SECONDS - TOKEN_AT)) -lt 1200 ]; then
+    return 0
+  fi
+  TOKEN=$(curl -sS --max-time 10 "$KEYCLOAK/realms/roomflow/protocol/openid-connect/token" \
+    -d grant_type=password -d client_id=roomflow-cli -d username=demo-admin \
+    --data-urlencode "password=${KEYCLOAK_DEMO_ADMIN_PASSWORD:-admin}" 2> /dev/null \
+    | jqr '.access_token // empty' 2> /dev/null) || TOKEN=""
+  [ -n "$TOKEN" ] || die "no token for demo-admin from Keycloak at $KEYCLOAK. Check 'docker compose ps keycloak', or restart the gateway without auth: AUTH_ENABLED=false docker compose up -d --wait gateway"
+  TOKEN_AT=$SECONDS
+}
+
 # api METHOD PATH [BODY]: sets STATUS and BODY; never fails on an HTTP error status.
 api() {
   local method="$1" path="$2" data="${3:-}" out
   local args=(-sS --max-time 15 -X "$method" -H 'Accept: application/json' -w '\n%{http_code}')
   [ -n "$data" ] && args+=(-H 'Content-Type: application/json' -d "$data")
+  if [ "$method" != GET ] && $AUTH; then
+    fresh_token
+    args+=(-H "Authorization: Bearer $TOKEN")
+  fi
   out=$(curl "${args[@]}" "$GATEWAY$path" 2>&1) || { STATUS=000; BODY="${out%$'\n'*}"; return 0; }
   out=$(tr -d '\r' <<< "$out")
   STATUS="${out##*$'\n'}"
@@ -190,6 +216,17 @@ if [ -z "$WINDOW" ] || [ "$WINDOW" -gt 120 ]; then
   die "booking-service runs with a check-in window of ${WINDOW:-?} s; step 4 needs CHECKIN_WINDOW=PT1M. Restart with: CHECKIN_WINDOW=PT1M docker compose up -d --wait booking-service"
 fi
 ok "check-in window is ${WINDOW} s (CHECKIN_WINDOW)"
+
+# A write without a token shows whether the gateway checks tokens: 401 with AUTH_ENABLED=true, otherwise
+# catalog rejects the empty body with 400 and nothing is created.
+api POST /api/buildings '{}'
+if [ "$STATUS" == 401 ]; then
+  AUTH=true
+  fresh_token
+  ok "auth is on (AUTH_ENABLED=true): writes use a Keycloak token of demo-admin, reads need none"
+else
+  ok "auth is off (AUTH_ENABLED=false): no tokens needed"
+fi
 look "open the dashboard: $DASHBOARD"
 pause
 

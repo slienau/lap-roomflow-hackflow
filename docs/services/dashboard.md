@@ -42,7 +42,7 @@ When the [Keycloak extension](./keycloak.md) is enabled, all `GET` endpoints sta
 
 - Works against a fresh `docker compose up --build` with only `.env` defaults (and `CHECKIN_WINDOW=PT1M`).
 - Step 2 retries `POST /api/bookings` while it answers `400 UNKNOWN_ROOM`, for up to 5 s: a new room reaches Booking's replica asynchronously. The README explains this as eventual consistency, a deliberate consequence of the spec's rule 2.
-- Once the [Keycloak extension](./keycloak.md) is done: fetches a token from Keycloak first when `AUTH_ENABLED=true`.
+- [Keycloak extension](./keycloak.md): step 1 sends `POST /api/buildings` with an empty body and no token. `401` means the gateway checks tokens: the script fetches a token of `demo-admin` from `KEYCLOAK` (default `http://localhost:8180`) and sends it with every write, a new one after 20 minutes. Otherwise (catalog answers `400`, nothing is created) it sends no tokens, so it runs with `AUTH_ENABLED=false` too. Reads never carry a token.
 - Step 3 prints the 409 Problem Details body.
 - Step 4 creates one `[attend]` and one `[no-show]` booking starting ~30 s from now, then polls until both are resolved.
 - Step 5 runs `docker compose stop analytics-service`, creates bookings, then `docker compose start analytics-service`.

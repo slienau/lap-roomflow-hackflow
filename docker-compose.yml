@@ -239,7 +239,11 @@ services:
       CATALOG_URL: ${CATALOG_URL:-http://catalog-service:8080}
       BOOKING_URL: ${BOOKING_URL:-http://booking-service:8080}
       ANALYTICS_URL: ${ANALYTICS_URL:-http://analytics-service:8080}
-      AUTH_ENABLED: ${AUTH_ENABLED:-false}
+      # Token checks (docs/services/keycloak.md). No depends_on keycloak: the gateway fetches Keycloak's keys
+      # on the first write with a token, so a broken Keycloak never stops it from starting (ADR 0007).
+      AUTH_ENABLED: ${AUTH_ENABLED:-true}
+      KEYCLOAK_URL: ${KEYCLOAK_URL:-http://keycloak:8080}
+      KEYCLOAK_PUBLIC_URL: ${KEYCLOAK_PUBLIC_URL:-http://localhost:8180}
     depends_on:
       catalog-service:
         condition: service_healthy
