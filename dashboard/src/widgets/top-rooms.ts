@@ -70,7 +70,7 @@ export function topRooms(): Widget {
         })
         // Analytics ranks every room and fills the limit with rooms that have no booking in the window
         // (seen on a fresh system); those are not "most booked" and are left out.
-        const booked = rooms.filter((room) => room.bookingCount > 0)
+        const booked = rooms.filter((room) => room.bookingCount > 0 || room.bookedHours > 0)
         body.replaceChildren(...booked.map((room, index) => row(room, index + 1)))
         table.hidden = booked.length === 0
         note.hidden = booked.length > 0
