@@ -5,6 +5,8 @@ import static org.awaitility.Awaitility.await;
 
 import com.jayway.jsonpath.JsonPath;
 import it.lap.roomflow.catalog.TestcontainersConfiguration;
+import it.lap.roomflow.catalog.outbox.OutboxEvent;
+import it.lap.roomflow.catalog.outbox.OutboxRelay;
 import it.lap.roomflow.catalog.outbox.OutboxRepository;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -56,6 +58,9 @@ class SeedDataTest {
     private Flyway flyway;
 
     @Autowired
+    private OutboxRelay relay;
+
+    @Autowired
     private JsonMapper json;
 
     @Test
@@ -94,12 +99,26 @@ class SeedDataTest {
         assertThat(room101.get("room")).isEqualTo(example.get("room"));
     }
 
+    /**
+     * A restart publishes no seed event again: Flyway does not run V4 a second time, the relay has marked the
+     * 12 seed rows sent, and another relay run sends nothing (catalog.md#acceptance-criteria).
+     */
     @Test
-    void runningTheMigrationsAgainAddsNothing() {
-        long before = outbox.count();
+    void restartPublishesNoSeedEventAgain() {
+        readSeedEvents();
+        await().atMost(Duration.ofSeconds(30)).untilAsserted(() -> assertThat(seedRows())
+                .hasSize(SEED_ROOMS.size())
+                .allSatisfy(row -> assertThat(row.getSentAt()).isPresent()));
 
         assertThat(flyway.migrate().migrationsExecuted).isZero();
-        assertThat(outbox.count()).isEqualTo(before);
+        relay.publishPending();
+
+        assertThat(seedRows()).hasSize(SEED_ROOMS.size());
+        assertThat(readSeedEvents()).hasSize(SEED_ROOMS.size());
+    }
+
+    private List<OutboxEvent> seedRows() {
+        return outbox.findAll().stream().filter(row -> SEED_ROOMS.contains(row.getEventKey())).toList();
     }
 
     private List<ConsumerRecord<String, String>> readSeedEvents() {
