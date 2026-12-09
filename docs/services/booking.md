@@ -39,13 +39,21 @@ Business rules (409, see [`api.md`](../api.md) for codes):
 - `booking(id, room_id, organizer, title, start_at, end_at, expected_attendees, status, created_at, updated_at, occupancy_seen boolean)`
 - `room_replica(id, building_id, name, capacity, type, deleted boolean, updated_at)`: written only by the `catalog.rooms` consumer.
 - `room_last_reading(room_id, reading_at)`: timestamp of the latest processed reading per room, written only by the `sensors.occupancy` consumer. No foreign key to `room_replica` (no order across topics).
-- `processed_event(event_id, processed_at)` and `outbox(...)`: see [`events.md`](../events.md).
+- `processed_event(event_id, processed_at)`: see [`events.md`](../events.md#consumer-rules).
+- `outbox(id, event_id, topic, message_key, payload, created_at, sent_at)`: the transactional outbox ([ADR 0004](../adr/0004-transactional-outbox.md)). `id` is an identity column and gives the publishing order; `payload` is the event's JSON text (`text`, sent unchanged, [ADR 0009](../adr/0009-events-as-json-strings.md)); `sent_at` is null until the broker acknowledged the record. A partial index covers the unsent rows. Sent rows are kept; nothing deletes them.
 
 Persistence: Spring Data JPA, schema by Flyway. Status changes and the overlap lock use explicit queries (`@Modifying` conditional `UPDATE`, `SELECT … FOR UPDATE`).
 
 ## Events
 
 Produces on `bookings.events`: `BOOKING_CREATED`, `BOOKING_UPDATED`, `BOOKING_CANCELLED` (with `reason`), `BOOKING_CHECKED_IN`, `BOOKING_NO_SHOW`.
+
+Publishing (decided in #19):
+
+- Every successful change writes **exactly one** event to the `outbox` in its own transaction: `POST` one `BOOKING_CREATED`, `PUT` one `BOOKING_UPDATED` (also when no field changed), `DELETE` and `PUT` with `status = CANCELLED` one `BOOKING_CANCELLED` with `reason = USER`. A rejected request (400, 404, 409, including a second cancel) writes none. Check-in, no-show and room deletion (#20–#22) publish through the same `BookingEvents.publish`.
+- The outbox row is always inserted **after** the statement that locks the booking row (the insert, or the conditional `UPDATE`), in the same transaction. Two events of one booking therefore get their `id` in commit order, and the relay publishes them in that order.
+- The event `timestamp` is the booking's `updated_at` after the change; for `BOOKING_CREATED` that equals `createdAt`. `updated_at` never moves backwards (`GREATEST(now, updated_at)` in the conditional updates): the service reads the clock before it locks the row, so of two changes that overtake each other the later one could otherwise carry the older time, and analytics drops a booking event older than the one it stored.
+- **Relay** (`OutboxRelay`): every `OUTBOX_POLL_INTERVAL` it reads the unsent rows ordered by `id` and sends them one at a time with key and value unchanged, waiting for the broker's acknowledgement (no own timeout: Kafka's delivery timeout completes the send). Only then is `sent_at` set. The first failure ends the run with a `WARN` naming the `eventId` (never the payload: it holds the organizer's e-mail address); the next run starts again at that row, forever, so a row is never skipped and a broker outage only delays events. No database transaction is held while waiting for the broker. A crash after the acknowledgement and before `sent_at` is set publishes the row again, which idempotent consumers absorb ([ADR 0004](../adr/0004-transactional-outbox.md)).
 
 Consumes:
 
@@ -77,7 +85,9 @@ Decided here because Booking owns the status ([ADR 0005](../adr/0005-check-in-ev
 
 ## Configuration
 
-`CHECKIN_WINDOW`, `NO_SHOW_SWEEP_INTERVAL`, `NO_SHOW_GRACE` (see [`architecture.md`](../architecture.md#shared-configuration-variables)), `KAFKA_RETRY_BACKOFF` (first pause between consumer retries, default `PT2S`, [above](#events)), plus datasource and Kafka settings.
+`CHECKIN_WINDOW`, `NO_SHOW_SWEEP_INTERVAL`, `NO_SHOW_GRACE` (see [`architecture.md`](../architecture.md#shared-configuration-variables)), `KAFKA_RETRY_BACKOFF` (first pause between consumer retries, default `PT2S`, [above](#events)), `OUTBOX_POLL_INTERVAL` (pause between two runs of the outbox relay, default `PT0.5S`, [above](#events)), plus datasource and Kafka settings.
+
+Note for the no-show sweep (#22): Spring Boot's scheduler has **one thread** by default, and the relay blocks it while the broker is down (each send waits up to Kafka's delivery timeout). The sweep must not wait behind it, so #22 adds a second scheduler thread (`spring.task.scheduling.pool.size`) together with the job.
 
 ## Acceptance criteria
 
