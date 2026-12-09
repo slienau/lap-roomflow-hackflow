@@ -66,10 +66,12 @@ jqr() { jq -r "$@" | tr -d '\r'; }
 seconds_from_now() {
   date -u -d "+$1 seconds" +%Y-%m-%dT%H:%M:%SZ 2> /dev/null || date -u -v+"$1"S +%Y-%m-%dT%H:%M:%SZ
 }
-# ISO instant N hours from now at minute MM (default 00) of that hour.
+# ISO instant at minute MM (default 00) of the hour N hours after the run started. One fixed anchor,
+# so instants computed at different moments of a run never land on different sides of an hour change.
+ANCHOR=$(( $(date -u +%s) / 3600 * 3600 ))
 hours_from_now() {
-  local minute="${2:-00}"
-  date -u -d "+$1 hours" +%Y-%m-%dT%H:"$minute":00Z 2> /dev/null || date -u -v+"$1"H +%Y-%m-%dT%H:"$minute":00Z
+  local epoch=$((ANCHOR + $1 * 3600)) minute="${2:-00}"
+  date -u -d "@$epoch" +%Y-%m-%dT%H:"$minute":00Z 2> /dev/null || date -u -r "$epoch" +%Y-%m-%dT%H:"$minute":00Z
 }
 # Time of an ISO instant as HH:MM UTC, for the output.
 hhmm() { sed -E 's/^.*T([0-9]{2}:[0-9]{2}).*$/\1 UTC/' <<< "$1"; }
@@ -170,10 +172,15 @@ if [ "$STATUS" != 200 ]; then
   say "  CHECKIN_WINDOW=PT1M docker compose up --build -d --wait"
   die "stack not running"
 fi
-unhealthy=""
-for service in catalog-service booking-service analytics-service sensor-simulator gateway dashboard; do
-  state=$(service_health "$service")
-  [ "$state" == healthy ] || unhealthy+=" $service($state)"
+# Up to 90 s: right after 'up' or a previous run's step 5 a healthcheck may still say 'starting'.
+for _ in $(seq 1 45); do
+  unhealthy=""
+  for service in catalog-service booking-service analytics-service sensor-simulator gateway dashboard; do
+    state=$(service_health "$service")
+    [ "$state" == healthy ] || unhealthy+=" $service($state)"
+  done
+  [ -z "$unhealthy" ] && break
+  sleep 2
 done
 [ -z "$unhealthy" ] || die "not healthy:$unhealthy. Wait for 'docker compose up --wait' or check 'docker compose ps'."
 ok "all services healthy, gateway answers at $GATEWAY"
@@ -306,6 +313,11 @@ while [ "$SECONDS" -lt "$deadline" ]; do
 done
 [ "$after" == "$CREATED_IN_BUILDING" ] || die "analytics counts ${after:-no} bookings after the restart, expected $CREATED_IN_BUILDING"
 ok "analytics caught up: $after bookings in the demo building (was $before)"
+for _ in $(seq 1 45); do
+  [ "$(service_health analytics-service)" == healthy ] && break
+  sleep 2
+done
+[ "$(service_health analytics-service)" == healthy ] || die "analytics-service answers but its healthcheck is not healthy after 90 s"
 look "the banner disappears by itself and 'Bookings Over Time' shows today's new bookings"
 pause
 
@@ -329,6 +341,9 @@ done
 say "bookings of D-101:"
 jqr '.[] | "        \(.status | . + (" " * (12 - length)))\(.start)  \(.title)"' <<< "$BODY"
 [ "$pending" == 0 ] || die "the future bookings of the deleted room are not CANCELLED"
+# shellcheck disable=SC2016 # $a is a jq variable
+[ "$(jqr --arg a "$ATTEND" '.[] | select(.id == $a) | .status' <<< "$BODY")" == CHECKED_IN ] \
+  || die "the checked-in [attend] booking did not keep its status"
 ok "both future bookings are CANCELLED; the checked-in [attend] booking keeps its status"
 look "D-101 disappears from Live Occupancy and from the charts"
 
