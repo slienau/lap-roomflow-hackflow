@@ -22,6 +22,8 @@ All endpoints are `GET`, accept an optional `buildingId` filter, and return JSON
 
 Query parameter bounds: `days` must be in `1–365`; `limit` must be in `1–100`. Out-of-range values return `400 Bad Request` with RFC 9457 Problem Details and an `errors` array.
 
+The [live updates extension](./live-updates.md#stream-contract) adds one endpoint that returns no JSON and takes no `buildingId`: `GET /analytics/stream`, a Server-Sent Events stream of change signals. Its rules are in [that work package](./live-updates.md#analytics-sending-signals).
+
 ## Read model (proposal)
 
 - `room(id, building_id, name, capacity, deleted)`
@@ -50,11 +52,11 @@ No foreign keys between these tables: events from different topics arrive in no 
 
 ## Acceptance criteria
 
-- [ ] Every endpoint answers in < 200 ms with seed data plus a few hours of readings.
-- [ ] Every endpoint honours `buildingId`.
-- [ ] Demo step 5: stop analytics, create bookings, restart it: the dashboard shows them within one refresh.
-- [ ] Processing the same event twice does not change any number (test with `contracts/events/`).
-- [ ] A message that cannot be deserialized (e.g. invalid JSON on `bookings.events`) goes straight to `bookings.events.DLT` without retries, and processing continues.
-- [ ] A message that throws in the listener is attempted 3 times, then goes to the DLT, and processing continues.
-- [ ] Readings processed before their booking's `BOOKING_CREATED` (e.g. after a restart) still count towards that booking's utilisation.
+- [x] Every endpoint answers in < 200 ms with seed data plus a few hours of readings.
+- [x] Every endpoint honours `buildingId`.
+- [x] Demo step 5: stop analytics, create bookings, restart it: the dashboard shows them within one refresh.
+- [x] Processing the same event twice does not change any number (test with `contracts/events/`).
+- [x] A message that cannot be deserialized (e.g. invalid JSON on `bookings.events`) goes straight to `bookings.events.DLT` without retries, and processing continues.
+- [x] A message that throws in the listener is attempted 3 times, then goes to the DLT, and processing continues.
+- [x] Readings processed before their booking's `BOOKING_CREATED` (e.g. after a restart) still count towards that booking's utilisation.
 

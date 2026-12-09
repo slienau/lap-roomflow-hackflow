@@ -21,10 +21,11 @@ Build and test all services (Java 21, Docker for Testcontainers): `./mvnw verify
 | http://localhost:8000/api | API gateway |
 | http://localhost:8090 | Kafka UI (topics, consumer groups, DLTs) |
 | http://localhost:8025 | MailHog (e-mails from notification-service, extension) |
+| http://localhost:8180 | Keycloak admin console, user `admin` (extension; tokens for the demo users in [keycloak.md](docs/services/keycloak.md#keycloak-setup)) |
 
 ## Architecture
 
-Six Spring Boot services (one of them the notification extension), a dashboard, Kafka and MailHog, all started by one `docker compose up`. Full picture, flows and configuration: [docs/architecture.md](docs/architecture.md).
+Six Spring Boot services (one of them the notification extension), a dashboard, Kafka, MailHog and Keycloak (extension, not used by any service yet), all started by one `docker compose up`. Full picture, flows and configuration: [docs/architecture.md](docs/architecture.md).
 
 ```mermaid
 flowchart LR
@@ -126,7 +127,7 @@ Where the assignment leaves room, the team decided as follows. The binding versi
 - **Only active bookings block a room:** overlap is checked only against `CONFIRMED` and `CHECKED_IN` bookings, and capacity compares a booking's `expectedAttendees` with the room's capacity. Intervals include their start and exclude their end, so back-to-back bookings are allowed.
 - **The simulator learns rooms and bookings from events** and plans plausible readings: zero outside bookings (with occasional passers-by), 70–100 % of the expected attendees for attended bookings, zero for no-shows. `[attend]` and `[no-show]` in a booking's title force the outcome for the demo ([ADR 0006](docs/adr/0006-simulator-consumes-events.md)).
 - **Analytics numbers** ([GLOSSARY.md](GLOSSARY.md)): bookings per day count created bookings, cancelled ones included; utilisation is occupied time inside non-cancelled bookings divided by booked time, so it never exceeds 100 %; day buckets use `CAMPUS_TIMEZONE`.
-- **Authentication** (extension, not built yet): per [ADR 0007](docs/adr/0007-auth-at-the-gateway.md) it happens only at the gateway, with reads public. Until it is built, `AUTH_ENABLED` is `false` and no Keycloak container runs.
+- **Authentication** (extension, in progress): per [ADR 0007](docs/adr/0007-auth-at-the-gateway.md) it happens only at the gateway, with reads public. The Keycloak container with the `roomflow` realm already runs ([keycloak.md](docs/services/keycloak.md)), but the gateway does not check tokens yet: `AUTH_ENABLED` defaults to `false` and every request is accepted without a token.
 
 ## Verifying it
 

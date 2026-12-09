@@ -1,6 +1,6 @@
 # Work package: notification-service (extension)
 
-**Owner:** Person 3 (Niladri) · **Folder:** `./notification` · **Database:** `notification-db` · **Mail UI:** MailHog at http://localhost:8025 · **Starts:** after M2, once every required acceptance criterion is green ([PLAN.md](../PLAN.md))
+**Owner:** Person 3 (Niladri) · **Folder:** `./notification` · **Database:** `notification-db` · **Mail UI:** MailHog at http://localhost:8025 · **Starts:** as soon as the issues it depends on are closed ([PLAN.md](../PLAN.md#extensions))
 
 `notification-service`, `notification-db` and `mailhog` are added to `docker-compose.yml` when this package starts.
 
@@ -23,6 +23,6 @@ Room names are not part of booking events. Either keep a small room-name replica
 
 ## Acceptance criteria
 
-- [ ] Creating a booking shows a confirmation mail in MailHog within a few seconds.
-- [ ] A no-show produces a warning mail.
-- [ ] Restarting notification-service sends no duplicate mails and catches up on missed events.
+- [x] Creating a booking shows a confirmation mail in MailHog within a few seconds.
+- [x] A no-show produces a warning mail.
+- [x] Restarting notification-service sends no duplicate mails and catches up on missed events.

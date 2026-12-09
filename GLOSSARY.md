@@ -57,7 +57,10 @@ A sensor's report of how many people were in a room at a given moment.
 _Avoid_: Measurement, sample, sensor event
 
 **Occupied**:
-A room whose most recent occupancy reading reports at least one person.
+A room whose most recent occupancy reading reports at least one person. For the current state (Rooms Occupied Now, Live Occupancy) that reading must also be younger than `3 × SIMULATOR_INTERVAL`; an older one means No Signal.
+
+**No Signal**:
+A room whose latest occupancy reading is at least `3 × SIMULATOR_INTERVAL` old, or that has no reading yet. Its current state is unknown, so it is neither occupied nor free.
 
 **Booked hours**:
 The total duration of non-cancelled bookings of a room within a period.
@@ -74,3 +77,9 @@ The part of a room's booked hours during which the room was not occupied: booked
 
 **No-show rate**:
 The share of resolved bookings (checked in or no-show) that ended as no-show.
+
+## Live updates
+
+**Change signal**:
+A notice on the dashboard's live stream that one kind of data (rooms, bookings or occupancy) has changed. It carries no data; the dashboard reloads what it shows.
+_Avoid_: Event (reserved for messaging), notification (reserved for e-mails), push message

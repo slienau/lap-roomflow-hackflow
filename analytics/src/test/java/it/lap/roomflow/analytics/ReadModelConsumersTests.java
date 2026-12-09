@@ -7,6 +7,7 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
+import it.lap.roomflow.analytics.booking.BookingEvent;
 import it.lap.roomflow.analytics.booking.BookingReadModelService;
 import java.io.IOException;
 import java.time.Duration;
@@ -27,6 +28,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.testcontainers.kafka.KafkaContainer;
+import tools.jackson.databind.json.JsonMapper;
 
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest(properties = "roomflow.kafka.retry-backoff=PT0.05S")
@@ -43,6 +45,9 @@ class ReadModelConsumersTests {
 
     @MockitoSpyBean
     private BookingReadModelService bookingReadModelService;
+
+    @MockitoSpyBean
+    private JsonMapper jsonMapper;
 
     @Test
     void consumesAllThreeTopicsAndIgnoresDuplicateDeliveries() throws IOException {
@@ -143,6 +148,7 @@ class ReadModelConsumersTests {
             assertThat(record.key()).isEqualTo(roomId.toString());
             assertThat(record.value()).isEqualTo(malformedPayload);
         });
+        verify(jsonMapper, times(1)).readValue(malformedPayload, BookingEvent.class);
 
         await().atMost(Duration.ofSeconds(15))
                 .untilAsserted(() -> assertThat(countById("booking", "id", validBookingId)).isEqualTo(1));

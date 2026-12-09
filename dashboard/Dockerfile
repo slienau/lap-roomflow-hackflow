@@ -17,6 +17,8 @@ ENV GATEWAY_URL=http://gateway:8080
 # Served to the SPA as /config.json; compose overrides them from .env.
 ENV CAMPUS_TIMEZONE=Europe/Berlin
 ENV DASHBOARD_REFRESH_INTERVAL=PT5S
+# Readings older than 3 × SIMULATOR_INTERVAL show "No Signal" in Live Occupancy.
+ENV SIMULATOR_INTERVAL=PT5S
 EXPOSE 80
 # busybox wget ships with the Alpine base image.
 HEALTHCHECK --interval=10s --timeout=5s --start-period=10s --retries=5 \

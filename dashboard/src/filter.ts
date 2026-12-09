@@ -9,6 +9,7 @@ const ROOM_STATUSES: [RoomStatus, string][] = [
   ['', 'All'],
   ['occupied', 'Occupied'],
   ['free', 'Free'],
+  ['no-signal', 'No Signal'],
 ]
 
 export type BookingStatusFilter = '' | BookingStatus

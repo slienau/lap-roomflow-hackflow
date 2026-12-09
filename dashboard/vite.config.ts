@@ -7,6 +7,7 @@ function runtimeConfig(env: Record<string, string>): Plugin {
   const body = JSON.stringify({
     campusTimezone: env.CAMPUS_TIMEZONE ?? 'Europe/Berlin',
     refreshInterval: env.DASHBOARD_REFRESH_INTERVAL ?? 'PT5S',
+    simulatorInterval: env.SIMULATOR_INTERVAL ?? 'PT5S',
   })
   return {
     name: 'roomflow-runtime-config',

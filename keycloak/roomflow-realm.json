@@ -1,0 +1,51 @@
+{
+  "realm": "roomflow",
+  "enabled": true,
+  "sslRequired": "none",
+  "registrationAllowed": false,
+  "accessTokenLifespan": 1800,
+  "roles": {
+    "realm": [
+      { "name": "admin", "description": "Manages buildings and rooms; may also book" },
+      { "name": "user", "description": "Creates and cancels bookings" }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "roomflow-cli",
+      "name": "RoomFlow demo script and API clients",
+      "enabled": true,
+      "publicClient": true,
+      "directAccessGrantsEnabled": true,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "serviceAccountsEnabled": false
+    }
+  ],
+  "users": [
+    {
+      "username": "demo-admin",
+      "enabled": true,
+      "email": "demo-admin@roomflow.local",
+      "emailVerified": true,
+      "firstName": "Demo",
+      "lastName": "Admin",
+      "credentials": [
+        { "type": "password", "value": "${KEYCLOAK_DEMO_ADMIN_PASSWORD}", "temporary": false }
+      ],
+      "realmRoles": ["admin"]
+    },
+    {
+      "username": "demo-user",
+      "enabled": true,
+      "email": "demo-user@roomflow.local",
+      "emailVerified": true,
+      "firstName": "Demo",
+      "lastName": "User",
+      "credentials": [
+        { "type": "password", "value": "${KEYCLOAK_DEMO_USER_PASSWORD}", "temporary": false }
+      ],
+      "realmRoles": ["user"]
+    }
+  ]
+}

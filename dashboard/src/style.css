@@ -228,6 +228,12 @@ h2 {
   flex: 2 1 400px;
 }
 
+/* Keeps a card at its own height when its neighbour grows (an expanded Recent Bookings list), so
+   no empty space opens under a fixed-height chart. */
+.row > .card-keep-height {
+  align-self: flex-start;
+}
+
 .column > .card {
   flex: 1 1 auto;
 }
@@ -242,6 +248,20 @@ h2 {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+}
+
+/* Caption and a text button together at the end of a card header. */
+.card-header-end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+
+/* Like the info button: the negative margin keeps the 36 px button from making the header taller. */
+.card-header-end .link-button {
+  margin: -8px -4px;
+  font-size: 13px;
 }
 
 .placeholder {
@@ -544,6 +564,10 @@ h2 {
   border: 1.5px solid var(--graphite);
 }
 
+.dot.is-no-signal {
+  background: var(--warning);
+}
+
 .swatch {
   width: 10px;
   height: 10px;
@@ -606,12 +630,21 @@ h2 {
   color: var(--white);
 }
 
+.room.is-no-signal .room-icon {
+  border-color: var(--warning);
+  background: var(--warning-tint);
+  color: var(--charcoal);
+}
+
 .room .icon-occupied,
-.room.is-occupied .icon-free {
+.room .icon-no-signal,
+.room.is-occupied .icon-free,
+.room.is-no-signal .icon-free {
   display: none;
 }
 
-.room.is-occupied .icon-occupied {
+.room.is-occupied .icon-occupied,
+.room.is-no-signal .icon-no-signal {
   display: block;
 }
 
@@ -640,13 +673,20 @@ h2 {
   font-weight: 600;
 }
 
+.room-tag.is-warning {
+  border-color: var(--warning);
+  background: var(--warning-tint);
+}
+
 .room-tag.is-off {
   /* Keeps its place while hidden: the bars must not jump each time a room crosses 90 %. */
   visibility: hidden;
 }
 
 @media (max-width: 700px) {
-  .room-tag.is-off {
+  /* The No Signal tag would leave no room for the name; the row's icon still shows the state. */
+  .room-tag.is-off,
+  .room-tag.is-warning {
     display: none;
   }
 }
@@ -938,85 +978,99 @@ h2 {
   white-space: nowrap;
 }
 
-/* Recent Bookings list */
+/* Recent Bookings list: time, title with room, badge, as in the approved design (docs/design).
+   One grid for all rows, with the mockup's widths for the time and badge columns. They are fixed,
+   not sized from the rows on screen, so they stay put when those rows change (Show All, a filter,
+   a booking turning Checked In during the demo); the title takes the rest. */
 .booking-list {
   list-style: none;
-  margin: 14px 0 0;
+  display: grid;
+  grid-template-columns: 106px minmax(0, 1fr) 108px;
+  column-gap: 12px;
+  margin: 8px 0 0;
   padding: 0;
 }
 
 .booking-item {
-  display: flex;
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 12px 0;
-  border-bottom: 1px solid rgba(223, 229, 231, 0.7);
+  padding: 11px 0;
+  border-top: 1px solid rgba(223, 229, 231, 0.7);
 }
 
-.booking-item:last-child {
-  border-bottom: 0;
-  padding-bottom: 0;
+.booking-time {
+  font-size: 16px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* The day under the time, only for bookings that don't start and end today. */
+.booking-date {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--graphite);
 }
 
 .booking-main {
   min-width: 0;
-  flex: 1 1 auto;
+}
+
+.booking-title,
+.booking-room {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .booking-title {
   font-weight: 500;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
-.booking-meta {
-  margin-top: 2px;
+.booking-room {
   font-size: 13px;
   color: var(--graphite);
-  font-variant-numeric: tabular-nums;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
+/* Each badge fills its 108 px column; dark text on every tint. Padding and gap are 1 px under the
+   mockup's, so "Checked In" fits too. */
 .booking-badge {
-  flex: 0 0 auto;
-  padding: 2px 10px;
-  border: 1px solid var(--mist);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 9px;
+  border: 1px solid;
   border-radius: 999px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   white-space: nowrap;
+  color: var(--charcoal);
+}
+
+.booking-badge svg {
+  flex: 0 0 auto;
 }
 
 .booking-badge.status-confirmed {
   border-color: var(--cyan);
   background: var(--cyan);
-  color: var(--charcoal);
 }
 
 .booking-badge.status-checked-in {
   border-color: #81b5a0;
-  background: #e4f0eb;
-  color: var(--charcoal);
+  background: #dcebe4;
 }
 
 .booking-badge.status-no-show {
   border-color: #ce8d8d;
   background: #f3e1e1;
-  color: var(--charcoal);
 }
 
 .booking-badge.status-cancelled {
   border-color: var(--mist);
   background: var(--porcelain);
-  color: var(--graphite);
-}
-
-.card-footer {
-  margin-top: 12px;
-  padding-top: 8px;
-  border-top: 1px solid rgba(223, 229, 231, 0.7);
 }
