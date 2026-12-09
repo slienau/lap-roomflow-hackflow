@@ -959,12 +959,13 @@ h2 {
 }
 
 /* Recent Bookings list: time, title with room, badge, as in the approved design (docs/design).
-   One grid for all rows, like the Live Occupancy list: the time and badge columns are as wide as
-   their widest entry, so the rows line up without fixed widths, and the title takes the rest. */
+   One grid for all rows, with the mockup's widths for the time and badge columns. They are fixed,
+   not sized from the rows on screen, so they stay put when those rows change (Show All, a filter,
+   a booking turning Checked In during the demo); the title takes the rest. */
 .booking-list {
   list-style: none;
   display: grid;
-  grid-template-columns: max-content minmax(0, 1fr) max-content;
+  grid-template-columns: 106px minmax(0, 1fr) 108px;
   column-gap: 12px;
   margin: 8px 0 0;
   padding: 0;
@@ -1015,12 +1016,13 @@ h2 {
   color: var(--graphite);
 }
 
-/* Each badge fills its grid column, so all of them are as wide as the widest; dark text on every tint. */
+/* Each badge fills its 108 px column; dark text on every tint. Padding and gap are 1 px under the
+   mockup's, so "Checked In" fits too. */
 .booking-badge {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 5px 10px;
+  gap: 5px;
+  padding: 5px 9px;
   border: 1px solid;
   border-radius: 999px;
   font-size: 13px;
