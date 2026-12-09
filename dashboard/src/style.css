@@ -766,3 +766,81 @@ h2 {
   line-height: 1.45;
   color: var(--graphite);
 }
+
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  font-size: 13px;
+  color: var(--graphite);
+}
+
+.chart-legend span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.swatch.is-booked {
+  --level: var(--slate);
+}
+
+.swatch.is-used {
+  --level: var(--cyan);
+  border: 1px solid var(--slate);
+}
+
+.info-button {
+  width: 36px;
+  height: 36px;
+  margin: -8px 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--mist);
+  border-radius: 50%;
+  background: var(--white);
+  color: var(--slate);
+}
+
+.info-panel {
+  margin: 12px 0 0;
+  padding: 12px 14px;
+  border: 1px solid var(--mist);
+  border-radius: 10px;
+  background: var(--porcelain);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--graphite);
+}
+
+.info-panel strong {
+  color: var(--charcoal);
+  font-weight: 600;
+}
+
+/* Figures under a chart, separated from it by a thin line. */
+.stats-below {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid rgba(223, 229, 231, 0.7);
+}
+
+.stats-below .stat {
+  flex: 1 1 110px;
+  padding: 0 12px;
+}
+
+.stats-below .stat:first-child {
+  padding-left: 0;
+}
+
+.stats-below .stat-value {
+  font-size: 22px;
+}
+
+/* The last figure names a room in its label and gets more room for it. */
+.stats-below .stat-wide {
+  flex: 1.6 1 170px;
+}

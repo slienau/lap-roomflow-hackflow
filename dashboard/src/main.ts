@@ -5,6 +5,7 @@ import { loadConfig } from './config.ts'
 import { createBuildingFilter } from './filter.ts'
 import { formatTime, greeting } from './format.ts'
 import { startPoller } from './poller.ts'
+import { bookedVsUsed } from './widgets/booked-vs-used.ts'
 import { bookingsOverTime } from './widgets/bookings-over-time.ts'
 import { kpiTiles } from './widgets/kpis.ts'
 import { liveOccupancy } from './widgets/occupancy.ts'
@@ -43,7 +44,13 @@ async function start(): Promise<void> {
   const palette = readPalette()
   applyChartDefaults(palette)
   const poller = startPoller({
-    widgets: [filter.widget, kpiTiles(filter.describeSelection), occupancy.widget, bookingsOverTime(palette)],
+    widgets: [
+      filter.widget,
+      kpiTiles(filter.describeSelection),
+      occupancy.widget,
+      bookingsOverTime(palette),
+      bookedVsUsed(palette),
+    ],
     intervalMs: refreshMs,
     getBuildingId: filter.getBuildingId,
     onRound: (failed) => {

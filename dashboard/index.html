@@ -152,8 +152,30 @@
 
         <div class="row">
           <section class="card card-wide" id="booked-vs-used">
-            <div class="card-header"><h2>Booked vs Used</h2></div>
-            <p class="placeholder">Booked and used hours per room appear here.</p>
+            <div class="card-header">
+              <h2>Booked vs Used</h2>
+              <div class="chart-legend">
+                <span><span class="swatch is-booked" aria-hidden="true"></span>Booked Hours</span>
+                <span><span class="swatch is-used" aria-hidden="true"></span>Used Hours</span>
+                <span>Per room, last 7 days</span>
+                <button type="button" class="info-button" id="usage-info-button" aria-expanded="false" aria-controls="usage-info" aria-label="What Booked Hours and Used Hours mean">
+                  <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8.5" /><path d="M12 11v5" /><path d="M12 7.5v.5" /></svg>
+                </button>
+              </div>
+            </div>
+            <p class="info-panel" id="usage-info" hidden>
+              <strong>Booked Hours</strong> is the time reserved by bookings that were not cancelled. <strong>Used Hours</strong> is the time with at least one person in the room, booked or not. Used above Booked means the room was occupied without a booking; Used below Booked points to no-shows or early finishes.
+            </p>
+            <div class="chart-box">
+              <canvas id="usage-chart" role="img" aria-label="Grouped bars of booked hours and used hours per room over the last 7 days, sorted by booked hours"></canvas>
+            </div>
+            <p class="chart-note" id="usage-note" hidden></p>
+            <div class="stats stats-below">
+              <div class="stat"><div class="stat-value" id="usage-booked">–</div><div class="stat-label">Booked Hours</div></div>
+              <div class="stat"><div class="stat-value" id="usage-used">–</div><div class="stat-label">Used Hours</div></div>
+              <div class="stat"><div class="stat-value" id="usage-share">–</div><div class="stat-label">Used vs Booked</div></div>
+              <div class="stat stat-wide"><div class="stat-value" id="usage-gap">–</div><div class="stat-label" id="usage-gap-label">Largest Gap</div></div>
+            </div>
           </section>
           <section class="card" id="recent-bookings">
             <div class="card-header"><h2>Recent Bookings</h2></div>
