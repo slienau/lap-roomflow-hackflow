@@ -20,12 +20,14 @@ All endpoints are `GET`, accept an optional `buildingId` filter, and return JSON
 
 `noShowRate7d` and `utilisation` are fractions `0.0–1.0` (the dashboard formats them as %); `null` when the denominator is 0.
 
+Query parameter bounds: `days` must be in `1–365`; `limit` must be in `1–100`. Out-of-range values return `400 Bad Request` with RFC 9457 Problem Details and an `errors` array.
+
 ## Read model (proposal)
 
 - `room(id, building_id, name, capacity, deleted)`
 - `booking(id, room_id, start_at, end_at, status, created_at)`: latest snapshot per booking.
 - `room_current_occupancy(room_id, people_count, reading_at)`
-- `room_occupancy_minute(room_id, minute_start, occupied_seconds)`: incremented per reading. Holds only facts from `sensors.occupancy`; which minutes fall inside a booking is decided at query time ([`events.md`](../events.md#consumer-rules), rule 6). Precomputing an "in booking" counter per reading would lose every reading processed before its booking's event, which is the normal case when analytics catches up after downtime.
+- `occupancy_reading(event_id, room_id, measured_at, occupied_seconds)`: one row per occupied reading. Holds only facts from `sensors.occupancy`; which readings fall inside a booking is decided at query time ([`events.md`](../events.md#consumer-rules), rule 6). Precomputing an "in booking" counter per reading would lose every reading processed before its booking's event, which is the normal case when analytics catches up after downtime.
 - `processed_event(event_id, processed_at)`
 
 Persistence: `JdbcClient` with plain SQL (the KPIs are aggregations and time-window joins), schema by Flyway.
@@ -42,7 +44,7 @@ No foreign keys between these tables: events from different topics arrive in no 
 - **bookings-per-day:** count of `BOOKING_CREATED` by `createdAt` day (cancelled ones still count; they were created).
 - **bookedHours:** sum of the parts of non-cancelled bookings that overlap `[now − days, now)`.
 - **usedHours:** each reading with `peopleCount ≥ 1` adds `SIMULATOR_INTERVAL` seconds of occupied time to its room and minute; summed over `[now − days, now)`.
-- **utilisation:** occupied time **inside** non-cancelled bookings ÷ booked time, last 7 days, so it never exceeds 100 %. Computed at query time by joining `room_occupancy_minute` with `booking`: a minute counts when its `minute_start` lies in `[start, end)` of a non-cancelled booking of that room.
+- **utilisation:** occupied time **inside** non-cancelled bookings ÷ booked time, over the requested window (`days`, default 7), so it never exceeds 100 %. Computed at query time by joining `occupancy_reading` with `booking`: a reading counts when its `measured_at` lies in `[start, end)` of a non-cancelled booking of that room.
 - **top-rooms:** ordered by `bookingCount` (non-cancelled bookings starting in the window), ties broken by `bookedHours`.
 - Deleted rooms disappear from every view except `bookings-per-day`.
 

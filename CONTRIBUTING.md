@@ -73,11 +73,11 @@ Then try your change **through the gateway** (`http://localhost:8000/api/...`) o
 ### Pull requests
 
 - **Small:** one issue, ideally under ~400 changed lines. Split bigger work into sub-issues.
-- **Title:** what the PR does, in the imperative (`Add check-in and no-show sweep`). It becomes the squash-commit subject.
+- **Title:** what the PR does, in the imperative (`Add check-in and no-show sweep`). It becomes the subject of the merge commit on `main`.
 - **Body:** what and why in a few lines, how you tested it, anything the reviewer should look at closely, and `Closes #<issue>`.
 - **Draft PRs** are welcome for early feedback; mark *Ready for review* when you want the review.
 - **Contract changes** (anything in [`docs/events.md`](docs/events.md), [`contracts/`](contracts/), [`docs/api.md`](docs/api.md), or a public endpoint shape) go into their own PR labelled `contract-change`, reviewed by the owner of every affected service, and announced in the team chat.
-- **Merge with "Squash and merge"**, so `main` has one commit per PR. Delete the branch afterwards.
+- **Merge with "Create a merge commit"**: the repository allows no squash or rebase merges. GitHub deletes the branch after the merge.
 
 `main` must always build and start. The repository ruleset **Protect main** enforces this: changes land only through a PR, the three CI checks and the **Roomflow review** check must pass, every review conversation must be resolved, and nobody (admins included) can push or force-push to `main` directly ([infrastructure.md](docs/services/infrastructure.md#ci)). The ruleset requires no approval.
 

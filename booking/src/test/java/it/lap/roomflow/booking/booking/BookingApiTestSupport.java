@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.jayway.jsonpath.JsonPath;
 import it.lap.roomflow.booking.TestcontainersConfiguration;
+import it.lap.roomflow.booking.room.RoomEvents;
 import java.io.UnsupportedEncodingException;
 import java.time.Clock;
 import java.time.Duration;
@@ -28,7 +29,7 @@ import org.springframework.test.web.servlet.assertj.MvcTestResult;
  * every subclass has the same context configuration and they share one Spring context. Every test books its own
  * rooms, so tests never see each other's bookings.
  */
-@Import(TestcontainersConfiguration.class)
+@Import({TestcontainersConfiguration.class, RoomEvents.class})
 @SpringBootTest
 @AutoConfigureMockMvc
 abstract class BookingApiTestSupport {

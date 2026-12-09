@@ -63,6 +63,18 @@ class BookingEventContractTests {
         assertMatchesExample(event, "booking-checked-in.json");
     }
 
+    /** The contract has one BOOKING_CANCELLED example, with {@code reason = USER}; the other reason is the only change. */
+    @Test
+    void cancelledForDeletedRoomEventMatchesContractExample() {
+        BookingEvent event = new BookingEvent(UUID.fromString("5d1e8f20-6a4b-4c7d-9e2f-1a3b5c7d9e03"),
+                BookingEventType.BOOKING_CANCELLED, Instant.parse("2026-12-09T09:00:00Z"),
+                snapshot(90, BookingStatus.CANCELLED), CancellationReason.ROOM_DELETED);
+
+        assertThat(jsonMapper.readTree(jsonMapper.writeValueAsString(event))).isEqualTo(jsonMapper.readTree(
+                ContractExamples.read("booking-cancelled.json").replace("\"reason\": \"USER\"",
+                        "\"reason\": \"ROOM_DELETED\"")));
+    }
+
     private void assertMatchesExample(BookingEvent event, String example) {
         assertThat(jsonMapper.readTree(jsonMapper.writeValueAsString(event)))
                 .isEqualTo(jsonMapper.readTree(ContractExamples.read(example)));
