@@ -51,10 +51,11 @@ jobs:
         env:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           # Documents about the project and the team's process (docs/code-review.md#the-flow).
-          # A PR is skipped only when every file it changes matches. Docs that define
-          # behaviour or the rules of the review stay reviewed: contracts, work packages,
-          # architecture, ADRs, glossary, guidelines, code-review.md and everything in .claude/.
-          NOT_REVIEWED: '^(README\.md|CONTRIBUTING\.md|([a-z-]+/)?CLAUDE\.md|docs/PLAN\.md|docs/claude-code\.md|docs/design/.*)$'
+          # A PR is skipped only when every file it changes matches. Every other doc stays
+          # reviewed: contracts, work packages, architecture, ADRs, glossary, guidelines,
+          # docs/design/, code-review.md and everything in .claude/. The root CLAUDE.md is on
+          # the list by team decision although it holds the architecture invariants.
+          NOT_REVIEWED: '^(README\.md|CONTRIBUTING\.md|CLAUDE\.md|(analytics|booking|catalog|dashboard|gateway|notification|simulator)/CLAUDE\.md|docs/PLAN\.md|docs/claude-code\.md)$'
         run: |
           draft=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" --jq .draft)
           case "$draft" in
