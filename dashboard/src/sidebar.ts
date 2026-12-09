@@ -90,6 +90,13 @@ function trackCurrentSection(): () => void {
     pinned = true
     baseline = null
     render()
+    // The browser jumps to the section right after the click, so the next frame sees where the jump
+    // landed. Waiting for a scroll event instead would miss a jump that does not move the page.
+    requestAnimationFrame(() => {
+      if (pinned && baseline === null) {
+        baseline = inView()
+      }
+    })
   }
 
   function fromHash(): Entry | undefined {
