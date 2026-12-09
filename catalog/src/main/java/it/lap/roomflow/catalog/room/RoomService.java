@@ -4,6 +4,8 @@ import it.lap.roomflow.catalog.building.BuildingRepository;
 import it.lap.roomflow.catalog.error.BusinessRuleException;
 import it.lap.roomflow.catalog.error.InvalidFieldException;
 import it.lap.roomflow.catalog.error.NotFoundException;
+import it.lap.roomflow.catalog.outbox.Outbox;
+import java.time.Clock;
 import java.util.List;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
@@ -20,10 +22,14 @@ public class RoomService {
 
     private final RoomRepository rooms;
     private final BuildingRepository buildings;
+    private final Outbox outbox;
+    private final Clock clock;
 
-    public RoomService(RoomRepository rooms, BuildingRepository buildings) {
+    public RoomService(RoomRepository rooms, BuildingRepository buildings, Outbox outbox, Clock clock) {
         this.rooms = rooms;
         this.buildings = buildings;
+        this.outbox = outbox;
+        this.clock = clock;
     }
 
     @Transactional(readOnly = true)
@@ -46,7 +52,7 @@ public class RoomService {
         Room room = new Room(UUID.randomUUID(), request.buildingId(), request.name(), request.capacity(),
                 request.type(), request.equipment());
         saveAndFlush(room, request);
-        // ROOM_CREATED goes into the outbox here (#13).
+        publish(RoomEventType.ROOM_CREATED, room);
         log.info("Room {} created in building {}", room.getId(), room.getBuildingId());
         return RoomResponse.from(room);
     }
@@ -61,7 +67,7 @@ public class RoomService {
         room.update(request.buildingId(), request.name(), request.capacity(), request.type(),
                 request.equipment());
         saveAndFlush(room, request);
-        // ROOM_UPDATED goes into the outbox here (#13).
+        publish(RoomEventType.ROOM_UPDATED, room);
         log.info("Room {} updated", id);
         return RoomResponse.from(room);
     }
@@ -71,7 +77,8 @@ public class RoomService {
     public void delete(UUID id) {
         Room room = getOrThrow(id);
         rooms.delete(room);
-        // ROOM_DELETED goes into the outbox here (#13).
+        rooms.flush();
+        publish(RoomEventType.ROOM_DELETED, room);
         log.info("Room {} deleted", id);
     }
 
@@ -89,6 +96,15 @@ public class RoomService {
             }
             throw new InvalidFieldException("buildingId", "building " + request.buildingId() + " does not exist");
         }
+    }
+
+    /**
+     * Writes the event in this transaction, after the flush: the flush holds the room's row lock until commit, so
+     * a concurrent change of the same room gets a later outbox row and per-room order holds
+     * (docs/events.md#producer-rules).
+     */
+    private void publish(RoomEventType type, Room room) {
+        outbox.add(RoomEvent.TOPIC, room.getId().toString(), RoomEvent.of(type, room, clock.instant()));
     }
 
     private void requireBuilding(UUID buildingId) {

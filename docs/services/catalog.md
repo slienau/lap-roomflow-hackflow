@@ -29,7 +29,7 @@ Conventions: [`api.md`](../api.md).
 
 - `building(id, name, address)`
 - `room(id, building_id → building, name, capacity, type, equipment text[])`
-- `outbox(...)`: see [ADR 0004](../adr/0004-transactional-outbox.md)
+- `outbox(id, event_id, event_type, topic, event_key, payload, created_at, sent_at)`: one row per event, published by a relay in `id` order and marked sent after the broker acknowledged it; see [ADR 0004](../adr/0004-transactional-outbox.md)
 
 Persistence: Spring Data JPA, schema managed by Flyway.
 

@@ -22,6 +22,13 @@ spring:
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
       value-serializer: org.apache.kafka.common.serialization.StringSerializer
       acks: all
+      properties:
+        enable.idempotence: true
+
+catalog:
+  outbox:
+    # How often the relay looks for unsent events (docs/adr/0004-transactional-outbox.md: ~500 ms).
+    poll-interval: PT0.5S
 
 server:
   request:
