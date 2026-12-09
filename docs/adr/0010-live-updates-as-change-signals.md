@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 ---
 
 # Live dashboard updates are change signals over SSE; the data still comes from REST
