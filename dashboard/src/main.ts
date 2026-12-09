@@ -49,6 +49,7 @@ async function start(): Promise<void> {
   const bookings = recentBookings({
     timeZone: campusTimezone,
     getBookingStatus: filter.getBookingStatus,
+    hasRoomsLoaded: catalog.hasLoaded,
     getRoom: catalog.getRoom,
   })
   const palette = readPalette()

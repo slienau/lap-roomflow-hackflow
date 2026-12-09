@@ -18,6 +18,8 @@ const STATUS_DISPLAY: Record<BookingStatus, { label: string; className: string }
 
 export interface RoomsCatalog {
   widget: Widget
+  /** True after `/api/rooms` has resolved at least once. */
+  hasLoaded: () => boolean
   /** Looks up a room from the latest or previously observed catalog snapshot. */
   getRoom: (roomId: string) => Room | undefined
 }
@@ -25,6 +27,7 @@ export interface RoomsCatalog {
 export interface RecentBookingsOptions {
   timeZone: string
   getBookingStatus: () => BookingStatusFilter
+  hasRoomsLoaded: () => boolean
   getRoom: (roomId: string) => Room | undefined
 }
 
@@ -41,8 +44,10 @@ export interface RecentBookings {
 export function roomsCatalog(onUpdate: () => void): RoomsCatalog {
   // Retained across deletions so cancelled bookings of a deleted room keep showing its name.
   const knownRooms = new Map<string, Room>()
+  let loaded = false
 
   return {
+    hasLoaded: () => loaded,
     getRoom: (roomId: string) => knownRooms.get(roomId),
     widget: {
       source: 'catalog',
@@ -51,13 +56,45 @@ export function roomsCatalog(onUpdate: () => void): RoomsCatalog {
         for (const room of rooms) {
           knownRooms.set(room.id, room)
         }
+        loaded = true
         onUpdate()
       },
     },
   }
 }
 
-function rowFor(booking: Booking, room: Room | undefined, timeZone: string): HTMLLIElement {
+function bookingBucket(startMs: number, endMs: number, nowMs: number): number {
+  if (startMs <= nowMs && endMs > nowMs) {
+    return 0
+  }
+  return startMs > nowMs ? 1 : 2
+}
+
+/**
+ * Orders bookings by closeness to now so running and next-up demo bookings stay in the top rows:
+ * ongoing (most recently started first), then upcoming (soonest first), then past (most recent first).
+ */
+function compareBookings(a: Booking, b: Booking, nowMs: number): number {
+  const aStart = Date.parse(a.start)
+  const aEnd = Date.parse(a.end)
+  const bStart = Date.parse(b.start)
+  const bEnd = Date.parse(b.end)
+  const aBucket = bookingBucket(aStart, aEnd, nowMs)
+  const bBucket = bookingBucket(bStart, bEnd, nowMs)
+  if (aBucket !== bBucket) {
+    return aBucket - bBucket
+  }
+  const createdDiff = Date.parse(b.createdAt) - Date.parse(a.createdAt)
+  if (aBucket === 0) {
+    return bStart - aStart || createdDiff
+  }
+  if (aBucket === 1) {
+    return aStart - bStart || createdDiff
+  }
+  return bEnd - aEnd || bStart - aStart || createdDiff
+}
+
+function rowFor(booking: Booking, room: Room | undefined, roomsLoaded: boolean, timeZone: string): HTMLLIElement {
   const item = document.createElement('li')
   item.className = 'booking-item'
 
@@ -69,7 +106,7 @@ function rowFor(booking: Booking, room: Room | undefined, timeZone: string): HTM
   title.textContent = booking.title
   title.title = booking.title
 
-  const roomName = room?.name ?? 'Deleted Room'
+  const roomName = room?.name ?? (roomsLoaded ? 'Deleted Room' : 'Unknown Room')
   const windowLabel = formatBookingWindow(booking.start, booking.end, timeZone)
   const meta = document.createElement('div')
   meta.className = 'booking-meta'
@@ -100,18 +137,22 @@ export function recentBookings(options: RecentBookingsOptions): RecentBookings {
   let showAll = false
 
   function render(): void {
+    const nowMs = Date.now()
+    const roomsLoaded = options.hasRoomsLoaded()
     const statusFilter = options.getBookingStatus()
     const filtered = bookings
       .filter((booking) => {
-        if (lastBuildingId && options.getRoom(booking.roomId)?.buildingId !== lastBuildingId) {
+        if (lastBuildingId && roomsLoaded && options.getRoom(booking.roomId)?.buildingId !== lastBuildingId) {
           return false
         }
         return statusFilter === '' || booking.status === statusFilter
       })
-      .sort((a, b) => b.start.localeCompare(a.start) || b.createdAt.localeCompare(a.createdAt))
+      .sort((a, b) => compareBookings(a, b, nowMs))
 
     const shown = showAll ? filtered : filtered.slice(0, DEFAULT_VISIBLE)
-    list.replaceChildren(...shown.map((booking) => rowFor(booking, options.getRoom(booking.roomId), options.timeZone)))
+    list.replaceChildren(
+      ...shown.map((booking) => rowFor(booking, options.getRoom(booking.roomId), roomsLoaded, options.timeZone)),
+    )
 
     empty.hidden = filtered.length > 0
     if (filtered.length === 0) {
