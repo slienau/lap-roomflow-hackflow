@@ -293,6 +293,9 @@ done
 [ "$before" == "$CREATED_IN_BUILDING" ] || die "analytics counts ${before:-no} bookings in the demo building before the stop, expected $CREATED_IN_BUILDING"
 ok "analytics counts $before bookings created in the demo building"
 
+# Whatever stops the script from here on (a failed step, Ctrl+C in the pause), analytics comes back.
+restart_analytics() { docker compose start analytics-service > /dev/null 2>&1 || true; }
+trap restart_analytics EXIT
 docker compose stop analytics-service > /dev/null 2>&1 || die "docker compose stop analytics-service failed"
 ok "analytics-service stopped"
 look "the dashboard shows the 'analytics unavailable' banner and dims its charts"
@@ -303,6 +306,7 @@ ok "3 bookings created in D-102 while analytics is down (Booking and the gateway
 pause
 
 docker compose start analytics-service > /dev/null 2>&1 || die "docker compose start analytics-service failed"
+trap - EXIT
 say "analytics-service starting; it reads the events it missed from Kafka..."
 after=""
 deadline=$((SECONDS + 120))
