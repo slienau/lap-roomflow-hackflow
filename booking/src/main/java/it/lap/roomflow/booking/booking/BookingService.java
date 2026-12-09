@@ -30,6 +30,9 @@ import org.springframework.transaction.annotation.Transactional;
  *
  * <p>Creating or changing a booking locks the room's replica row first, so the bookings of one room are checked and
  * written one request at a time (docs/services/booking.md#api, Concurrency). Lock order is room first, then booking.
+ *
+ * <p>Each successful change writes exactly one booking event to the outbox in the same transaction, after the
+ * statement that inserted or conditionally updated the booking; a rejected request writes none.
  */
 @Service
 public class BookingService {
@@ -46,12 +49,15 @@ public class BookingService {
 
     private final BookingRepository bookings;
     private final RoomReplicaRepository rooms;
+    private final BookingEvents events;
     private final Validator validator;
     private final Clock clock;
 
-    BookingService(BookingRepository bookings, RoomReplicaRepository rooms, Validator validator, Clock clock) {
+    BookingService(BookingRepository bookings, RoomReplicaRepository rooms, BookingEvents events, Validator validator,
+            Clock clock) {
         this.bookings = bookings;
         this.rooms = rooms;
+        this.events = events;
         this.validator = validator;
         this.clock = clock;
     }
@@ -98,6 +104,7 @@ public class BookingService {
 
         Booking booking = bookings.save(new Booking(request.roomId(), request.organizer(), request.title(), start, end,
                 request.expectedAttendees(), now));
+        events.publish(BookingEventType.BOOKING_CREATED, booking, null);
         log.info("Booking {} created for roomId={}", booking.getId(), booking.getRoomId());
         return booking;
     }
@@ -138,8 +145,11 @@ public class BookingService {
         if (changed == 0) {
             throw new IllegalStatusTransitionException(id, get(id).getStatus());
         }
+        // Every successful PUT publishes one BOOKING_UPDATED, even if no field changed (booking.md#events).
+        Booking updated = get(id);
+        events.publish(BookingEventType.BOOKING_UPDATED, updated, null);
         log.info("Booking {} updated", id);
-        return get(id);
+        return updated;
     }
 
     /** Cancels a {@code CONFIRMED} booking on the user's request; the record stays (ADR 0008). */
@@ -149,8 +159,10 @@ public class BookingService {
         if (bookings.cancelConfirmed(id, now()) == 0) {
             throw new IllegalStatusTransitionException(id, get(id).getStatus());
         }
+        Booking cancelled = get(id);
+        events.publish(BookingEventType.BOOKING_CANCELLED, cancelled, CancellationReason.USER);
         log.info("Booking {} cancelled by the user", id);
-        return get(id);
+        return cancelled;
     }
 
     /**

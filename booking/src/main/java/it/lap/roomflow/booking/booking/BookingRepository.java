@@ -29,12 +29,16 @@ interface BookingRepository extends JpaRepository<Booking, UUID>, JpaSpecificati
     /**
      * Changes the writable fields of a {@code CONFIRMED} booking. Returns 0 if the booking is no longer
      * {@code CONFIRMED}, e.g. because a reading checked it in meanwhile; the caller then rejects the change.
+     *
+     * <p>{@code updatedAt} never moves backwards: it is the event timestamp, analytics drops an event older than the
+     * one it stored, and {@code now} is read before the row is locked, so a change that overtook another could
+     * otherwise carry the older timestamp (docs/services/booking.md#events).
      */
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("""
             UPDATE Booking b
                SET b.organizer = :organizer, b.title = :title, b.startAt = :startAt, b.endAt = :endAt,
-                   b.expectedAttendees = :expectedAttendees, b.updatedAt = :now
+                   b.expectedAttendees = :expectedAttendees, b.updatedAt = greatest(:now, b.updatedAt)
              WHERE b.id = :id AND b.status = it.lap.roomflow.booking.booking.BookingStatus.CONFIRMED
             """)
     int updateConfirmed(@Param("id") UUID id, @Param("organizer") String organizer, @Param("title") String title,
@@ -44,11 +48,13 @@ interface BookingRepository extends JpaRepository<Booking, UUID>, JpaSpecificati
     /**
      * Cancels a {@code CONFIRMED} booking. Returns 1 only for the one writer that made the transition, so only
      * that writer publishes {@code BOOKING_CANCELLED} (docs/services/booking.md: one transition per booking).
+     * {@code updatedAt} never moves backwards, see {@link #updateConfirmed}.
      */
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("""
             UPDATE Booking b
-               SET b.status = it.lap.roomflow.booking.booking.BookingStatus.CANCELLED, b.updatedAt = :now
+               SET b.status = it.lap.roomflow.booking.booking.BookingStatus.CANCELLED,
+                   b.updatedAt = greatest(:now, b.updatedAt)
              WHERE b.id = :id AND b.status = it.lap.roomflow.booking.booking.BookingStatus.CONFIRMED
             """)
     int cancelConfirmed(@Param("id") UUID id, @Param("now") Instant now);

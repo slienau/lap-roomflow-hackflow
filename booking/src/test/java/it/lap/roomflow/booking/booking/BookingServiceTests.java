@@ -9,6 +9,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import it.lap.roomflow.booking.room.RoomReplica;
@@ -39,7 +40,8 @@ class BookingServiceTests {
 
     private final BookingRepository bookings = mock(BookingRepository.class);
     private final RoomReplicaRepository rooms = mock(RoomReplicaRepository.class);
-    private final BookingService service = new BookingService(bookings, rooms,
+    private final BookingEvents events = mock(BookingEvents.class);
+    private final BookingService service = new BookingService(bookings, rooms, events,
             Validation.buildDefaultValidatorFactory().getValidator(), Clock.fixed(NOW, ZoneOffset.UTC));
 
     @BeforeEach
@@ -58,6 +60,7 @@ class BookingServiceTests {
 
         assertThat(booking.getStatus()).isEqualTo(BookingStatus.CONFIRMED);
         assertThat(booking.getCreatedAt()).isEqualTo(NOW);
+        verify(events).publish(BookingEventType.BOOKING_CREATED, booking, null);
     }
 
     @Test
@@ -173,6 +176,7 @@ class BookingServiceTests {
 
         assertThatThrownBy(() -> service.update(BOOKING, update(ROOM, start, end)))
                 .isInstanceOf(IllegalStatusTransitionException.class);
+        verifyNoInteractions(events);
     }
 
     @Test
@@ -182,6 +186,7 @@ class BookingServiceTests {
         when(bookings.cancelConfirmed(BOOKING, NOW)).thenReturn(0);
 
         assertThatThrownBy(() -> service.cancel(BOOKING)).isInstanceOf(IllegalStatusTransitionException.class);
+        verifyNoInteractions(events);
     }
 
     @Test
@@ -206,6 +211,7 @@ class BookingServiceTests {
                 .isInstanceOf(BookingOverlapException.class)
                 .hasMessageContaining(OTHER_BOOKING.toString());
         verify(bookings, never()).save(any());
+        verifyNoInteractions(events);
     }
 
     @Test
