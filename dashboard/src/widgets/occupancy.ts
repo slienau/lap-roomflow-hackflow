@@ -1,5 +1,5 @@
 import { getJson } from '../api.ts'
-import { formatPercent, formatTime } from '../format.ts'
+import { formatBookingWindow, formatPercent, formatTime } from '../format.ts'
 import type { LoadContext, Widget } from '../poller.ts'
 import type { Booking, Building, Room, RoomOccupancy } from '../types.ts'
 import { STATUS_DISPLAY } from './recent-bookings.ts'
@@ -62,16 +62,23 @@ interface RoomBookings {
   running?: Booking
   /** A booking that covers now but was marked as a no-show, so it holds the room no longer. */
   noShow?: Booking
+  /** The next `CONFIRMED` booking that has not started yet. */
+  next?: Booking
 }
 
 function bookingsByRoom(bookings: Booking[], now: number): Map<string, RoomBookings> {
   const byRoom = new Map<string, RoomBookings>()
   for (const booking of bookings) {
-    if (Date.parse(booking.start) > now || now >= Date.parse(booking.end)) {
+    const start = Date.parse(booking.start)
+    if (now >= Date.parse(booking.end)) {
       continue
     }
     const entry = byRoom.get(booking.roomId) ?? {}
-    if (booking.status === 'CONFIRMED' || booking.status === 'CHECKED_IN') {
+    if (start > now) {
+      if (booking.status === 'CONFIRMED' && (entry.next === undefined || start < Date.parse(entry.next.start))) {
+        entry.next = booking
+      }
+    } else if (booking.status === 'CONFIRMED' || booking.status === 'CHECKED_IN') {
       entry.running = booking
     } else if (booking.status === 'NO_SHOW') {
       entry.noShow = booking
@@ -79,6 +86,18 @@ function bookingsByRoom(bookings: Booking[], now: number): Map<string, RoomBooki
     byRoom.set(booking.roomId, entry)
   }
   return byRoom
+}
+
+/** 'LECTURE' as 'Lecture': catalog's room types are upper-case words. */
+function typeLabel(type: string): string {
+  return type.charAt(0) + type.slice(1).toLowerCase().replaceAll('_', ' ')
+}
+
+function line(className: string, text: string): HTMLElement {
+  const element = document.createElement('div')
+  element.className = className
+  element.textContent = text
+  return element
 }
 
 // A bar is split into at most this many segments.
@@ -217,6 +236,10 @@ export function liveOccupancy(options: LiveOccupancyOptions): LiveOccupancy {
   const list = document.getElementById('room-list') as HTMLElement
   const compactList = document.getElementById('room-list-compact') as HTMLElement
   const hint = document.getElementById('room-list-hint') as HTMLElement
+  const info = document.getElementById('room-info') as HTMLElement
+  // The room the hover card is about: the one under the pointer, else the one with the keyboard focus.
+  const pointed: { hovered: string | null; focused: string | null } = { hovered: null, focused: null }
+  let described: HTMLElement | undefined
   const empty = document.getElementById('room-list-empty') as HTMLElement
   const countOccupied = document.getElementById('count-occupied') as HTMLElement
   const countFree = document.getElementById('count-free') as HTMLElement
@@ -255,26 +278,113 @@ export function liveOccupancy(options: LiveOccupancyOptions): LiveOccupancy {
     placements = placed
   }
 
+  /**
+   * The hover card of the pointed room: what catalog, the readings and booking say about it. It is
+   * drawn again with every redraw, so an open card follows the readings, and it does without what
+   * is not known (catalog or booking unavailable).
+   */
+  function drawInfo(): void {
+    const roomId = pointed.hovered ?? pointed.focused
+    const room = rooms.find((candidate) => candidate.roomId === roomId)
+    const row = room === undefined ? undefined : rows.get(room.roomId)
+    described?.removeAttribute('aria-describedby')
+    if (room === undefined || row === undefined || !row.isConnected) {
+      info.hidden = true
+      return
+    }
+    const now = Date.now()
+    const state = roomState(room, now, staleAfterMs)
+    const compact = row.classList.contains('is-compact')
+    const details = options.getRoom(room.roomId)
+    const building = options.getBuilding(room.buildingId)
+    const bookings = options.getBookings()
+    const booked = bookings === null ? null : (bookingsByRoom(bookings, now).get(room.roomId) ?? {})
+
+    const about = [building?.name, details === undefined ? undefined : typeLabel(details.type), `Capacity ${room.capacity}`]
+    const facts = document.createElement('dl')
+    facts.className = 'room-info-facts'
+    const fact = (term: string, text: string) => {
+      const name = document.createElement('dt')
+      name.textContent = term
+      const value = document.createElement('dd')
+      value.textContent = text
+      facts.append(name, value)
+    }
+    if (room.readingAt === null) {
+      fact('Now', 'No reading yet')
+    } else if (state === 'no-signal') {
+      fact('Now', `No signal, last reading at ${formatTime(new Date(room.readingAt), timeZone)}`)
+    } else {
+      // The exact percentage stays one hover away (docs/design).
+      const share = formatPercent(Math.min(room.occupancyRatio ?? 0, 1))
+      fact('Now', `${room.peopleCount} of ${room.capacity} people (${share}), reading at ${formatTime(new Date(room.readingAt), timeZone)}`)
+    }
+    const when = (booking: Booking) => {
+      const { time, date } = formatBookingWindow(booking.start, booking.end, timeZone)
+      return date ? `${date}, ${time}` : time
+    }
+    const running = booked?.running ?? booked?.noShow
+    if (booked === null) {
+      fact('Booking', 'Not available right now')
+    } else if (running !== undefined) {
+      fact('Running Booking', `${running.title}, ${when(running)}, ${STATUS_DISPLAY[running.status].label}`)
+    } else if (booked.next !== undefined) {
+      fact('Next Booking', `${booked.next.title}, ${when(booked.next)}`)
+    } else {
+      fact('Booking', 'None running or upcoming')
+    }
+    if (details !== undefined) {
+      fact('Equipment', details.equipment.length > 0 ? details.equipment.join(', ') : 'None')
+    }
+    const parts = [line('room-info-title', room.roomName), line('room-info-about', about.filter((part) => part !== undefined).join(' · ')), facts]
+    if (compact && state === 'occupied') {
+      parts.push(line('room-info-hint', 'People were reported once. The room moves up if the next reading still has them.'))
+    } else if (!compact) {
+      const segment = segmentSize(room.capacity)
+      parts.push(line('room-info-hint', `One bar segment is ${segment} ${segment === 1 ? 'person' : 'people'}.`))
+    }
+    info.replaceChildren(...parts)
+
+    info.hidden = false
+    info.style.top = `${row.offsetTop + row.offsetHeight + 6}px`
+    // Above the row instead, when the card would leave the window at the bottom.
+    if (info.getBoundingClientRect().bottom > window.innerHeight) {
+      info.style.top = `${row.offsetTop - info.offsetHeight - 6}px`
+    }
+    row.setAttribute('aria-describedby', info.id)
+    described = row
+  }
+
+  function point(kind: 'hovered' | 'focused', roomId: string | null): void {
+    pointed[kind] = roomId
+    drawInfo()
+  }
+
   /** `booked` is what the bookings say about the room; null while they are not known. */
   function rowFor(room: RoomOccupancy, state: RoomState, compact: boolean, booked: RoomBookings | null): HTMLElement {
     let row = rows.get(room.roomId)
     if (!row) {
       row = document.createElement('div')
       row.innerHTML = ROW_TEMPLATE
+      // The hover card is for the keyboard too: a row takes the focus, and Escape closes the card.
+      row.tabIndex = 0
+      row.addEventListener('mouseenter', () => point('hovered', room.roomId))
+      row.addEventListener('mouseleave', () => point('hovered', null))
+      row.addEventListener('focus', () => point('focused', room.roomId))
+      row.addEventListener('blur', () => point('focused', null))
+      row.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') {
+          pointed.hovered = null
+          point('focused', null)
+        }
+      })
       rows.set(room.roomId, row)
     }
     const noSignal = state === 'no-signal'
     // No ratio (analytics could not compute one) and no signal (the count is out of date) draw an empty bar.
     const ratio = noSignal ? 0 : Math.min(room.occupancyRatio ?? 0, 1)
     row.className = `room ${level(ratio)}${noSignal ? ' is-no-signal' : state === 'occupied' ? ' is-occupied' : ''}${compact ? ' is-compact' : ''}`
-    // The exact percentage stays one hover away (docs/design).
     const segment = segmentSize(room.capacity)
-    let detail = `${formatPercent(ratio)} occupied`
-    if (room.readingAt === null) {
-      detail = 'no reading yet'
-    } else if (noSignal) {
-      detail = `no signal, last reading at ${formatTime(new Date(room.readingAt), timeZone)}`
-    }
     // Where its bar would end, a compact row says what an empty bar could not. People there were
     // reported once so far, and place() moves the room up if the next reading still has them. An
     // empty room may have a booking that waits for its check-in, or one that nobody came to.
@@ -294,14 +404,6 @@ export function liveOccupancy(options: LiveOccupancyOptions): LiveOccupancy {
       noteElement.innerHTML = note ? `${NOTES[note].icon}${NOTES[note].label}` : ''
     }
     noteElement.hidden = note === undefined
-    // A compact row has no bar, so nothing to say about its segments.
-    if (note === 'entered') {
-      row.title = `${room.roomName}: ${detail}. Just entered: the room moves up to the rooms in use if the next reading still has people.`
-    } else if (compact) {
-      row.title = `${room.roomName}: ${detail}.`
-    } else {
-      row.title = `${room.roomName}: ${detail}. One segment is ${segment} ${segment === 1 ? 'person' : 'people'}.`
-    }
     part(row, 'name').textContent = room.roomName
     const tag = part(row, 'tag')
     const nearlyFull = !noSignal && ratio > HIGH_LEVEL
@@ -350,6 +452,7 @@ export function liveOccupancy(options: LiveOccupancyOptions): LiveOccupancy {
     // With every room in the compact list, the card has no bar at all; say where they will appear.
     hint.hidden = !(status === '' && barRows.length === 0 && compactRows.length > 0)
     settle(lists, [...barRows, ...compactRows], before)
+    drawInfo()
     // Rooms that left the answer (deleted, or outside the building) lose their row for good.
     const knownIds = new Set(rooms.map((room) => room.roomId))
     for (const roomId of [...rows.keys()]) {

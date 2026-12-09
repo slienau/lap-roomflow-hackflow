@@ -600,6 +600,11 @@ h2 {
 
 /* The rooms in use as rows with a bar, then the other rooms as compact rows; both dim together
    while the data is out of date. */
+.rooms {
+  /* The hover card is placed against this box. */
+  position: relative;
+}
+
 .rooms.is-stale {
   opacity: 0.7;
 }
@@ -643,6 +648,11 @@ h2 {
   border-top: 1px solid rgba(223, 229, 231, 0.7);
   /* The widget sets a transform to slide a row from its old place to its new one. */
   transition: transform var(--motion);
+}
+
+.room:focus-visible {
+  outline: 2px solid var(--slate);
+  outline-offset: 2px;
 }
 
 .room.is-entering {
@@ -859,6 +869,55 @@ h2 {
 .room.is-compact:not(.is-occupied) .room-count strong {
   color: inherit;
   font-weight: 500;
+}
+
+/* The hover card of a room: a floating layer like the filter panel, hence the shadow. It takes no
+   pointer events, so it can never hold the hover itself, and it starts where the names start. */
+.room-info {
+  position: absolute;
+  z-index: 4;
+  left: 40px;
+  width: min(360px, calc(100% - 40px));
+  padding: 14px 16px;
+  background: var(--white);
+  border: 1px solid var(--mist);
+  border-radius: 12px;
+  box-shadow: 0 12px 32px rgba(25, 29, 32, 0.12);
+  font-size: 13px;
+  pointer-events: none;
+  animation: room-enter var(--motion);
+}
+
+.room-info-title {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.room-info-about {
+  margin-top: 2px;
+  color: var(--graphite);
+}
+
+.room-info-facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 6px 12px;
+  margin: 10px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--mist);
+}
+
+.room-info-facts dt {
+  color: var(--graphite);
+}
+
+.room-info-facts dd {
+  margin: 0;
+}
+
+.room-info-hint {
+  margin-top: 10px;
+  color: var(--graphite);
 }
 
 .campus-line {
