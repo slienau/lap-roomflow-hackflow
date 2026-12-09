@@ -71,6 +71,11 @@ Room replica details (decided in #16; the project skill `kafka-consumer` describ
 - `type` is an enum of the specification's three room types (`LECTURE`, `LAB`, `MEETING`). `equipment` is not stored; no booking rule uses it.
 - An unknown `eventType` or `type` fails JSON parsing, so like invalid JSON it goes to `catalog.rooms.DLT` after the first attempt. Booking does not upsert unknown event types, because a new type is a contract change.
 - A missing `eventId`, `eventType`, `timestamp`, `room`, `room.id`, `room.buildingId`, `room.type`, `room.name` or `room.capacity`, a blank `room.name`, or a `room.capacity` below 1 is retried like any other failure and dead-lettered after the 3rd attempt, as [consumer rule 4](../events.md#consumer-rules) requires. A value that cannot be bound (e.g. an `eventId` that is not a UUID or an unparseable `timestamp`) fails parsing and, like invalid JSON, is dead-lettered after the first attempt.
+
+Reading consumer details (decided in #21):
+
+- An unknown `eventType`, invalid JSON or a value that cannot be bound (e.g. a `roomId` that is not a UUID) fails parsing and goes to `sensors.occupancy.DLT` after the first attempt.
+- A missing `eventId`, `eventType`, `timestamp`, `roomId` or `peopleCount`, or a `peopleCount` below 0, is retried like any other failure and dead-lettered after the 3rd attempt ([consumer rule 4](../events.md#consumer-rules)).
 - The pauses between the 3 attempts are `KAFKA_RETRY_BACKOFF` (default `PT2S`) and five times that, so 2 s and 10 s: a `booking-db` restart does not dead-letter valid events.
 
 ## Check-in and no-show

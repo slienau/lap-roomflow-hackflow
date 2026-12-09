@@ -88,6 +88,22 @@ class SensorReadingServiceTests {
     }
 
     @Test
+    void replayedEventIdIsSkippedEvenIfItsContentWouldChangeState() {
+        booking(CONTRACT_BOOKING, CONTRACT_ROOM, START, START.plus(Duration.ofMinutes(90)), "CONFIRMED");
+        String empty = ContractExamples.read("sensor-reading.json")
+                .replace("\"peopleCount\": 74", "\"peopleCount\": 0");
+        service.apply(parse(empty));
+
+        // Same eventId, now with people and a later timestamp: processed again, it would check in and move the reading.
+        service.apply(parse(ContractExamples.read("sensor-reading.json")
+                .replace("2026-12-09T10:02:30Z", "2026-12-09T10:03:00Z")));
+
+        assertThat(status(CONTRACT_BOOKING)).isEqualTo("CONFIRMED");
+        assertThat(outboxPayloads(CONTRACT_ROOM)).isEmpty();
+        assertThat(lastReadings.latest(CONTRACT_ROOM)).contains(Instant.parse("2026-12-09T10:02:30Z"));
+    }
+
+    @Test
     void readingBeforeStartNeverChecksIn() {
         UUID room = UUID.randomUUID();
         UUID id = booking(room, START, START.plus(Duration.ofHours(1)), "CONFIRMED");
