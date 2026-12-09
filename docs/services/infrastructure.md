@@ -122,7 +122,7 @@ This is the repository ruleset **Protect main** (Settings → Rules → Rulesets
 - **Checkout:** warns if `.env` exists or the working tree has uncommitted changes, because then the run does not test what a fresh clone gets.
 - **Clean start**, twice by default: `docker compose down -v`, `docker compose up --build -d`, then every long-running service must become healthy (or running, if it has no healthcheck) and `kafka-init` must exit 0. `--fresh-images` also removes the images and rebuilds without the BuildKit cache.
 - **Topics:** all six topics exist with 3 partitions.
-- **Restarts:** each long-running service in turn is stopped for `DOWNTIME` seconds (default 15). Meanwhile the script creates events on every topic that service consumes: a `SENSOR_READING` for an unknown room (consumers tolerate unknown references) and a room with a unique `restart-test-…` name and a booking in an existing room through the gateway (`POST /api/rooms`, `POST /api/bookings`; the booking is for one attendee in a room that is not a `restart-test-…` room, so booking-service already knows it and it has capacity; a just-created room may not have reached its replica yet). After the start the whole stack must be healthy again, those topics must have new events, every consumer group (`booking-service`, `analytics-service`, `sensor-simulator`) must reach lag 0 within `LAG_TIMEOUT` seconds (default 120), meaning it consumed what was published while it was down, and no `.DLT` topic may have grown.
+- **Restarts:** each long-running service in turn is stopped for `DOWNTIME` seconds (default 15). Meanwhile the script creates events on every topic that service consumes: a `SENSOR_READING` for an unknown room (consumers tolerate unknown references) and a room with a unique `restart-test-…` name and a booking in an existing room through the gateway (`POST /api/rooms`, `POST /api/bookings`; the booking is for one attendee in a room that is not a `restart-test-…` room, so booking-service already knows it and it has capacity; a just-created room may not have reached its replica yet). After the start the whole stack must be healthy again, those topics must have new events, every consumer group (`booking-service`, `analytics-service`, `sensor-simulator`, `notification-service`) must reach lag 0 within `LAG_TIMEOUT` seconds (default 120), meaning it consumed what was published while it was down, and no `.DLT` topic may have grown.
 
 - **Check-in across a booking-service restart:** when the running `booking-service` has a `CHECKIN_WINDOW` of at most 2 minutes, written as `PTnM` or `PTnS` (e.g. `PT1M`, as for the demo; the script reads it from the container, so start the stack with `CHECKIN_WINDOW=PT1M` in the shell), before stopping `booking-service` the script books a `restart-test [attend]` booking that starts 25 s later in an existing room. It keeps `booking-service` down until that booking's check-in window has ended (plus 10 s), and after the start the booking must reach `CHECKED_IN` within `LAG_TIMEOUT`; `NO_SHOW` is a failure ([booking.md acceptance criteria](./booking.md#acceptance-criteria)). With any other window this check is a SKIP (a FAIL with `--strict`).
 
@@ -140,9 +140,11 @@ A script `scripts/export-openapi.sh` fetches `/api/docs/{service}` from the runn
 
 ## Acceptance criteria
 
-- [ ] `git clone` + `docker compose up --build` on a machine without any images starts everything healthy, with no manual step.
-- [ ] `docker compose down -v && docker compose up --build` works repeatedly.
-- [ ] `docker compose restart booking-service` (and every other service) loses no events.
-- [ ] All six topics exist with 3 partitions before any service starts.
-- [ ] `grep` finds no URL, password or interval hard-coded in service code.
-- [ ] CI runs on every PR, and `main` accepts changes only through a PR with green CI.
+- [x] `git clone` + `docker compose up --build` on a machine without any images starts everything healthy, with no manual step.
+- [x] `docker compose down -v && docker compose up --build` works repeatedly.
+- [x] `docker compose restart booking-service` (and every other service) loses no events.
+- [x] All six topics exist with 3 partitions before any service starts.
+- [x] `grep` finds no URL, password or interval hard-coded in service code.
+- [x] CI runs on every PR, and `main` accepts changes only through a PR with green CI.
+
+Verified at M2 (2026-12-09) with `CHECKIN_WINDOW=PT1M scripts/restart-test.sh --strict --fresh-images` on `main` at 359cf2f: 0 failed, 0 skipped ([#5](https://github.com/slienau/lap-roomflow-hackflow/issues/5)). That run did not check the `notification-service` group yet; the restart of notification-service with that group checked was run separately afterwards with this script on the same stack (`--strict --skip-clean-start notification-service`: 0 failed, 0 skipped, [result](https://github.com/slienau/lap-roomflow-hackflow/issues/5#issuecomment-7555206163)). Re-run the whole script before the hand-in.
