@@ -118,14 +118,19 @@ async function start(): Promise<void> {
 
   if (stream !== undefined) {
     // While the stream is connected, Live Occupancy reloads only on signals and slow full rounds. Draw
-    // it again from its last data every refresh interval, so a room still turns No Signal on time
-    // when readings stop. If that changed a room's state, reload the KPI tiles with it, so Rooms
-    // Occupied keeps matching the list's Occupied counter.
+    // it again from its last data once it has not been drawn for a refresh interval, so a room still
+    // turns No Signal on time when readings stop. If that changed a room's state, reload the KPI
+    // tiles with it, so Rooms Occupied keeps matching the list's Occupied counter. Without the stream
+    // the poll redraws it anyway, and a redraw right after a data redraw would cut the rows' motion.
+    const redrawCheckMs = refreshMs / 5
     window.setInterval(() => {
-      if (occupancy.rerender() && stream.isConnected()) {
+      if (!stream.isConnected() || occupancy.sinceLastDraw() < refreshMs) {
+        return
+      }
+      if (occupancy.rerender()) {
         poller.reload('occupancy-changed')
       }
-    }, refreshMs)
+    }, redrawCheckMs)
     // A hidden tab drops its stream and polls as without it; becoming visible reopens the stream,
     // and the full round on connecting catches up.
     document.addEventListener('visibilitychange', () => {
