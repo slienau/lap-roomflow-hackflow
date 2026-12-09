@@ -47,14 +47,38 @@ class UnavailableServiceTest {
     }
 
     @Test
+    void answers503ProblemDetailsForAnalyticsStreamWhenAnalyticsIsDown() throws Exception {
+        HttpResponse<String> sseAcceptResponse = get("/api/analytics/stream", "text/event-stream");
+        assertThat(sseAcceptResponse.statusCode()).isEqualTo(503);
+        assertThat(sseAcceptResponse.headers().firstValue("Content-Type"))
+                .hasValue("application/problem+json");
+        assertThat(sseAcceptResponse.body())
+                .contains("\"status\":503")
+                .contains("\"title\":\"Service Unavailable\"")
+                .contains("\"instance\":\"/api/analytics/stream\"");
+
+        HttpResponse<String> plainResponse = get("/api/analytics/stream");
+        assertThat(plainResponse.statusCode()).isEqualTo(503);
+        assertThat(plainResponse.headers().firstValue("Content-Type"))
+                .hasValue("application/problem+json");
+    }
+
+    @Test
     void unknownPathsStay404() throws Exception {
         assertThat(get("/api/unknown").statusCode()).isEqualTo(404);
     }
 
     private HttpResponse<String> get(String path) throws Exception {
+        return get(path, null);
+    }
+
+    private HttpResponse<String> get(String path, String acceptHeader) throws Exception {
         try (HttpClient client = HttpClient.newHttpClient()) {
-            return client.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + path)).build(),
-                    HttpResponse.BodyHandlers.ofString());
+            HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path));
+            if (acceptHeader != null) {
+                builder.header("Accept", acceptHeader);
+            }
+            return client.send(builder.build(), HttpResponse.BodyHandlers.ofString());
         }
     }
 

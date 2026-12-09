@@ -13,6 +13,9 @@
   --warning: #dcc18b;
   --warning-tint: #f6eedc;
   --live: #5cc08f;
+  /* One motion for whatever moves inside a card: a bar's width, a row that gets a new place, a row
+     that appears (docs/design). */
+  --motion: 0.4s ease;
 }
 
 * {
@@ -382,6 +385,10 @@ h2 {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion: 0s;
+  }
+
   .live-dot {
     animation: none;
   }
@@ -591,6 +598,12 @@ h2 {
   background: var(--level);
 }
 
+/* The rooms in use as rows with a bar, then the other rooms as compact rows; both dim together
+   while the data is out of date. */
+.rooms.is-stale {
+  opacity: 0.7;
+}
+
 .room-list {
   /* One grid for all rows: the name column is as wide as the longest name plus the tag, so every
      bar starts at the same place and names never run into the bars. It may shrink on narrow screens. */
@@ -600,8 +613,24 @@ h2 {
   margin-top: 16px;
 }
 
-.room-list.is-stale {
-  opacity: 0.7;
+/* Rooms without people: the same rows without a bar, smaller and quieter, so the rooms in use
+   stand out. The icon column keeps its width, so the names of both lists start at the same place.
+   The third column is as wide as a Just Entered tag while a row shows one, and empty otherwise. */
+.room-list-compact {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) max-content max-content;
+  column-gap: 12px;
+  margin-top: 16px;
+}
+
+.room-list:not(:empty) + .room-list-compact,
+.room-hint:not([hidden]) ~ .room-list-compact {
+  margin-top: 10px;
+}
+
+.room-list:empty,
+.room-list-compact:empty {
+  display: none;
 }
 
 .room {
@@ -611,6 +640,22 @@ h2 {
   align-items: center;
   padding: 9px 0;
   border-top: 1px solid rgba(223, 229, 231, 0.7);
+  /* The widget sets a transform to slide a row from its old place to its new one. */
+  transition: transform var(--motion);
+}
+
+.room.is-entering {
+  animation: room-enter var(--motion);
+}
+
+@keyframes room-enter {
+  from {
+    opacity: 0;
+  }
+}
+
+.room.is-compact {
+  padding: 5px 0;
 }
 
 .room-icon {
@@ -622,6 +667,10 @@ h2 {
   border-radius: 8px;
   background: var(--porcelain);
   color: var(--graphite);
+  transition:
+    background-color var(--motion),
+    border-color var(--motion),
+    color var(--motion);
 }
 
 .room.is-occupied .room-icon {
@@ -634,6 +683,18 @@ h2 {
   border-color: var(--warning);
   background: var(--warning-tint);
   color: var(--charcoal);
+}
+
+.room.is-compact .room-icon {
+  width: 22px;
+  height: 22px;
+  justify-self: center;
+  border-radius: 6px;
+}
+
+.room.is-compact .room-icon svg {
+  width: 13px;
+  height: 13px;
 }
 
 .room .icon-occupied,
@@ -655,6 +716,11 @@ h2 {
   gap: 8px;
   font-weight: 500;
   white-space: nowrap;
+}
+
+.room.is-compact .room-name {
+  font-size: 14px;
+  font-weight: 400;
 }
 
 .room-name [data-part='name'] {
@@ -683,6 +749,11 @@ h2 {
   visibility: hidden;
 }
 
+.room.is-compact .room-tag.is-off {
+  /* No bar to keep in line here, so a hidden tag needs no place. */
+  display: none;
+}
+
 @media (max-width: 700px) {
   /* The No Signal tag would leave no room for the name; the row's icon still shows the state. */
   .room-tag.is-off,
@@ -700,11 +771,33 @@ h2 {
   overflow: hidden;
 }
 
+.room.is-compact .room-bar {
+  display: none;
+}
+
+/* In a compact row, where a bar would end: one reading has reported people so far. Shown by the
+   widget; it fades in like a row that appears. */
+.room-arrival {
+  grid-column: 3;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border: 1px solid var(--slate);
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  animation: room-enter var(--motion);
+}
+
 .room-bar span {
   display: block;
   height: 100%;
   border-radius: 5px;
-  transition: width 0.4s ease;
+  transition:
+    width var(--motion),
+    background-color var(--motion);
 }
 
 .room-bar::after {
@@ -731,6 +824,18 @@ h2 {
 .room-count strong {
   color: var(--charcoal);
   font-weight: 700;
+}
+
+.room.is-compact .room-count {
+  /* Stays in the last column also while the tag before it is hidden. */
+  grid-column: 4;
+  font-size: 14px;
+}
+
+/* A compact row's count stays quiet while it is zero and stands out once it reports people. */
+.room.is-compact:not(.is-occupied) .room-count strong {
+  color: inherit;
+  font-weight: 500;
 }
 
 .campus-line {

@@ -33,10 +33,28 @@ const ROW_TEMPLATE = `
   </span>
   <span class="room-name"><span data-part="name"></span><span class="room-tag is-off" data-part="tag">Nearly Full</span></span>
   <span class="room-bar" data-part="track"><span data-part="bar"></span></span>
+  <span class="room-arrival" data-part="arrival" hidden>
+    <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h5v16h-5" /><path d="M4 12h10" /><path d="M10 8l4 4-4 4" /></svg>
+    Just Entered
+  </span>
   <span class="room-count"><strong data-part="people"></strong> / <span data-part="capacity"></span></span>`
 
 // A bar is split into at most this many segments.
 const MAX_SEGMENTS = 12
+
+// A room changes lists only after this many readings in a row say so. One reading with people in an
+// empty room (someone passing through) then shows in its compact row, and the lists stay as they are.
+const STEADY_READINGS = 2
+
+/** Where a room is listed. */
+interface Placement {
+  /** With the rooms in use, as a row with a bar; otherwise in the compact list. */
+  inUse: boolean
+  /** How many readings in a row have said the opposite. */
+  against: number
+  /** The reading counted last, so a redraw or a second request for the same reading counts once. */
+  readingAt: string | null
+}
 
 /**
  * People per bar segment: the smallest round number (1, 2, 5, 10, 20, 25, 50, …) that splits the
@@ -73,15 +91,97 @@ function level(ratio: number): string {
   return ratio >= MID_LEVEL ? 'is-mid' : 'is-low'
 }
 
-/** The Live Occupancy card: one row per room from GET /analytics/occupancy, plus the three counters. */
+/**
+ * Makes `rows` the children of `container`, in that order, and moves only what is out of place. A
+ * row that is inserted again starts without a transition, so its bar would jump to the new width;
+ * a row that is left alone glides there.
+ */
+function arrange(container: HTMLElement, rows: HTMLElement[]): void {
+  const wanted = new Set<Element>(rows)
+  for (const child of [...container.children]) {
+    if (!wanted.has(child)) {
+      child.remove()
+    }
+  }
+  rows.forEach((row, index) => {
+    const current = container.children[index]
+    if (current !== row) {
+      container.insertBefore(row, current ?? null)
+    }
+  })
+}
+
+/** Where a row was drawn before a redraw: its list, and its top edge measured from `frame`. */
+interface Spot {
+  list: Element | null
+  top: number
+}
+
+/** A row's top edge measured from `frame`, so a page that scrolls during a redraw does not count as a move. */
+function topIn(frame: HTMLElement, row: HTMLElement): number {
+  return row.getBoundingClientRect().top - frame.getBoundingClientRect().top
+}
+
+function spots(frame: HTMLElement, rows: Iterable<HTMLElement>): Map<HTMLElement, Spot> {
+  const found = new Map<HTMLElement, Spot>()
+  for (const row of rows) {
+    if (row.isConnected) {
+      found.set(row, { list: row.parentElement, top: topIn(frame, row) })
+    }
+  }
+  return found
+}
+
+/**
+ * Gives a redraw one motion (docs/design): a row whose place in its list changed slides there from
+ * where it was, and a row that is new in its list fades in. The duration is --motion in style.css,
+ * the same as for the bars, so nothing here sets a time.
+ */
+function settle(frame: HTMLElement, rows: HTMLElement[], before: Map<HTMLElement, Spot>): void {
+  // Switch the slide off first: a row still on its way from the last redraw would otherwise be
+  // measured somewhere in between.
+  for (const row of rows) {
+    row.style.transition = 'none'
+    row.style.transform = ''
+  }
+  const offsets = rows.map((row) => {
+    const spot = before.get(row)
+    return spot !== undefined && spot.list === row.parentElement ? spot.top - topIn(frame, row) : null
+  })
+  rows.forEach((row, index) => {
+    const offset = offsets[index]
+    if (offset === null) {
+      row.classList.add('is-entering')
+    } else if (Math.abs(offset) >= 1) {
+      // Put the row back where it was ...
+      row.style.transform = `translateY(${offset}px)`
+    }
+  })
+  // ... let the browser take that in, then let go: the transition of .room carries each row home.
+  void document.body.offsetHeight
+  for (const row of rows) {
+    row.style.transition = ''
+    row.style.transform = ''
+  }
+}
+
+/**
+ * The Live Occupancy card from GET /analytics/occupancy: the rooms in use as rows with a bar, the
+ * other rooms as compact rows below them (docs/design), plus the three counters.
+ */
 export function liveOccupancy(getRoomStatus: () => RoomStatus, staleAfterMs: number, campusTimezone: string): LiveOccupancy {
+  const lists = document.getElementById('rooms') as HTMLElement
   const list = document.getElementById('room-list') as HTMLElement
+  const compactList = document.getElementById('room-list-compact') as HTMLElement
+  const hint = document.getElementById('room-list-hint') as HTMLElement
   const empty = document.getElementById('room-list-empty') as HTMLElement
   const countOccupied = document.getElementById('count-occupied') as HTMLElement
   const countFree = document.getElementById('count-free') as HTMLElement
   const countNoSignal = document.getElementById('count-no-signal') as HTMLElement
   // Rows are kept per room and updated in place, so the bars move instead of being redrawn.
   const rows = new Map<string, HTMLElement>()
+  // Which list each room is in: with a bar, as a room in use, or in the compact list.
+  let placements = new Map<string, Placement>()
   let rooms: RoomOccupancy[] = []
   // Until analytics has answered once there is nothing to draw: the counters keep their '–' instead
   // of claiming the campus has no rooms. An empty answer is a real result, hence a flag.
@@ -94,7 +194,28 @@ export function liveOccupancy(getRoomStatus: () => RoomStatus, staleAfterMs: num
     return row.querySelector(`[data-part="${name}"]`) as HTMLElement
   }
 
-  function rowFor(room: RoomOccupancy, state: RoomState): HTMLElement {
+  /** Sorts the rooms of a new answer into the two lists. */
+  function place(now: number): void {
+    const placed = new Map<string, Placement>()
+    for (const room of rooms) {
+      const state = roomState(room, now, staleAfterMs)
+      // A room seen for the first time goes where its reading puts it.
+      const placement = placements.get(room.roomId) ?? { inUse: state === 'occupied', against: 0, readingAt: room.readingAt }
+      // A room without a signal stays where it was: an old count says nothing about now.
+      if (state !== 'no-signal' && room.readingAt !== placement.readingAt) {
+        placement.against = (state === 'occupied') === placement.inUse ? 0 : placement.against + 1
+        if (placement.against >= STEADY_READINGS) {
+          placement.inUse = !placement.inUse
+          placement.against = 0
+        }
+        placement.readingAt = room.readingAt
+      }
+      placed.set(room.roomId, placement)
+    }
+    placements = placed
+  }
+
+  function rowFor(room: RoomOccupancy, state: RoomState, compact: boolean): HTMLElement {
     let row = rows.get(room.roomId)
     if (!row) {
       row = document.createElement('div')
@@ -104,7 +225,7 @@ export function liveOccupancy(getRoomStatus: () => RoomStatus, staleAfterMs: num
     const noSignal = state === 'no-signal'
     // No ratio (analytics could not compute one) and no signal (the count is out of date) draw an empty bar.
     const ratio = noSignal ? 0 : Math.min(room.occupancyRatio ?? 0, 1)
-    row.className = `room ${level(ratio)}${noSignal ? ' is-no-signal' : state === 'occupied' ? ' is-occupied' : ''}`
+    row.className = `room ${level(ratio)}${noSignal ? ' is-no-signal' : state === 'occupied' ? ' is-occupied' : ''}${compact ? ' is-compact' : ''}`
     // The exact percentage stays one hover away (docs/design).
     const segment = segmentSize(room.capacity)
     let detail = `${formatPercent(ratio)} occupied`
@@ -113,7 +234,18 @@ export function liveOccupancy(getRoomStatus: () => RoomStatus, staleAfterMs: num
     } else if (noSignal) {
       detail = `no signal, last reading at ${formatTime(new Date(room.readingAt), campusTimezone)}`
     }
-    row.title = `${room.roomName}: ${detail}. One segment is ${segment} ${segment === 1 ? 'person' : 'people'}.`
+    // People in a compact row were reported once so far: the row says so where its bar would be,
+    // and place() moves the room up if the next reading still has them.
+    const justEntered = compact && state === 'occupied'
+    part(row, 'arrival').hidden = !justEntered
+    // A compact row has no bar, so nothing to say about its segments.
+    if (justEntered) {
+      row.title = `${room.roomName}: ${detail}. Just entered: the room moves up to the rooms in use if the next reading still has people.`
+    } else if (compact) {
+      row.title = `${room.roomName}: ${detail}.`
+    } else {
+      row.title = `${room.roomName}: ${detail}. One segment is ${segment} ${segment === 1 ? 'person' : 'people'}.`
+    }
     part(row, 'name').textContent = room.roomName
     const tag = part(row, 'tag')
     // One tag per row: No Signal replaces Nearly Full, because an old count says nothing about now.
@@ -143,12 +275,18 @@ export function liveOccupancy(getRoomStatus: () => RoomStatus, staleAfterMs: num
     const shown = rooms
       .filter((room) => status === '' || states.get(room.roomId) === status)
       .sort((a, b) => a.roomName.localeCompare(b.roomName, 'en', { numeric: true }))
-    const shownIds = new Set(shown.map((room) => room.roomId))
-    for (const [roomId, row] of rows) {
-      if (!shownIds.has(roomId)) {
-        row.remove()
-      }
-    }
+    const before = spots(lists, rows.values())
+    const rowsOf = (compact: boolean) =>
+      shown
+        .filter((room) => (placements.get(room.roomId)?.inUse ?? false) !== compact)
+        .map((room) => rowFor(room, states.get(room.roomId) ?? 'no-signal', compact))
+    const barRows = rowsOf(false)
+    const compactRows = rowsOf(true)
+    arrange(list, barRows)
+    arrange(compactList, compactRows)
+    // With every room in the compact list, the card has no bar at all; say where they will appear.
+    hint.hidden = !(status === '' && barRows.length === 0 && compactRows.length > 0)
+    settle(lists, [...barRows, ...compactRows], before)
     // Rooms that left the answer (deleted, or outside the building) lose their row for good.
     const knownIds = new Set(rooms.map((room) => room.roomId))
     for (const roomId of [...rows.keys()]) {
@@ -156,7 +294,6 @@ export function liveOccupancy(getRoomStatus: () => RoomStatus, staleAfterMs: num
         rows.delete(roomId)
       }
     }
-    list.append(...shown.map((room) => rowFor(room, states.get(room.roomId) ?? 'no-signal')))
     empty.hidden = shown.length > 0
     const signature = rooms.map((room) => `${room.roomId}:${states.get(room.roomId)}`).join(',')
     const changed = signature !== drawnStates
@@ -176,12 +313,13 @@ export function liveOccupancy(getRoomStatus: () => RoomStatus, staleAfterMs: num
         try {
           rooms = await getJson<RoomOccupancy[]>('/api/analytics/occupancy', { params, signal: context.signal, timeoutMs: context.timeoutMs })
           loaded = true
+          place(Date.now())
           render()
-          list.classList.remove('is-stale')
+          lists.classList.remove('is-stale')
         } catch (error) {
           // A round dropped on purpose (filter change) is not a failure and must not dim the list.
           if (!context.signal.aborted) {
-            list.classList.add('is-stale')
+            lists.classList.add('is-stale')
             // Redraw from the last answer anyway: its readings keep ageing, so during an analytics
             // outage the rooms turn No Signal once they pass the threshold.
             render()

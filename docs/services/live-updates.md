@@ -61,7 +61,7 @@ When analytics is down, the gateway answers `503` Problem Details as on every ro
 
 - **No new route.** `/api/analytics/**` already covers the stream ([api.md](../api.md#paths)).
 - **No buffering.** Spring Cloud Gateway Server Web MVC flushes a `text/event-stream` response chunk by chunk by default (`spring.cloud.gateway.server.webmvc.streaming-media-types`). A test proves it: a stub upstream sends one chunk and keeps the response open, and the client receives that chunk while the response is still open.
-- **No timeout on an idle stream.** The stream must survive several heartbeat intervals without a signal. If the gateway's HTTP client has a read timeout, it must be longer than `STREAM_HEARTBEAT_INTERVAL`.
+- **No timeout on an idle stream.** The stream must survive several heartbeat intervals without a signal. If the gateway's HTTP client has a read timeout, it must be longer than `STREAM_HEARTBEAT_INTERVAL`. Currently the gateway uses Spring Boot's default `JdkClientHttpRequestFactory` with no read timeout (`spring.http.clients.read-timeout` is unset, pinned by `AnalyticsStreamPassThroughTest`).
 
 ## Dashboard: reacting to signals
 
@@ -127,7 +127,7 @@ Gateway:
 
 - [ ] Signals arrive one by one through `http://localhost:8000`, not in a batch when the stream closes.
 - [ ] An idle stream stays open for at least 2 minutes through the gateway and Nginx, with a heartbeat every `STREAM_HEARTBEAT_INTERVAL`.
-- [ ] With analytics stopped, `/api/analytics/stream` answers `503` Problem Details.
+- [x] With analytics stopped, `/api/analytics/stream` answers `503` Problem Details.
 
 Dashboard:
 

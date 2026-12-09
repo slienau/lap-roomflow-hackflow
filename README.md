@@ -105,11 +105,11 @@ Each step checks its own result and the script stops at the first one that is no
 | Step | What the script does | Where to look |
 |---|---|---|
 | 1 | Checks that the gateway answers, every service is healthy and booking-service runs with a short check-in window | Dashboard, `docker compose ps` |
-| 2 | Creates building `Demo Hall <time>` and room `D-101`, then a booking for it. It retries `400 UNKNOWN_ROOM` for up to 5 s (see eventual consistency below) | Building filter, live occupancy |
-| 3 | Books D-101, then an overlapping slot: rejected with `409 BOOKING_OVERLAP` | Problem Details body printed by the script |
-| 4 | Books `[attend]` in D-101 and `[no-show]` in a second room `D-102`, both starting 30 s later, and waits: the first turns `CHECKED_IN`, the second `NO_SHOW` | Live occupancy, KPIs (rooms occupied, no-show rate) |
+| 2 | Creates building `Demo Hall <n>` (run *n* on this stack) and room `D<n>-101`, then a booking for it. It retries `400 UNKNOWN_ROOM` for up to 5 s (see eventual consistency below) | Building filter, live occupancy |
+| 3 | Books `D<n>-101`, then an overlapping slot: rejected with `409 BOOKING_OVERLAP` | Problem Details body printed by the script |
+| 4 | Books `[attend]` in `D<n>-101` and `[no-show]` in a second room `D<n>-102`, both starting 30 s later, and waits: the first turns `CHECKED_IN`, the second `NO_SHOW` | Live occupancy, KPIs (rooms occupied, no-show rate) |
 | 5 | `docker compose stop analytics-service`, three more bookings, `docker compose start analytics-service`; passes when analytics counts exactly the bookings the script created | Banner while analytics is down, bookings over time |
-| 6 | Deletes D-101: its two future bookings turn `CANCELLED`, the checked-in `[attend]` booking keeps its status | Script output, dashboard |
+| 6 | Deletes `D<n>-101`: its two future bookings turn `CANCELLED`, the checked-in `[attend]` booking keeps its status | Script output, dashboard |
 
 **Charts on demo day:** there is no seeded history ([decision](docs/services/simulator.md#stretch-demo-history)). After the last `docker compose down -v` before the demo, book a few short `[attend]` bookings and one `[no-show]` booking in seed rooms, so the KPIs and the 7-day charts have data for today.
 
