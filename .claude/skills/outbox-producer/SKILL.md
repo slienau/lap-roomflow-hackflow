@@ -30,7 +30,20 @@ Adding or renaming an event type or field is a contract change: stop and tell th
 | Config | `catalog/src/main/resources/application.yaml` (`spring.kafka.producer.*`, `catalog.outbox.poll-interval`) |
 | Tests | `catalog/src/test/java/it/lap/roomflow/catalog/room/RoomEventsTest.java`, `…/outbox/OutboxRelayTest.java` |
 
-The `outbox` package is written **once per service**. A second event type in the same service only adds its event record and calls `outbox.add(...)`.
+The `outbox` package is written **once per service**. A second event type in catalog only adds its event record and calls `outbox.add(...)`; in booking see [Booking](#booking).
+
+## Booking
+
+Booking already has its own outbox (#84), built on the same pattern with different names. When you work in booking, follow booking's code, not catalog's names:
+
+| | Catalog | Booking |
+|---|---|---|
+| Write an event | `Outbox.add(topic, key, message)` with an `OutboxMessage` record | `Outbox.add(eventId, eventType, topic, eventKey, payload)`; new booking events go through `BookingEvents.publish(...)` ([booking.md](../../../docs/services/booking.md#events)) |
+| `OutboxMessage` | interface implemented by the event record | the JPA entity of the `outbox` table |
+| Poll property | `catalog.outbox.poll-interval` | `roomflow.outbox.poll-interval` (both from `OUTBOX_POLL_INTERVAL`) |
+| Relay run | one batch of up to 100 rows | repeats batches of 100 until no unsent row is left |
+
+Column names (`event_id`, `event_type`, `topic`, `event_key`, `payload`, `sent_at`), the ordering rule and the relay's behaviour on failure are the same in both.
 
 ## The pattern
 
