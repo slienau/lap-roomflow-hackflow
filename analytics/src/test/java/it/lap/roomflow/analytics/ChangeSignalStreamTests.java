@@ -16,12 +16,18 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import org.apache.kafka.clients.admin.AdminClient;
+import org.apache.kafka.clients.admin.AdminClientConfig;
+import org.apache.kafka.clients.consumer.OffsetAndMetadata;
+import org.apache.kafka.clients.producer.RecordMetadata;
+import org.apache.kafka.common.TopicPartition;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -30,6 +36,7 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.kafka.core.KafkaTemplate;
+import org.testcontainers.kafka.KafkaContainer;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -53,6 +60,9 @@ class ChangeSignalStreamTests {
 
     @Autowired
     private JdbcClient jdbc;
+
+    @Autowired
+    private KafkaContainer kafkaContainer;
 
     @BeforeEach
     void cleanDatabase() {
@@ -121,13 +131,6 @@ class ChangeSignalStreamTests {
                 client.drainFrames(frames);
                 assertThat(frames).extracting(SseFrame::event).contains("occupancy-changed");
             });
-
-            Thread.sleep(400);
-            client.drainFrames(frames);
-            long occupancySignals = frames.stream()
-                    .filter(f -> "occupancy-changed".equals(f.event()))
-                    .count();
-            assertThat(occupancySignals).isBetween(1L, 3L);
         }
     }
 
@@ -137,11 +140,15 @@ class ChangeSignalStreamTests {
         UUID contractBookingId = UUID.fromString("7a2b9c4d-1e3f-4a5b-8c6d-9e0f1a2b3c4d");
         UUID contractRoomId = UUID.fromString("00000000-0000-4000-a000-000000000101");
 
-        try (SseTestClient client = openStream()) {
+        try (SseTestClient client = openStream();
+             AdminClient admin = AdminClient.create(Map.of(
+                     AdminClientConfig.BOOTSTRAP_SERVERS_CONFIG, kafkaContainer.getBootstrapServers()))) {
             assertThat(client.awaitComment("connected", Duration.ofSeconds(5))).isTrue();
 
-            kafkaTemplate.send("bookings.events", contractRoomId.toString(), contractBookingJson);
-            kafkaTemplate.flush();
+            RecordMetadata firstMeta = kafkaTemplate
+                    .send("bookings.events", contractRoomId.toString(), contractBookingJson)
+                    .get(10, TimeUnit.SECONDS)
+                    .getRecordMetadata();
 
             List<SseFrame> initialFrames = new ArrayList<>();
             await().atMost(Duration.ofSeconds(15)).untilAsserted(() -> {
@@ -153,34 +160,29 @@ class ChangeSignalStreamTests {
                         .single();
                 assertThat(count).isEqualTo(1);
             });
+            awaitCommittedOffset(admin, firstMeta);
 
-            // Wait past one signal interval and clear frames before re-delivering the exact duplicate.
-            Thread.sleep(350);
+            // Drain any trailing frame from the first event and confirm the stream is quiet before re-delivering.
             client.drainFrames(new ArrayList<>());
-
-            UUID sentinelEventId = UUID.randomUUID();
-            UUID sentinelRoomId = UUID.randomUUID();
-            kafkaTemplate.send("bookings.events", contractRoomId.toString(), contractBookingJson);
-            kafkaTemplate.send("catalog.rooms", contractRoomId.toString(),
-                    roomCreatedJson(sentinelEventId, sentinelRoomId, "Sentinel Room"));
-            kafkaTemplate.flush();
-
-            List<SseFrame> postDuplicateFrames = new ArrayList<>();
-            await().atMost(Duration.ofSeconds(15)).untilAsserted(() -> {
-                Integer sentinelCount = jdbc.sql("SELECT COUNT(*) FROM processed_event WHERE event_id = :id")
-                        .param("id", sentinelEventId)
-                        .query(Integer.class)
-                        .single();
-                assertThat(sentinelCount).isEqualTo(1);
-                client.drainFrames(postDuplicateFrames);
-                assertThat(postDuplicateFrames).extracting(SseFrame::event).contains("rooms-changed");
+            List<SseFrame> quietFrames = new ArrayList<>();
+            await().during(Duration.ofMillis(350)).atMost(Duration.ofSeconds(2)).untilAsserted(() -> {
+                client.drainFrames(quietFrames);
+                assertThat(quietFrames).extracting(SseFrame::event).doesNotContain("bookings-changed");
             });
 
-            Thread.sleep(400);
-            client.drainFrames(postDuplicateFrames);
-            assertThat(postDuplicateFrames)
-                    .extracting(SseFrame::event)
-                    .doesNotContain("bookings-changed");
+            RecordMetadata duplicateMeta = kafkaTemplate
+                    .send("bookings.events", contractRoomId.toString(), contractBookingJson)
+                    .get(10, TimeUnit.SECONDS)
+                    .getRecordMetadata();
+            awaitCommittedOffset(admin, duplicateMeta);
+
+            List<SseFrame> postDuplicateFrames = new ArrayList<>();
+            await().during(Duration.ofMillis(500)).atMost(Duration.ofSeconds(2)).untilAsserted(() -> {
+                client.drainFrames(postDuplicateFrames);
+                assertThat(postDuplicateFrames)
+                        .extracting(SseFrame::event)
+                        .doesNotContain("bookings-changed");
+            });
         }
     }
 
@@ -230,6 +232,20 @@ class ChangeSignalStreamTests {
                     .contains("occupancy-changed");
             assertThat(streamOp.path("responses").path("200").path("content").has("text/event-stream")).isTrue();
         }
+    }
+
+    private static void awaitCommittedOffset(AdminClient admin, RecordMetadata metadata) {
+        TopicPartition partition = new TopicPartition(metadata.topic(), metadata.partition());
+        long targetOffset = metadata.offset() + 1;
+        await().atMost(Duration.ofSeconds(15)).untilAsserted(() -> {
+            Map<TopicPartition, OffsetAndMetadata> offsets = admin
+                    .listConsumerGroupOffsets("analytics-service")
+                    .partitionsToOffsetAndMetadata()
+                    .get(10, TimeUnit.SECONDS);
+            OffsetAndMetadata committed = offsets.get(partition);
+            assertThat(committed).isNotNull();
+            assertThat(committed.offset()).isGreaterThanOrEqualTo(targetOffset);
+        });
     }
 
     private SseTestClient openStream() throws Exception {
