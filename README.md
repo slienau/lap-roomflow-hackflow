@@ -7,9 +7,11 @@ A microservice system that lets a university campus manage its rooms, book them,
 Needs Docker (Docker Desktop, OrbStack, …). No `.env` is required: every setting has a default; copy `.env.example` to `.env` to override.
 
 ```bash
-docker compose up --build -d
-docker compose ps          # every container healthy, kafka-init exited 0
+docker compose up --build -d --wait   # returns once every container is healthy
+docker compose ps                     # kafka-init exited 0, everything else healthy
 ```
+
+On Windows, run the scripts below in Git Bash (they need `bash`, `curl` and `jq`).
 
 Build and test all services (Java 21, Docker for Testcontainers): `./mvnw verify`.
 
@@ -18,12 +20,11 @@ Build and test all services (Java 21, Docker for Testcontainers): `./mvnw verify
 | http://localhost:8080 | Dashboard |
 | http://localhost:8000/api | API gateway |
 | http://localhost:8090 | Kafka UI (topics, consumer groups, DLTs) |
-| http://localhost:8025 | MailHog (e-mails, extension after M2) |
-| http://localhost:8180 | Keycloak (extension after M2) |
+| http://localhost:8025 | MailHog (e-mails from notification-service, extension) |
 
 ## Architecture
 
-Six Spring Boot services, a dashboard and Kafka, all started by one `docker compose up`. Full picture, flows and configuration: [docs/architecture.md](docs/architecture.md).
+Six Spring Boot services (one of them the notification extension), a dashboard, Kafka and MailHog, all started by one `docker compose up`. Full picture, flows and configuration: [docs/architecture.md](docs/architecture.md).
 
 ```mermaid
 flowchart LR
@@ -34,6 +35,8 @@ flowchart LR
     book[booking-service]
     ana[analytics-service]
     sim[sensor-simulator]
+    notif[notification-service]
+    mail[(MailHog)]
     kafka[(Kafka<br/>catalog.rooms<br/>bookings.events<br/>sensors.occupancy)]
     catdb[(catalog-db)]
     bookdb[(booking-db)]
@@ -49,6 +52,7 @@ flowchart LR
     book <-- publish + consume --> kafka
     kafka -- consume --> ana
     sim <-- consume rooms + bookings / publish readings --> kafka
+    kafka -- consume --> notif -- SMTP --> mail
 ```
 
 | Service | Owns | Database | Publishes | Consumes |
@@ -57,6 +61,7 @@ flowchart LR
 | booking-service | Bookings, check-in and no-show decisions | booking-db | `bookings.events` | `catalog.rooms` (room replica), `sensors.occupancy` |
 | analytics-service | KPIs and chart data (read model) | analytics-db | — | all three topics |
 | sensor-simulator | — (in-memory state) | none | `sensors.occupancy` | `catalog.rooms`, `bookings.events` |
+| notification-service (extension) | Room-name replica, processed events | notification-db | — (e-mails to MailHog) | `catalog.rooms` (room names), `bookings.events` |
 | gateway | — | none | — | — (routes `/api/*`, the only synchronous entry point) |
 | dashboard | — | none | — | — (polls the gateway) |
 
@@ -74,8 +79,8 @@ Every topic is keyed by `roomId` (all events about one room stay in order) and h
 
 | Topic | Producer | Consumers | Event types |
 |---|---|---|---|
-| `catalog.rooms` | catalog-service | booking-service, analytics-service, sensor-simulator | `ROOM_CREATED`, `ROOM_UPDATED`, `ROOM_DELETED` |
-| `bookings.events` | booking-service | analytics-service, sensor-simulator | `BOOKING_CREATED`, `BOOKING_UPDATED`, `BOOKING_CANCELLED`, `BOOKING_CHECKED_IN`, `BOOKING_NO_SHOW` |
+| `catalog.rooms` | catalog-service | booking-service, analytics-service, sensor-simulator, notification-service | `ROOM_CREATED`, `ROOM_UPDATED`, `ROOM_DELETED` |
+| `bookings.events` | booking-service | analytics-service, sensor-simulator, notification-service | `BOOKING_CREATED`, `BOOKING_UPDATED`, `BOOKING_CANCELLED`, `BOOKING_CHECKED_IN`, `BOOKING_NO_SHOW` |
 | `sensors.occupancy` | sensor-simulator | booking-service, analytics-service | `SENSOR_READING` |
 | `<topic>.DLT` | Spring Kafka dead-letter recoverer | — (inspected in Kafka UI) | failed records, unchanged |
 
@@ -86,22 +91,26 @@ Every topic is keyed by `roomId` (all events about one room stay in order) and h
 
 ## Running the demo
 
-The demo walks the six steps of the assignment. It needs Docker, `curl` and `jq`, and a short check-in window so step 4 takes a minute instead of a quarter of an hour:
+The demo walks the six steps of the assignment with [`demo/demo.sh`](demo/demo.sh). It needs Docker, `curl` and `jq`, and a short check-in window so step 4 takes a minute instead of a quarter of an hour:
 
 ```bash
-export CHECKIN_WINDOW=PT1M       # or set it in .env
-docker compose up --build -d     # step 1; open http://localhost:8080
-./demo/demo.sh                   # walks steps 2-6, pausing between them
+export CHECKIN_WINDOW=PT1M                # or set it in .env
+docker compose up --build -d --wait       # step 1; open http://localhost:8080
+demo/demo.sh                              # steps 1-6, pausing for Enter between them
 ```
 
-| Step | What happens | Where to look |
+Each step checks its own result and the script stops at the first one that is not green. Lines starting with `LOOK` say what to show on the dashboard. `demo/demo.sh --no-pause` runs straight through (about 2 minutes), and every run creates its own building, so it can be repeated without a clean start.
+
+| Step | What the script does | Where to look |
 |---|---|---|
-| 1 | `docker compose up` starts everything; seed data: 2 buildings, 12 rooms | Dashboard, `docker compose ps` |
-| 2 | Create a building and a room; Booking accepts a booking for the new room | Dashboard KPIs |
-| 3 | Two bookings for the same room, the second overlapping: it is rejected with `409 BOOKING_OVERLAP` | Problem Details body printed by the script |
-| 4 | One `[attend]` and one `[no-show]` booking start about 30 s later: the first turns `CHECKED_IN`, the second `NO_SHOW` | Live occupancy, no-show rate |
-| 5 | `docker compose stop analytics-service`, more bookings, `docker compose start analytics-service`: the dashboard catches up | Bookings per day, KPIs |
-| 6 | Delete the room: its bookings that have not checked in turn `CANCELLED` | Script output, dashboard |
+| 1 | Checks that the gateway answers, every service is healthy and booking-service runs with a short check-in window | Dashboard, `docker compose ps` |
+| 2 | Creates building `Demo Hall <time>` and room `D-101`, then a booking for it. It retries `400 UNKNOWN_ROOM` for up to 5 s (see eventual consistency below) | Building filter, live occupancy |
+| 3 | Books D-101, then an overlapping slot: rejected with `409 BOOKING_OVERLAP` | Problem Details body printed by the script |
+| 4 | Books `[attend]` in D-101 and `[no-show]` in a second room `D-102`, both starting 30 s later, and waits: the first turns `CHECKED_IN`, the second `NO_SHOW` | Live occupancy, KPIs (rooms occupied, no-show rate) |
+| 5 | `docker compose stop analytics-service`, three more bookings, `docker compose start analytics-service`; passes when analytics counts exactly the bookings the script created | Banner while analytics is down, bookings over time |
+| 6 | Deletes D-101: its two future bookings turn `CANCELLED`, the checked-in `[attend]` booking keeps its status | Script output, dashboard |
+
+**Charts on demo day:** there is no seeded history ([decision](docs/services/simulator.md#stretch-demo-history)). After the last `docker compose down -v` before the demo, book a few short `[attend]` bookings and one `[no-show]` booking in seed rooms, so the KPIs and the 7-day charts have data for today.
 
 Every request goes through the gateway at `http://localhost:8000/api`. The OpenAPI specification of each service is in [openapi/](openapi/) (exported with `scripts/export-openapi.sh`), and the live spec of each service is served at `http://localhost:8000/api/docs/<service>`.
 
@@ -122,7 +131,8 @@ Where the assignment leaves room, the team decided as follows. The binding versi
 ## Verifying it
 
 - CI runs `./mvnw verify` for every service (unit tests and Testcontainers integration tests against real PostgreSQL and Kafka), the dashboard build, `docker compose config`, and checks for event contracts and hard-coded configuration.
-- `scripts/restart-test.sh --strict` starts the stack from scratch, restarts every service in turn while producing events, and checks that nothing is lost: all consumer groups back at lag 0 and no new dead letters ([infrastructure.md](docs/services/infrastructure.md#restart-tests)).
+- `CHECKIN_WINDOW=PT1M scripts/restart-test.sh --strict --fresh-images` builds every image without cache, starts the stack from scratch twice, then restarts every container in turn while producing events. It checks that nothing is lost: all consumer groups are back at lag 0, there are no new dead letters, and an attended booking whose check-in window ends while booking-service is down still ends `CHECKED_IN` ([infrastructure.md](docs/services/infrastructure.md#restart-tests)). It ran green at M2.
+- `demo/demo.sh --no-pause` is the end-to-end check of the six demo steps.
 
 ## Documentation
 
