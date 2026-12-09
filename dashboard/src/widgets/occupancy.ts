@@ -96,11 +96,63 @@ function arrange(container: HTMLElement, rows: HTMLElement[]): void {
   rows.forEach((row, index) => {
     const current = container.children[index]
     if (current !== row) {
-      // A row that appears in this list (a new room, or one that changed lists) fades in.
-      row.classList.toggle('is-entering', row.parentElement !== container)
       container.insertBefore(row, current ?? null)
     }
   })
+}
+
+/** Where a row was drawn before a redraw: its list, and its top edge measured from `frame`. */
+interface Spot {
+  list: Element | null
+  top: number
+}
+
+/** A row's top edge measured from `frame`, so a page that scrolls during a redraw does not count as a move. */
+function topIn(frame: HTMLElement, row: HTMLElement): number {
+  return row.getBoundingClientRect().top - frame.getBoundingClientRect().top
+}
+
+function spots(frame: HTMLElement, rows: Iterable<HTMLElement>): Map<HTMLElement, Spot> {
+  const found = new Map<HTMLElement, Spot>()
+  for (const row of rows) {
+    if (row.isConnected) {
+      found.set(row, { list: row.parentElement, top: topIn(frame, row) })
+    }
+  }
+  return found
+}
+
+/**
+ * Gives a redraw one motion (docs/design): a row whose place in its list changed slides there from
+ * where it was, and a row that is new in its list fades in. The duration is --motion in style.css,
+ * the same as for the bars, so nothing here sets a time.
+ */
+function settle(frame: HTMLElement, rows: HTMLElement[], before: Map<HTMLElement, Spot>): void {
+  // Switch the slide off first: a row still on its way from the last redraw would otherwise be
+  // measured somewhere in between.
+  for (const row of rows) {
+    row.style.transition = 'none'
+    row.style.transform = ''
+  }
+  const offsets = rows.map((row) => {
+    const spot = before.get(row)
+    return spot !== undefined && spot.list === row.parentElement ? spot.top - topIn(frame, row) : null
+  })
+  rows.forEach((row, index) => {
+    const offset = offsets[index]
+    if (offset === null) {
+      row.classList.add('is-entering')
+    } else if (Math.abs(offset) >= 1) {
+      // Put the row back where it was ...
+      row.style.transform = `translateY(${offset}px)`
+    }
+  })
+  // ... let the browser take that in, then let go: the transition of .room carries each row home.
+  void document.body.offsetHeight
+  for (const row of rows) {
+    row.style.transition = ''
+    row.style.transform = ''
+  }
 }
 
 /**
@@ -201,12 +253,16 @@ export function liveOccupancy(getRoomStatus: () => RoomStatus, staleAfterMs: num
     const shown = rooms
       .filter((room) => status === '' || states.get(room.roomId) === status)
       .sort((a, b) => a.roomName.localeCompare(b.roomName, 'en', { numeric: true }))
+    const before = spots(lists, rows.values())
     const rowsOf = (compact: boolean) =>
       shown
         .filter((room) => (placements.get(room.roomId)?.inUse ?? false) !== compact)
         .map((room) => rowFor(room, states.get(room.roomId) ?? 'no-signal', compact))
-    arrange(list, rowsOf(false))
-    arrange(compactList, rowsOf(true))
+    const barRows = rowsOf(false)
+    const compactRows = rowsOf(true)
+    arrange(list, barRows)
+    arrange(compactList, compactRows)
+    settle(lists, [...barRows, ...compactRows], before)
     // Rooms that left the answer (deleted, or outside the building) lose their row for good.
     const knownIds = new Set(rooms.map((room) => room.roomId))
     for (const roomId of [...rows.keys()]) {

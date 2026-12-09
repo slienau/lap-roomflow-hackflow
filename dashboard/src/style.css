@@ -13,6 +13,9 @@
   --warning: #dcc18b;
   --warning-tint: #f6eedc;
   --live: #5cc08f;
+  /* One motion for whatever moves inside a card: a bar's width, a row that gets a new place, a row
+     that appears (docs/design). */
+  --motion: 0.4s ease;
 }
 
 * {
@@ -382,6 +385,10 @@ h2 {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion: 0s;
+  }
+
   .live-dot {
     animation: none;
   }
@@ -631,21 +638,17 @@ h2 {
   align-items: center;
   padding: 9px 0;
   border-top: 1px solid rgba(223, 229, 231, 0.7);
+  /* The widget sets a transform to slide a row from its old place to its new one. */
+  transition: transform var(--motion);
 }
 
 .room.is-entering {
-  animation: room-enter 0.3s ease;
+  animation: room-enter var(--motion);
 }
 
 @keyframes room-enter {
   from {
     opacity: 0;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .room.is-entering {
-    animation: none;
   }
 }
 
@@ -662,6 +665,10 @@ h2 {
   border-radius: 8px;
   background: var(--porcelain);
   color: var(--graphite);
+  transition:
+    background-color var(--motion),
+    border-color var(--motion),
+    color var(--motion);
 }
 
 .room.is-occupied .room-icon {
@@ -770,7 +777,9 @@ h2 {
   display: block;
   height: 100%;
   border-radius: 5px;
-  transition: width 0.4s ease;
+  transition:
+    width var(--motion),
+    background-color var(--motion);
 }
 
 .room-bar::after {
