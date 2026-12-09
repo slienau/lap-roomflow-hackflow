@@ -75,11 +75,13 @@ export function liveOccupancy(getRoomStatus: () => RoomStatus): LiveOccupancy {
       row.innerHTML = ROW_TEMPLATE
       rows.set(room.roomId, row)
     }
-    const ratio = Math.min(room.occupancyRatio, 1)
+    // No ratio (analytics could not compute one) draws an empty bar.
+    const ratio = Math.min(room.occupancyRatio ?? 0, 1)
     row.className = `room ${level(ratio)}${isOccupied(room) ? ' is-occupied' : ''}`
     // The exact percentage stays one hover away (docs/design).
     const segment = segmentSize(room.capacity)
-    row.title = `${room.roomName}: ${formatPercent(ratio)} occupied. One segment is ${segment} ${segment === 1 ? 'person' : 'people'}.`
+    const state = room.readingAt === null ? 'no reading yet' : `${formatPercent(ratio)} occupied`
+    row.title = `${room.roomName}: ${state}. One segment is ${segment} ${segment === 1 ? 'person' : 'people'}.`
     part(row, 'name').textContent = room.roomName
     part(row, 'tag').classList.toggle('is-off', ratio <= HIGH_LEVEL)
     part(row, 'bar').style.width = `${ratio * 100}%`
