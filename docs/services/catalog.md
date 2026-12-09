@@ -37,6 +37,10 @@ Persistence: Spring Data JPA, schema managed by Flyway.
 
 Produces `ROOM_CREATED`, `ROOM_UPDATED`, `ROOM_DELETED` on `catalog.rooms` ([`events.md`](../events.md)). Consumes nothing.
 
+## Configuration
+
+`OUTBOX_POLL_INTERVAL` (default `PT0.5S`, see [`architecture.md`](../architecture.md#shared-configuration-variables)), database and Kafka settings.
+
 ## Seed data
 
 A Flyway migration inserts **2 buildings and 12 rooms** with fixed UUIDs, plus one outbox row per room, so `ROOM_CREATED` is published for every seed room on first start. Fixed IDs:

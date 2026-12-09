@@ -1,6 +1,7 @@
 package it.lap.roomflow.catalog.room;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
 import com.jayway.jsonpath.JsonPath;
 import it.lap.roomflow.catalog.TestcontainersConfiguration;
@@ -9,6 +10,7 @@ import it.lap.roomflow.catalog.building.BuildingService;
 import it.lap.roomflow.catalog.error.NotFoundException;
 import it.lap.roomflow.catalog.outbox.OutboxEvent;
 import it.lap.roomflow.catalog.outbox.OutboxRepository;
+import java.time.Duration;
 import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
@@ -20,6 +22,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
@@ -41,6 +44,9 @@ class RoomConcurrencyTest {
 
     @Autowired
     private TransactionTemplate transaction;
+
+    @Autowired
+    private JdbcClient jdbc;
 
     private UUID buildingId;
     private UUID roomId;
@@ -74,8 +80,8 @@ class RoomConcurrencyTest {
     }
 
     /**
-     * Runs {@code first} in a transaction that stays open, starts {@code second} in another thread, checks that it
-     * is blocked by the row lock, then commits {@code first}.
+     * Runs {@code first} in a transaction that stays open, starts {@code second} in another thread, waits until
+     * PostgreSQL shows it blocked on the row lock, then commits {@code first}.
      */
     private CompletableFuture<?> whileFirstChangeIsOpen(Runnable first, Runnable second) throws Exception {
         CountDownLatch firstDone = new CountDownLatch(1);
@@ -83,18 +89,23 @@ class RoomConcurrencyTest {
         CompletableFuture<?> firstTx = CompletableFuture.runAsync(() -> transaction.executeWithoutResult(status -> {
             first.run();
             firstDone.countDown();
-            await(commit);
+            awaitLatch(commit);
         }));
-        await(firstDone);
+        awaitLatch(firstDone);
 
         CompletableFuture<?> secondTx = CompletableFuture.runAsync(second);
-        assertThat(secondTx).isNotCompleted();
-        TimeUnit.MILLISECONDS.sleep(500); // config-check: ok proving that it waits needs a short real pause
+        // PostgreSQL reports the second transaction as waiting for a lock: proof that it blocks, without a sleep.
+        await().atMost(Duration.ofSeconds(10)).until(this::transactionsWaitingForALock, waiting -> waiting > 0);
         assertThat(secondTx).as("second change waits for the row lock").isNotCompleted();
 
         commit.countDown();
         firstTx.get(10, TimeUnit.SECONDS);
         return secondTx;
+    }
+
+    private int transactionsWaitingForALock() {
+        return jdbc.sql("SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock'")
+                .query(Integer.class).single();
     }
 
     private List<OutboxEvent> events() {
@@ -116,7 +127,7 @@ class RoomConcurrencyTest {
         return new RoomRequest(buildingId, "C-101", capacity, RoomType.LECTURE, List.of());
     }
 
-    private static void await(CountDownLatch latch) {
+    private static void awaitLatch(CountDownLatch latch) {
         try {
             assertThat(latch.await(10, TimeUnit.SECONDS)).isTrue();
         } catch (InterruptedException e) {
