@@ -21,7 +21,7 @@ How to set up your machine, pick up work, and get it merged. Five people work in
 
 You do **not** need to install Maven: every project ships the Maven wrapper (`./mvnw`, Maven 3.10.2), which downloads the right version. You also don't need Kafka or PostgreSQL locally; they run in Docker. All other versions (Spring Boot, images, libraries) are pinned in [infrastructure.md](docs/services/infrastructure.md#pinned-versions).
 
-Ports used on your machine: `8000` (gateway), `8080` (dashboard), `8090` (Kafka UI). Stop anything else listening there.
+Ports used on your machine: `8000` (gateway), `8080` (dashboard), `8090` (Kafka UI), `8025` (MailHog), `8180` (Keycloak). Stop anything else listening there.
 
 ## First run
 
