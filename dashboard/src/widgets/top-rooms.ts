@@ -57,6 +57,8 @@ export function topRooms(): Widget {
 
   return {
     source: 'analytics',
+    // Not on occupancy-changed, like Booked vs Used: a reading barely moves 7-day utilisation.
+    signals: ['bookings-changed'],
     load: (context: LoadContext) =>
       withStaleMark(card, context, async () => {
         const params: Record<string, string> = { days: String(DAYS), limit: String(LIMIT) }

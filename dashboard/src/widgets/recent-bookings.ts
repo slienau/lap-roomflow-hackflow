@@ -210,6 +210,7 @@ export function recentBookings(options: RecentBookingsOptions): RecentBookings {
     rerender: render,
     widget: {
       source: 'booking',
+      signals: ['bookings-changed'],
       load: (context: LoadContext) =>
         withStaleMark(card, context, async () => {
           const from = new Date(Date.now() - LOOKBACK_HOURS * MILLIS_PER_HOUR).toISOString()

@@ -20,12 +20,13 @@ server {
 
     # Runtime configuration for the SPA, filled from the container's environment. A browser
     # cannot read environment variables, so the page fetches this document when it starts.
-    # All three variables must be defined (the Dockerfile sets defaults): envsubst leaves an undefined
-    # one in place, and Nginx then refuses to start with "unknown variable".
+    # Every variable must be defined (the Dockerfile sets defaults): envsubst leaves an undefined
+    # one in place, and Nginx then refuses to start with "unknown variable". LIVE_UPDATES_ENABLED is
+    # served as a string; only "true" turns the stream on, so a typo can never break the page.
     location = /config.json {
         default_type application/json;
         add_header Cache-Control "no-store";
-        return 200 '{"campusTimezone":"${CAMPUS_TIMEZONE}","refreshInterval":"${DASHBOARD_REFRESH_INTERVAL}","simulatorInterval":"${SIMULATOR_INTERVAL}"}';
+        return 200 '{"campusTimezone":"${CAMPUS_TIMEZONE}","refreshInterval":"${DASHBOARD_REFRESH_INTERVAL}","simulatorInterval":"${SIMULATOR_INTERVAL}","liveUpdatesEnabled":"${LIVE_UPDATES_ENABLED}","liveRefreshInterval":"${DASHBOARD_LIVE_REFRESH_INTERVAL}"}';
     }
 
     # Docker's embedded DNS. With the upstream in a variable, nginx resolves the
@@ -45,5 +46,23 @@ server {
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    # Live updates: analytics' Server-Sent Events stream of change signals
+    # (docs/services/live-updates.md). With response buffering on, Nginx would hold the signals
+    # back until its buffer fills. The default read timeout of 60 s stays well above the stream's
+    # heartbeat (STREAM_HEARTBEAT_INTERVAL, 15 s), so an idle stream is never cut.
+    location = /api/analytics/stream {
+        set $gateway_upstream ${GATEWAY_URL};
+        proxy_pass $gateway_upstream;
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        # HTTP/1.1 with an empty Connection header keeps the upstream response chunked and open.
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_buffering off;
+        proxy_cache off;
     }
 }

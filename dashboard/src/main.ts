@@ -4,7 +4,8 @@ import { applyChartDefaults, readPalette } from './charts.ts'
 import { loadConfig } from './config.ts'
 import { createBuildingFilter } from './filter.ts'
 import { formatTime, greeting } from './format.ts'
-import { startPoller } from './poller.ts'
+import { createLiveStream } from './live.ts'
+import { type Source, type Widget, startPoller } from './poller.ts'
 import { bookedVsUsed } from './widgets/booked-vs-used.ts'
 import { bookingsOverTime } from './widgets/bookings-over-time.ts'
 import { kpiTiles } from './widgets/kpis.ts'
@@ -30,10 +31,11 @@ async function start(): Promise<void> {
     banner.textContent = `The dashboard could not load its configuration. ${String(error)}`
     return
   }
-  const { campusTimezone, refreshMs, staleAfterMs } = config
+  const { campusTimezone, refreshMs, staleAfterMs, liveUpdatesEnabled, liveRefreshMs } = config
   const refreshSeconds = refreshMs / 1000
+  const refreshNote = element('refresh-note')
   element('greeting').textContent = greeting(new Date(), campusTimezone)
-  element('refresh-note').textContent = `Refreshes every ${refreshSeconds} s`
+  refreshNote.textContent = `Refreshes every ${refreshSeconds} s`
   element('timezone-note').textContent = `Times in ${campusTimezone}`
 
   const lastUpdated = element('last-updated')
@@ -54,31 +56,72 @@ async function start(): Promise<void> {
   })
   const palette = readPalette()
   applyChartDefaults(palette)
+  const widgets: Widget[] = [
+    filter.widget,
+    catalog.widget,
+    kpiTiles(filter.describeSelection),
+    occupancy.widget,
+    bookingsOverTime(palette),
+    bookedVsUsed(palette),
+    topRooms(),
+    bookings.widget,
+  ]
+  // The banner names failed services in the order their widgets appear on the page.
+  const sourceOrder = [...new Set(widgets.map((widget) => widget.source))]
+  // Services whose last round failed. A signal round reloads only some widgets, so it may only
+  // change the state of the services that took part (docs/services/live-updates.md, "Rounds").
+  const failedSources = new Set<Source>()
+
+  const stream = liveUpdatesEnabled
+    ? createLiveStream({
+        onConnected: () => {
+          refreshNote.textContent = 'Live updates'
+          poller.setIntervalMs(liveRefreshMs)
+          // Catch up on everything that changed while the stream was closed.
+          poller.requestFullRound()
+        },
+        onLost: () => {
+          // No banner of its own: if analytics is down, the failing poll shows it.
+          refreshNote.textContent = `Refreshes every ${refreshSeconds} s`
+          poller.setIntervalMs(refreshMs)
+        },
+        onSignal: (signal) => poller.reload(signal),
+      })
+    : undefined
+
   const poller = startPoller({
-    widgets: [
-      filter.widget,
-      catalog.widget,
-      kpiTiles(filter.describeSelection),
-      occupancy.widget,
-      bookingsOverTime(palette),
-      bookedVsUsed(palette),
-      topRooms(),
-      bookings.widget,
-    ],
+    widgets,
     intervalMs: refreshMs,
     getBuildingId: filter.getBuildingId,
-    onRound: (failed) => {
+    // The browser does not retry a stream that got an HTTP error, so every full round reopens it.
+    beforeFullRound: stream?.ensureOpen,
+    onRound: (tookPart, failed) => {
+      for (const source of tookPart) {
+        if (failed.includes(source)) {
+          failedSources.add(source)
+        } else {
+          failedSources.delete(source)
+        }
+      }
       // The time belongs to the analytics data on screen; an outage of another service must not freeze it.
-      if (!failed.includes('analytics')) {
+      if (tookPart.includes('analytics') && !failed.includes('analytics')) {
         lastSuccess = formatTime(new Date(), campusTimezone)
         lastUpdated.textContent = lastSuccess
       }
       // The building list and the key figures load side by side, so in the first round the Rooms
       // tile cannot say yet how many buildings it covers; fill that in once the round is over.
       roomsContext.textContent = filter.describeSelection()
-      renderBanner(banner, failed, refreshSeconds, lastSuccess)
+      const retrySeconds = stream?.isConnected() ? liveRefreshMs / 1000 : refreshSeconds
+      renderBanner(banner, sourceOrder.filter((source) => failedSources.has(source)), retrySeconds, lastSuccess)
     },
   })
+
+  if (stream !== undefined) {
+    // While the stream is connected, Live Occupancy reloads only on signals and slow full rounds. Draw
+    // it again from its last data every refresh interval, so a room still turns No Signal on time
+    // when readings stop.
+    window.setInterval(() => occupancy.rerender(), refreshMs)
+  }
 }
 
 void start()

@@ -155,6 +155,7 @@ export function liveOccupancy(getRoomStatus: () => RoomStatus, staleAfterMs: num
     rerender: render,
     widget: {
       source: 'analytics',
+      signals: ['occupancy-changed'],
       async load(context: LoadContext): Promise<void> {
         const params: Record<string, string> = context.buildingId ? { buildingId: context.buildingId } : {}
         try {
