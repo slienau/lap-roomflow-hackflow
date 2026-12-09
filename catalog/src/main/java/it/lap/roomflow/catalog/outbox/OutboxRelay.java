@@ -4,9 +4,11 @@ import java.time.Clock;
 import java.util.concurrent.ExecutionException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataAccessException;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.TransactionException;
 
 /**
  * Publishes unsent outbox rows to Kafka, one at a time in insertion order, and marks each row sent only after the
@@ -32,12 +34,17 @@ public class OutboxRelay {
     @Scheduled(fixedDelayString = "${catalog.outbox.poll-interval}",
             initialDelayString = "${catalog.outbox.poll-interval}")
     public void publishPending() {
-        for (OutboxEvent event : events.findTop100BySentAtIsNullOrderByIdAsc()) {
-            if (!publish(event)) {
-                // Stop at the first failure: publishing later rows first would break the per-room order.
-                return;
+        try {
+            for (OutboxEvent event : events.findTop100BySentAtIsNullOrderByIdAsc()) {
+                if (!publish(event)) {
+                    // Stop at the first failure: publishing later rows first would break the per-room order.
+                    return;
+                }
+                events.markSent(event.getId(), clock.instant());
             }
-            events.markSent(event.getId(), clock.instant());
+        } catch (DataAccessException | TransactionException e) {
+            // Database unreachable: nothing is lost, the rows wait. A row sent but not marked is sent again later.
+            log.warn("Outbox not readable, retrying on the next run: {}", e.getMessage());
         }
     }
 

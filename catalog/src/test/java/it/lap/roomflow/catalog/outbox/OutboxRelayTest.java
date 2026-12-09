@@ -18,6 +18,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.support.SendResult;
+import org.springframework.transaction.CannotCreateTransactionException;
 
 /** The relay keeps an event until the broker acknowledged it, and never publishes a later one before it. */
 class OutboxRelayTest {
@@ -57,6 +58,16 @@ class OutboxRelayTest {
         order.verify(events).markSent(first.getId(), NOW);
         order.verify(kafka).send("catalog.rooms", "room-1", "second");
         order.verify(events).markSent(second.getId(), NOW);
+    }
+
+    @Test
+    void waitsQuietlyWhileTheDatabaseIsDown() {
+        given(events.findTop100BySentAtIsNullOrderByIdAsc())
+                .willThrow(new CannotCreateTransactionException("database down"));
+
+        relay.publishPending();
+
+        verify(kafka, never()).send(any(), any(), any());
     }
 
     private static OutboxEvent event(String payload) {
