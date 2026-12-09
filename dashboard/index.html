@@ -144,8 +144,22 @@
               <p class="chart-note" id="bookings-note" hidden></p>
             </section>
             <section class="card" id="top-rooms">
-              <div class="card-header"><h2>Top Rooms</h2></div>
-              <p class="placeholder">The most booked rooms appear here.</p>
+              <div class="card-header">
+                <h2>Top Rooms</h2>
+                <span class="card-caption">5 most booked, last 7 days</span>
+              </div>
+              <table class="top-table" id="top-rooms-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Room</th>
+                    <th scope="col" class="num">Bookings</th>
+                    <th scope="col" class="num">Booked Hours</th>
+                    <th scope="col">Utilisation</th>
+                  </tr>
+                </thead>
+                <tbody id="top-rooms-body"></tbody>
+              </table>
+              <p class="chart-note" id="top-rooms-note" hidden>No room was booked in the last 7 days. The most booked rooms appear here once there are bookings.</p>
             </section>
           </div>
         </div>

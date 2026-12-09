@@ -9,6 +9,7 @@ import { bookedVsUsed } from './widgets/booked-vs-used.ts'
 import { bookingsOverTime } from './widgets/bookings-over-time.ts'
 import { kpiTiles } from './widgets/kpis.ts'
 import { liveOccupancy } from './widgets/occupancy.ts'
+import { topRooms } from './widgets/top-rooms.ts'
 
 function element<T extends HTMLElement>(id: string): T {
   const found = document.getElementById(id)
@@ -50,6 +51,7 @@ async function start(): Promise<void> {
       occupancy.widget,
       bookingsOverTime(palette),
       bookedVsUsed(palette),
+      topRooms(),
     ],
     intervalMs: refreshMs,
     getBuildingId: filter.getBuildingId,
