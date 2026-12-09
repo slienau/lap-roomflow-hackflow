@@ -50,18 +50,17 @@ class CheckInAndNoShowTests {
     @Test
     void readingAndSweepAtOncePublishExactlyOneStatusEvent() throws Exception {
         // Both writers may change each booking: the reading lies in the window, and the sweep runs after the grace.
+        // Each round inserts its booking just before the race, so the sweep has exactly that one candidate.
         int rounds = 20;
         List<UUID> rooms = new ArrayList<>();
         List<UUID> bookings = new ArrayList<>();
-        for (int i = 0; i < rounds; i++) {
-            UUID room = UUID.randomUUID();
-            rooms.add(room);
-            bookings.add(booking(room, START, START.plus(Duration.ofHours(1))));
-        }
 
         ExecutorService executor = Executors.newFixedThreadPool(2);
         try {
-            for (UUID room : rooms) {
+            for (int i = 0; i < rounds; i++) {
+                UUID room = UUID.randomUUID();
+                rooms.add(room);
+                bookings.add(booking(room, START, START.plus(Duration.ofHours(1))));
                 CyclicBarrier bothReady = new CyclicBarrier(2);
                 Future<?> reading = executor.submit(() -> {
                     bothReady.await();

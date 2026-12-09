@@ -1,0 +1,6 @@
+# Test-only overrides, loaded on top of src/main/resources/application.yaml (Boot reads classpath:/config/ after
+# classpath:/ and lets it win). Tests use fixed instants, often in the past by the wall clock, so the scheduled
+# no-show sweep must not run on its own; tests that need it call NoShowSweep.sweep(Instant) with their own "now".
+roomflow:
+  no-show:
+    sweep-interval: PT1H
