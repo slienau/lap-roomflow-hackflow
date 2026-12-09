@@ -1,6 +1,5 @@
 import { getJson } from '../api.ts'
 import { Chart, type Palette } from '../charts.ts'
-import { formatPercent } from '../format.ts'
 import type { LoadContext, Widget } from '../poller.ts'
 import type { BookedVsUsed } from '../types.ts'
 import { withStaleMark } from './stale.ts'
@@ -97,8 +96,10 @@ export function bookedVsUsed(palette: Palette): Widget {
     const used = rooms.reduce((total, room) => total + room.usedHours, 0)
     byId('usage-booked').textContent = formatHours(booked)
     byId('usage-used').textContent = formatHours(used)
-    // Not "utilisation": that glossary term counts only occupancy inside bookings (Top Rooms shows it).
-    byId('usage-share').textContent = formatPercent(booked > 0 ? used / booked : null)
+    // Booked time nobody used, summed per room. A plain used / booked percentage went above 100 %
+    // whenever rooms were occupied without a booking, which read like an error.
+    const unused = rooms.reduce((total, room) => total + Math.max(room.bookedHours - room.usedHours, 0), 0)
+    byId('usage-unused').textContent = formatHours(unused)
 
     // The room with the most booked time that nobody used.
     const gap = rooms.reduce<BookedVsUsed | undefined>(
