@@ -130,7 +130,7 @@ Only Booking changes a booking's status. Clients may only set `CANCELLED`; `CHEC
 |---|---|---|---|
 | `CHECKIN_WINDOW` | `PT15M` | booking | Length of the check-in window after a booking's start. Set to `PT1M` for the live demo. |
 | `NO_SHOW_SWEEP_INTERVAL` | `PT10S` | booking | How often the no-show scheduler runs. |
-| `NO_SHOW_GRACE` | `PT2M` | booking | How long after a check-in window ends the scheduler waits for a reading before it decides `NO_SHOW` anyway (only matters when no readings arrive). |
+| `NO_SHOW_GRACE` | `PT2M` | booking | How long after a check-in window ends the scheduler waits for a reading before it decides `NO_SHOW` anyway (matters when no readings arrive, or when Booking's readings consumer lags more than this). |
 | `SIMULATOR_INTERVAL` | `PT5S` | simulator, analytics | Interval between two readings of the same room. |
 | `NO_SHOW_PROBABILITY` | `0.2` | simulator | Chance that a booking gets no occupancy at all. |
 | `CAMPUS_TIMEZONE` | `Europe/Berlin` | analytics, dashboard, notification | Time zone for day buckets and notification e-mail timestamps. |

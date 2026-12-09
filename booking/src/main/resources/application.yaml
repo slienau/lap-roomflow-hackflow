@@ -11,6 +11,12 @@ spring:
     deserialization:
       # 1.5 attendees is a field error, not silently 1 (docs/services/booking.md#api).
       accept-float-as-int: false
+  task:
+    scheduling:
+      # The outbox relay blocks its thread while the broker is down; the no-show sweep must not wait behind it
+      # (docs/services/booking.md#configuration).
+      pool:
+        size: 2
   jpa:
     open-in-view: false
     hibernate:
@@ -35,6 +41,11 @@ roomflow:
   # A reading with people in [start, min(start + window, end)) checks a booking in (docs/services/booking.md).
   # PT1M for the live demo.
   checkin-window: ${CHECKIN_WINDOW:PT15M}
+  no-show:
+    # How often the sweep looks for bookings whose check-in window has passed without a check-in.
+    sweep-interval: ${NO_SHOW_SWEEP_INTERVAL:PT10S}
+    # Without a reading at or after the window end (simulator down), a booking turns NO_SHOW this long after it.
+    grace: ${NO_SHOW_GRACE:PT2M}
   kafka:
     # First pause between the 3 attempts of a failing record (then 5x as long) before it goes to <topic>.DLT
     # (docs/events.md, rule 4). PT2S gives 2 s + 10 s, enough for a booking-db restart.
