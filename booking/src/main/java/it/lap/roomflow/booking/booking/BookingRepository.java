@@ -27,6 +27,19 @@ interface BookingRepository extends JpaRepository<Booking, UUID>, JpaSpecificati
             @Param("end") Instant end);
 
     /**
+     * Ids of the {@code CONFIRMED} bookings of a room that end after {@code cutoff}, ordered by start: the bookings a
+     * room deletion cancels (docs/services/booking.md#events). Reads without locking; each cancellation locks its row
+     * with the conditional {@link #cancelConfirmed}.
+     */
+    @Query("""
+            SELECT b.id FROM Booking b
+             WHERE b.roomId = :roomId AND b.endAt > :cutoff
+               AND b.status = it.lap.roomflow.booking.booking.BookingStatus.CONFIRMED
+             ORDER BY b.startAt, b.id
+            """)
+    List<UUID> findConfirmedEndingAfter(@Param("roomId") UUID roomId, @Param("cutoff") Instant cutoff);
+
+    /**
      * Changes the writable fields of a {@code CONFIRMED} booking. Returns 0 if the booking is no longer
      * {@code CONFIRMED}, e.g. because a reading checked it in meanwhile; the caller then rejects the change.
      *

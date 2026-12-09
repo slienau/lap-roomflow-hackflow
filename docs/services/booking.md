@@ -64,6 +64,13 @@ Consumes:
 
 Capacity changes (`ROOM_UPDATED`) do not touch existing bookings; they only affect later requests, including a `PUT` of an existing booking.
 
+Room deletion (decided in #20):
+
+- The replica change of an applied `ROOM_DELETED` is flushed before any booking is touched, so the transaction locks the room row first (lock order above). A duplicate or stale `ROOM_DELETED` cancels nothing.
+- The `catalog.rooms` consumer hands the deletion to the booking code as a synchronous Spring application event (`RoomDeleted`), handled inside the consumer's transaction: replica change, dedup mark, cancellations and outbox rows commit or roll back together, and a failure retries the record. (`room` must not depend on `booking`.)
+- Each cancellation is the conditional update of [one transition per booking](#check-in-and-no-show); a booking checked in meanwhile is skipped. Bookings are cancelled in order of `start`.
+- The cut-off is the event timestamp, but each `BOOKING_CANCELLED` carries the processing time as `timestamp` (the booking's `updated_at`), like every other booking event.
+
 Room replica details (decided in #16; the project skill `kafka-consumer` describes the pattern):
 
 - Every event carries the full room snapshot, so `ROOM_CREATED`, `ROOM_UPDATED` and `ROOM_DELETED` all upsert the row; `ROOM_DELETED` also sets `deleted = true`. A `ROOM_DELETED` for a room the replica has never seen still creates the row, marked deleted. Rows are never removed.
@@ -72,11 +79,12 @@ Room replica details (decided in #16; the project skill `kafka-consumer` describ
 - An unknown `eventType` or `type` fails JSON parsing, so like invalid JSON it goes to `catalog.rooms.DLT` after the first attempt. Booking does not upsert unknown event types, because a new type is a contract change.
 - A missing `eventId`, `eventType`, `timestamp`, `room`, `room.id`, `room.buildingId`, `room.type`, `room.name` or `room.capacity`, a blank `room.name`, or a `room.capacity` below 1 is retried like any other failure and dead-lettered after the 3rd attempt, as [consumer rule 4](../events.md#consumer-rules) requires. A value that cannot be bound (e.g. an `eventId` that is not a UUID or an unparseable `timestamp`) fails parsing and, like invalid JSON, is dead-lettered after the first attempt.
 
+Both consumers (`catalog.rooms` and `sensors.occupancy`) pause between the 3 attempts for `KAFKA_RETRY_BACKOFF` (default `PT2S`) and then five times that, so 2 s and 10 s: a `booking-db` restart does not dead-letter valid events.
+
 Reading consumer details (decided in #21):
 
 - An unknown `eventType`, invalid JSON or a value that cannot be bound (e.g. a `roomId` that is not a UUID) fails parsing and goes to `sensors.occupancy.DLT` after the first attempt.
 - A missing `eventId`, `eventType`, `timestamp`, `roomId` or `peopleCount`, or a `peopleCount` below 0, is retried like any other failure and dead-lettered after the 3rd attempt ([consumer rule 4](../events.md#consumer-rules)).
-- The pauses between the 3 attempts are `KAFKA_RETRY_BACKOFF` (default `PT2S`) and five times that, so 2 s and 10 s: a `booking-db` restart does not dead-letter valid events.
 
 ## Check-in and no-show
 
@@ -97,14 +105,14 @@ Spring Boot's scheduler has **one thread** by default, and the outbox relay bloc
 
 ## Acceptance criteria
 
-- [ ] A booking for a room created a moment ago in Catalog is accepted without any HTTP call to Catalog.
-- [ ] Overlapping booking → 409 `BOOKING_OVERLAP`; back-to-back → 201.
-- [ ] Too many attendees → 409 `CAPACITY_EXCEEDED`.
-- [ ] `PUT` with a different `roomId` → 400.
-- [ ] Two concurrent identical requests: exactly one 201, one 409 (integration test).
-- [ ] Deleting a room cancels its bookings that have not ended and are not checked in, and publishes one `BOOKING_CANCELLED` each.
+- [x] A booking for a room created a moment ago in Catalog is accepted without any HTTP call to Catalog.
+- [x] Overlapping booking → 409 `BOOKING_OVERLAP`; back-to-back → 201.
+- [x] Too many attendees → 409 `CAPACITY_EXCEEDED`.
+- [x] `PUT` with a different `roomId` → 400.
+- [x] Two concurrent identical requests: exactly one 201, one 409 (integration test).
+- [x] Deleting a room cancels its bookings that have not ended and are not checked in, and publishes one `BOOKING_CANCELLED` each.
 - [ ] With the simulator running, one booking ends `CHECKED_IN` and another `NO_SHOW` (demo step 4).
-- [ ] Replaying the same `catalog.rooms` or `sensors.occupancy` event twice changes nothing (test using `contracts/events/`).
+- [x] Replaying the same `catalog.rooms` or `sensors.occupancy` event twice changes nothing (test using `contracts/events/`).
 - [ ] `docker compose restart booking-service` during traffic loses no events, and an attended booking whose window ends during the restart still ends `CHECKED_IN`.
 - [ ] A reading and the no-show sweep hitting the same booking at once publish exactly one status event (integration test).
 - [ ] A no-show booking followed back-to-back by an attended one stays `NO_SHOW`.
