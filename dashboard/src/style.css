@@ -615,7 +615,8 @@ h2 {
 
 /* Rooms without people: the same rows without a bar, smaller and quieter, so the rooms in use
    stand out. The icon column keeps its width, so the names of both lists start at the same place.
-   The third column is as wide as a Just Entered tag while a row shows one, and empty otherwise. */
+   The third column is as wide as the widest note a row shows (Just Entered, Awaiting Check-In,
+   No-Show), and empty without one. */
 .room-list-compact {
   display: grid;
   grid-template-columns: 28px minmax(0, 1fr) max-content max-content;
@@ -744,6 +745,12 @@ h2 {
   background: var(--warning-tint);
 }
 
+/* No Booking: a fact about the room, not a warning. */
+.room-tag.is-plain {
+  border-color: var(--mist);
+  background: var(--porcelain);
+}
+
 .room-tag.is-off {
   /* Keeps its place while hidden: the bars must not jump each time a room crosses 90 %. */
   visibility: hidden;
@@ -775,20 +782,36 @@ h2 {
   display: none;
 }
 
-/* In a compact row, where a bar would end: one reading has reported people so far. Shown by the
-   widget; it fades in like a row that appears. */
-.room-arrival {
+/* In a compact row, where a bar would end: what an empty bar could not say. Shown by the widget;
+   it fades in like a row that appears. */
+.room-note {
   grid-column: 3;
   display: flex;
   align-items: center;
   gap: 5px;
   padding: 2px 8px;
-  border: 1px solid var(--slate);
+  border: 1px solid;
   border-radius: 999px;
   font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
   animation: room-enter var(--motion);
+}
+
+/* One reading has reported people so far. */
+.room-note.is-entered {
+  border-color: var(--slate);
+}
+
+/* The colours of the same booking statuses in Recent Bookings: Confirmed and No-Show. */
+.room-note.is-awaiting {
+  border-color: var(--cyan);
+  background: var(--cyan);
+}
+
+.room-note.is-no-show {
+  border-color: #ce8d8d;
+  background: #f3e1e1;
 }
 
 .room-bar span {

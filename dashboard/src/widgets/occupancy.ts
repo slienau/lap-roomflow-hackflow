@@ -2,6 +2,7 @@ import { getJson } from '../api.ts'
 import { formatPercent, formatTime } from '../format.ts'
 import type { LoadContext, Widget } from '../poller.ts'
 import type { Booking, Building, Room, RoomOccupancy } from '../types.ts'
+import { STATUS_DISPLAY } from './recent-bookings.ts'
 
 /** What the Live Occupancy list says about a room. */
 export type RoomState = 'occupied' | 'free' | 'no-signal'
@@ -39,11 +40,46 @@ const ROW_TEMPLATE = `
   </span>
   <span class="room-name"><span data-part="name"></span><span class="room-tag is-off" data-part="tag">Nearly Full</span></span>
   <span class="room-bar" data-part="track"><span data-part="bar"></span></span>
-  <span class="room-arrival" data-part="arrival" hidden>
-    <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h5v16h-5" /><path d="M4 12h10" /><path d="M10 8l4 4-4 4" /></svg>
-    Just Entered
-  </span>
+  <span class="room-note" data-part="note" hidden></span>
   <span class="room-count"><strong data-part="people"></strong> / <span data-part="capacity"></span></span>`
+
+/** What a compact row can say where a bar would end. */
+type Note = 'entered' | 'awaiting' | 'no-show'
+
+// The two booking notes carry the icons of the same statuses in Recent Bookings.
+const NOTES: Record<Note, { label: string; icon: string }> = {
+  entered: {
+    label: 'Just Entered',
+    icon: '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h5v16h-5" /><path d="M4 12h10" /><path d="M10 8l4 4-4 4" /></svg>',
+  },
+  awaiting: { label: 'Awaiting Check-In', icon: STATUS_DISPLAY.CONFIRMED.icon },
+  'no-show': { label: 'No-Show', icon: STATUS_DISPLAY.NO_SHOW.icon },
+}
+
+/** What the bookings say about one room right now. */
+interface RoomBookings {
+  /** The booking that covers now and holds the room: `CONFIRMED` or `CHECKED_IN`. */
+  running?: Booking
+  /** A booking that covers now but was marked as a no-show, so it holds the room no longer. */
+  noShow?: Booking
+}
+
+function bookingsByRoom(bookings: Booking[], now: number): Map<string, RoomBookings> {
+  const byRoom = new Map<string, RoomBookings>()
+  for (const booking of bookings) {
+    if (Date.parse(booking.start) > now || now >= Date.parse(booking.end)) {
+      continue
+    }
+    const entry = byRoom.get(booking.roomId) ?? {}
+    if (booking.status === 'CONFIRMED' || booking.status === 'CHECKED_IN') {
+      entry.running = booking
+    } else if (booking.status === 'NO_SHOW') {
+      entry.noShow = booking
+    }
+    byRoom.set(booking.roomId, entry)
+  }
+  return byRoom
+}
 
 // A bar is split into at most this many segments.
 const MAX_SEGMENTS = 12
@@ -219,7 +255,8 @@ export function liveOccupancy(options: LiveOccupancyOptions): LiveOccupancy {
     placements = placed
   }
 
-  function rowFor(room: RoomOccupancy, state: RoomState, compact: boolean): HTMLElement {
+  /** `booked` is what the bookings say about the room; null while they are not known. */
+  function rowFor(room: RoomOccupancy, state: RoomState, compact: boolean, booked: RoomBookings | null): HTMLElement {
     let row = rows.get(room.roomId)
     if (!row) {
       row = document.createElement('div')
@@ -238,12 +275,27 @@ export function liveOccupancy(options: LiveOccupancyOptions): LiveOccupancy {
     } else if (noSignal) {
       detail = `no signal, last reading at ${formatTime(new Date(room.readingAt), timeZone)}`
     }
-    // People in a compact row were reported once so far: the row says so where its bar would be,
-    // and place() moves the room up if the next reading still has them.
-    const justEntered = compact && state === 'occupied'
-    part(row, 'arrival').hidden = !justEntered
+    // Where its bar would end, a compact row says what an empty bar could not. People there were
+    // reported once so far, and place() moves the room up if the next reading still has them. An
+    // empty room may have a booking that waits for its check-in, or one that nobody came to.
+    let note: Note | undefined
+    if (compact && state === 'occupied') {
+      note = 'entered'
+    } else if (compact && state === 'free' && booked?.running?.status === 'CONFIRMED') {
+      note = 'awaiting'
+    } else if (compact && state === 'free' && booked?.noShow !== undefined && booked.running === undefined) {
+      note = 'no-show'
+    }
+    const noteElement = part(row, 'note')
+    if (noteElement.dataset.note !== (note ?? '')) {
+      noteElement.dataset.note = note ?? ''
+      noteElement.className = `room-note${note ? ` is-${note}` : ''}`
+      // Fixed markup from NOTES, no data from an answer.
+      noteElement.innerHTML = note ? `${NOTES[note].icon}${NOTES[note].label}` : ''
+    }
+    noteElement.hidden = note === undefined
     // A compact row has no bar, so nothing to say about its segments.
-    if (justEntered) {
+    if (note === 'entered') {
       row.title = `${room.roomName}: ${detail}. Just entered: the room moves up to the rooms in use if the next reading still has people.`
     } else if (compact) {
       row.title = `${room.roomName}: ${detail}.`
@@ -252,10 +304,15 @@ export function liveOccupancy(options: LiveOccupancyOptions): LiveOccupancy {
     }
     part(row, 'name').textContent = room.roomName
     const tag = part(row, 'tag')
-    // One tag per row: No Signal replaces Nearly Full, because an old count says nothing about now.
-    tag.textContent = noSignal ? 'No Signal' : 'Nearly Full'
+    const nearlyFull = !noSignal && ratio > HIGH_LEVEL
+    // A room in use that no running booking holds. Known only while the bookings are.
+    const unbooked = !compact && state === 'occupied' && booked !== null && booked.running === undefined
+    // One tag per row: No Signal replaces Nearly Full, because an old count says nothing about now,
+    // and both come before No Booking.
+    tag.textContent = noSignal ? 'No Signal' : unbooked && !nearlyFull ? 'No Booking' : 'Nearly Full'
     tag.classList.toggle('is-warning', noSignal)
-    tag.classList.toggle('is-off', !noSignal && ratio <= HIGH_LEVEL)
+    tag.classList.toggle('is-plain', unbooked && !nearlyFull)
+    tag.classList.toggle('is-off', !noSignal && !nearlyFull && !unbooked)
     part(row, 'bar').style.width = `${ratio * 100}%`
     part(row, 'track').style.setProperty('--segment', `${(segment / room.capacity) * 100}%`)
     part(row, 'people').textContent = noSignal ? '–' : String(room.peopleCount)
@@ -280,10 +337,12 @@ export function liveOccupancy(options: LiveOccupancyOptions): LiveOccupancy {
       .filter((room) => status === '' || states.get(room.roomId) === status)
       .sort((a, b) => a.roomName.localeCompare(b.roomName, 'en', { numeric: true }))
     const before = spots(lists, rows.values())
+    const bookings = options.getBookings()
+    const byRoom = bookings === null ? null : bookingsByRoom(bookings, now)
     const rowsOf = (compact: boolean) =>
       shown
         .filter((room) => (placements.get(room.roomId)?.inUse ?? false) !== compact)
-        .map((room) => rowFor(room, states.get(room.roomId) ?? 'no-signal', compact))
+        .map((room) => rowFor(room, states.get(room.roomId) ?? 'no-signal', compact, byRoom === null ? null : (byRoom.get(room.roomId) ?? {})))
     const barRows = rowsOf(false)
     const compactRows = rowsOf(true)
     arrange(list, barRows)
