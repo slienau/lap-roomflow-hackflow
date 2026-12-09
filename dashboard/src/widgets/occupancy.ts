@@ -159,6 +159,9 @@ export function liveOccupancy(getRoomStatus: () => RoomStatus, staleAfterMs: num
           // A round dropped on purpose (filter change) is not a failure and must not dim the list.
           if (!context.signal.aborted) {
             list.classList.add('is-stale')
+            // Redraw from the last answer anyway: its readings keep ageing, so during an analytics
+            // outage the rooms turn No Signal once they pass the threshold.
+            render()
           }
           throw error
         }
