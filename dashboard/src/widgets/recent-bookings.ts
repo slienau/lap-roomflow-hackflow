@@ -160,7 +160,7 @@ export function recentBookings(options: RecentBookingsOptions): RecentBookings {
   const card = document.getElementById('recent-bookings') as HTMLElement
   const list = document.getElementById('recent-bookings-list') as HTMLElement
   const empty = document.getElementById('recent-bookings-empty') as HTMLElement
-  const footer = document.getElementById('recent-bookings-footer') as HTMLElement
+  // Sits in the card header as in the approved design (docs/design).
   const toggle = document.getElementById('recent-bookings-toggle') as HTMLButtonElement
 
   let bookings: Booking[] = []
@@ -190,7 +190,7 @@ export function recentBookings(options: RecentBookingsOptions): RecentBookings {
       empty.textContent = bookings.length > 0 ? 'No bookings match the current filter.' : 'No recent bookings.'
     }
 
-    footer.hidden = filtered.length <= DEFAULT_VISIBLE
+    toggle.hidden = filtered.length <= DEFAULT_VISIBLE
     toggle.textContent = showAll ? 'Show Less' : `Show All (${filtered.length})`
     toggle.setAttribute('aria-expanded', String(showAll))
   }

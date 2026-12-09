@@ -228,6 +228,12 @@ h2 {
   flex: 2 1 400px;
 }
 
+/* Keeps a card at its own height when its neighbour grows (an expanded Recent Bookings list), so
+   no empty space opens under a fixed-height chart. */
+.row > .card-keep-height {
+  align-self: flex-start;
+}
+
 .column > .card {
   flex: 1 1 auto;
 }
@@ -242,6 +248,20 @@ h2 {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+}
+
+/* Caption and a text button together at the end of a card header. */
+.card-header-end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+
+/* Like the info button: the negative margin keeps the 36 px button from making the header taller. */
+.card-header-end .link-button {
+  margin: -8px -4px;
+  font-size: 13px;
 }
 
 .placeholder {
@@ -1029,10 +1049,4 @@ h2 {
 .booking-badge.status-cancelled {
   border-color: var(--mist);
   background: var(--porcelain);
-}
-
-.card-footer {
-  margin-top: 12px;
-  padding-top: 8px;
-  border-top: 1px solid rgba(223, 229, 231, 0.7);
 }
