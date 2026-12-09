@@ -568,6 +568,11 @@ h2 {
 }
 
 .room-list {
+  /* One grid for all rows: the name column is as wide as the longest name plus the tag, so every
+     bar starts at the same place and names never run into the bars. It may shrink on narrow screens. */
+  display: grid;
+  grid-template-columns: 28px minmax(0, max-content) minmax(60px, 1fr) max-content;
+  column-gap: 12px;
   margin-top: 16px;
 }
 
@@ -576,15 +581,15 @@ h2 {
 }
 
 .room {
-  display: flex;
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
   align-items: center;
-  gap: 12px;
   padding: 9px 0;
   border-top: 1px solid rgba(223, 229, 231, 0.7);
 }
 
 .room-icon {
-  flex: 0 0 28px;
   height: 28px;
   display: flex;
   align-items: center;
@@ -611,7 +616,6 @@ h2 {
 }
 
 .room-name {
-  flex: 0 1 190px;
   min-width: 0;
   display: flex;
   align-items: center;
@@ -620,7 +624,14 @@ h2 {
   white-space: nowrap;
 }
 
+.room-name [data-part='name'] {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .room-tag {
+  flex: 0 0 auto;
   padding: 2px 8px;
   border: 1px solid #ce8d8d;
   border-radius: 999px;
@@ -629,10 +640,19 @@ h2 {
   font-weight: 600;
 }
 
+.room-tag.is-off {
+  /* Keeps its place while hidden: the bars must not jump each time a room crosses 90 %. */
+  visibility: hidden;
+}
+
+@media (max-width: 700px) {
+  .room-tag.is-off {
+    display: none;
+  }
+}
+
 .room-bar {
   position: relative;
-  flex: 1 1 80px;
-  min-width: 0;
   height: 10px;
   border-radius: 5px;
   background: var(--porcelain);
@@ -662,7 +682,6 @@ h2 {
 }
 
 .room-count {
-  flex: 0 0 92px;
   text-align: right;
   font-size: 17px;
   color: var(--graphite);
