@@ -26,7 +26,7 @@ Adding or renaming an event type or field is a contract change: stop and tell th
 | Publish after commit | `…/outbox/OutboxRelay.java` |
 | Clock + `@EnableScheduling` | `…/ClockConfiguration.java` |
 | Event record + types | `…/room/RoomEvent.java`, `RoomEventType.java` |
-| Where events are written | `…/room/RoomService.java` (`publish(...)` after each `saveAndFlush` / `flush`) |
+| Where events are written | `…/room/RoomService.java` (`lockOrThrow` for update/delete, `publish(...)` after each change) |
 | Config | `catalog/src/main/resources/application.yaml` (`spring.kafka.producer.*`, `catalog.outbox.poll-interval`) |
 | Tests | `catalog/src/test/java/it/lap/roomflow/catalog/room/RoomEventsTest.java`, `…/outbox/OutboxRelayTest.java` |
 
@@ -36,8 +36,8 @@ The `outbox` package is written **once per service**. A second event type in the
 
 1. **Table** (`outbox`): `id BIGINT GENERATED ALWAYS AS IDENTITY` (the publish order), `event_id UUID UNIQUE`, `event_type`, `topic`, `event_key`, `payload TEXT` (the finished JSON), `created_at`, `sent_at` (null = unsent), plus a partial index `WHERE sent_at IS NULL`.
 2. **Event record** implementing `OutboxMessage` (`eventId`, `eventType`, `timestamp`) with the body fields of `docs/events.md`, e.g. `record RoomEvent(UUID eventId, String eventType, Instant timestamp, RoomResponse room)`. New `eventId` per event (`UUID.randomUUID()`), `timestamp` from the injected `Clock`. Serialized with the injected Jackson 3 `JsonMapper`; `Instant` comes out as an ISO-8601 string.
-3. **Write it in the business transaction.** `Outbox.add(topic, key, message)` is `@Transactional(propagation = MANDATORY)`: calling it outside a transaction fails loudly. In the service, write the event **after** the state change is flushed (`saveAndFlush`, or `delete` + `flush`): the flush takes the row lock, so a concurrent change of the same entity waits and gets a later outbox id, which keeps per-room order. A rejected change (400/404/409) throws before `add`, or rolls the row back with it.
-4. **Relay** (`@Scheduled(fixedDelayString = "${<service>.outbox.poll-interval}")`, ISO-8601 duration, ~`PT0.5S`): load the oldest unsent rows (`findTop100BySentAtIsNullOrderByIdAsc`), for each `kafkaTemplate.send(topic, key, payload).get()`, then `markSent(id, clock.instant())`. On the first failure log `WARN` with the `eventId` and **stop the run**; the next run starts again at that row. Never send from inside the business transaction (docs/guidelines.md#kafka).
+3. **Write it in the business transaction.** `Outbox.add(topic, key, message)` is `@Transactional(propagation = MANDATORY)`: calling it outside a transaction fails loudly. Update and delete load the entity with a **row lock** (`@Lock(PESSIMISTIC_WRITE)` repository method, `SELECT ... FOR UPDATE`, see `RoomRepository.findByIdForUpdate`) and hold it until commit: a concurrent change of the same entity waits, sees the new state and gets a later outbox id, which keeps per-room order. A flush alone is not enough: a PUT that changes nothing writes no `UPDATE`, takes no lock and could publish a stale snapshot after a newer one. A change that waited for a concurrent delete finds nothing and returns 404. A rejected change (400/404/409) throws before `add`, or rolls the row back with it.
+4. **Relay** (`@Scheduled(fixedDelayString = "${<service>.outbox.poll-interval}")`; in `application.yaml` `poll-interval: ${OUTBOX_POLL_INTERVAL:PT0.5S}`, with the env var also in the service's compose entry and `.env.example`): load the oldest unsent rows (`findTop100BySentAtIsNullOrderByIdAsc`), for each `kafkaTemplate.send(topic, key, payload).get()`, then `markSent(id, clock.instant())`. On the first failure log `WARN` with the `eventId` and **stop the run**; the next run starts again at that row. Never send from inside the business transaction (docs/guidelines.md#kafka).
 5. **Kafka config:** `StringSerializer` for key and value, `acks: all`, `enable.idempotence: true`; the key is always the `roomId` as a string.
 6. **Seed data** is published by inserting outbox rows in the same Flyway migration as the seed rows (docs/events.md producer rule 4).
 
@@ -50,6 +50,6 @@ The `outbox` package is written **once per service**. A second event type in the
 
 ## Pitfalls
 
-- Writing the outbox row before the flush: a concurrent update of the same room can then get an earlier id but commit later, and consumers see the older snapshot last.
+- Loading the entity without a row lock in update/delete: a concurrent change (even a no-op PUT) can then get a later outbox id with an older snapshot, and consumers end up with stale state or a room recreated after `ROOM_DELETED`.
 - Publishing later rows after a failed one: breaks per-room order. Stop the run instead.
-- A literal interval in `@Scheduled` or a `Duration` literal: `scripts/check-hardcoded-config.sh` fails CI. Put it in `application.yaml`.
+- A literal interval in `@Scheduled` or a `Duration` literal: `scripts/check-hardcoded-config.sh` fails CI. Put it in `application.yaml` as an env var (`OUTBOX_POLL_INTERVAL`); the script does not scan YAML, so check that yourself.

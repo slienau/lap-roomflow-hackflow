@@ -28,7 +28,7 @@ spring:
 catalog:
   outbox:
     # How often the relay looks for unsent events (docs/adr/0004-transactional-outbox.md: ~500 ms).
-    poll-interval: PT0.5S
+    poll-interval: ${OUTBOX_POLL_INTERVAL:PT0.5S}
 
 server:
   request:

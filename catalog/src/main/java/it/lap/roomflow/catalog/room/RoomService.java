@@ -59,7 +59,7 @@ public class RoomService {
 
     @Transactional
     public RoomResponse update(UUID id, RoomRequest request) {
-        Room room = getOrThrow(id);
+        Room room = lockOrThrow(id);
         requireBuilding(request.buildingId());
         if (rooms.existsByBuildingIdAndNameAndIdNot(request.buildingId(), request.name(), id)) {
             throw duplicateName(request);
@@ -75,7 +75,7 @@ public class RoomService {
     /** Hard delete; booking cancels the room's open bookings when it sees ROOM_DELETED (catalog.md#api). */
     @Transactional
     public void delete(UUID id) {
-        Room room = getOrThrow(id);
+        Room room = lockOrThrow(id);
         rooms.delete(room);
         rooms.flush();
         publish(RoomEventType.ROOM_DELETED, room);
@@ -99,9 +99,9 @@ public class RoomService {
     }
 
     /**
-     * Writes the event in this transaction, after the flush: the flush holds the room's row lock until commit, so
-     * a concurrent change of the same room gets a later outbox row and per-room order holds
-     * (docs/events.md#producer-rules).
+     * Writes the event in this transaction. Update and delete hold the room's row lock from loading until commit
+     * ({@link #lockOrThrow}), so a concurrent change of the same room waits, sees the new state and gets a later
+     * outbox row: per-room order holds even for a PUT that changes nothing (docs/events.md#producer-rules).
      */
     private void publish(RoomEventType type, Room room) {
         outbox.add(RoomEvent.TOPIC, room.getId().toString(), RoomEvent.of(type, room, clock.instant()));
@@ -116,6 +116,10 @@ public class RoomService {
     private static BusinessRuleException duplicateName(RoomRequest request) {
         return new BusinessRuleException(
                 "Building " + request.buildingId() + " already has a room named " + request.name());
+    }
+
+    private Room lockOrThrow(UUID id) {
+        return rooms.findByIdForUpdate(id).orElseThrow(() -> new NotFoundException("Room " + id + " does not exist"));
     }
 
     private Room getOrThrow(UUID id) {
