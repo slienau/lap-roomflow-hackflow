@@ -19,6 +19,7 @@ Decision and trade-offs: [ADR 0007](../adr/0007-auth-at-the-gateway.md).
 | `POST`/`PUT`/`DELETE` on `/api/bookings/**` | `user` or `admin` |
 
 - Missing/invalid token → 401, wrong role → 403, both as Problem Details.
+- Keycloak cannot be reached when a token must be checked → `503` Problem Details ([api.md](../api.md#status-codes)), not `500`.
 - Roles are Keycloak **realm roles**, read from the `realm_access.roles` claim.
 - When this package is done, `AUTH_ENABLED` defaults to `true` and the demo script fetches a token first; it must still run with `AUTH_ENABLED=false`.
 
