@@ -78,6 +78,7 @@ class AnalyticsStreamPassThroughTest {
              ExecutorService readerExecutor = Executors.newSingleThreadExecutor()) {
             HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/analytics/stream"))
                     .header("Accept", "text/event-stream")
+                    .timeout(Duration.ofSeconds(5))
                     .GET()
                     .build();
             HttpResponse<InputStream> response = client.send(request, HttpResponse.BodyHandlers.ofInputStream());
