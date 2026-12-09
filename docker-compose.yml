@@ -257,6 +257,7 @@ services:
       GATEWAY_URL: ${GATEWAY_URL:-http://gateway:8080}
       CAMPUS_TIMEZONE: ${CAMPUS_TIMEZONE:-Europe/Berlin}
       DASHBOARD_REFRESH_INTERVAL: ${DASHBOARD_REFRESH_INTERVAL:-PT5S}
+      SIMULATOR_INTERVAL: ${SIMULATOR_INTERVAL:-PT5S}
     depends_on:
       gateway:
         condition: service_healthy

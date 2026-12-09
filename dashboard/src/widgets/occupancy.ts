@@ -1,10 +1,13 @@
 import { getJson } from '../api.ts'
-import { formatPercent } from '../format.ts'
+import { formatPercent, formatTime } from '../format.ts'
 import type { LoadContext, Widget } from '../poller.ts'
 import type { RoomOccupancy } from '../types.ts'
 
+/** What the Live Occupancy list says about a room. */
+export type RoomState = 'occupied' | 'free' | 'no-signal'
+
 /** '' shows every room. */
-export type RoomStatus = '' | 'occupied' | 'free'
+export type RoomStatus = '' | RoomState
 
 export interface LiveOccupancy {
   widget: Widget
@@ -20,6 +23,7 @@ const ROW_TEMPLATE = `
   <span class="room-icon">
     <svg class="icon-occupied" role="img" aria-label="Occupied" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="8" r="3.5" /><path d="M5 20c0-3.9 3.1-7 7-7s7 3.1 7 7" /></svg>
     <svg class="icon-free" role="img" aria-label="Free" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 21V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17" /><path d="M4 21h16" /><path d="M14.5 12v.5" /></svg>
+    <svg class="icon-no-signal" role="img" aria-label="No Signal" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 8.8a15 15 0 0 1 4.2-2.6" /><path d="M10.7 5.1A15 15 0 0 1 22 8.8" /><path d="M5 12.6a10 10 0 0 1 5.2-2.6" /><path d="M8.5 16.4a5 5 0 0 1 7 0" /><path d="M12 20h.01" /><path d="M3 3l18 18" /></svg>
   </span>
   <span class="room-name"><span data-part="name"></span><span class="room-tag is-off" data-part="tag">Nearly Full</span></span>
   <span class="room-bar" data-part="track"><span data-part="bar"></span></span>
@@ -43,8 +47,17 @@ function segmentSize(capacity: number): number {
   }
 }
 
-function isOccupied(room: RoomOccupancy): boolean {
-  return room.peopleCount >= 1
+/**
+ * The room's state at `now`. A reading at least `staleAfterMs` old (3 × SIMULATOR_INTERVAL) is no
+ * longer trusted: the same rule analytics uses for roomsOccupiedNow, so the counters match that KPI.
+ * A room without any reading yet has no signal either.
+ */
+export function roomState(room: RoomOccupancy, now: number, staleAfterMs: number): RoomState {
+  const readingAt = room.readingAt === null ? Number.NaN : Date.parse(room.readingAt)
+  if (Number.isNaN(readingAt) || now - readingAt >= staleAfterMs) {
+    return 'no-signal'
+  }
+  return room.peopleCount >= 1 ? 'occupied' : 'free'
 }
 
 function level(ratio: number): string {
@@ -54,51 +67,72 @@ function level(ratio: number): string {
   return ratio >= MID_LEVEL ? 'is-mid' : 'is-low'
 }
 
-/** The Live Occupancy card: one row per room from GET /analytics/occupancy, plus the two counters. */
-export function liveOccupancy(getRoomStatus: () => RoomStatus): LiveOccupancy {
+/** The Live Occupancy card: one row per room from GET /analytics/occupancy, plus the three counters. */
+export function liveOccupancy(getRoomStatus: () => RoomStatus, staleAfterMs: number, campusTimezone: string): LiveOccupancy {
   const list = document.getElementById('room-list') as HTMLElement
   const empty = document.getElementById('room-list-empty') as HTMLElement
   const countOccupied = document.getElementById('count-occupied') as HTMLElement
   const countFree = document.getElementById('count-free') as HTMLElement
+  const countNoSignal = document.getElementById('count-no-signal') as HTMLElement
   // Rows are kept per room and updated in place, so the bars move instead of being redrawn.
   const rows = new Map<string, HTMLElement>()
   let rooms: RoomOccupancy[] = []
+  // Until analytics has answered once there is nothing to draw: the counters keep their '–' instead
+  // of claiming the campus has no rooms. An empty answer is a real result, hence a flag.
+  let loaded = false
 
   function part(row: HTMLElement, name: string): HTMLElement {
     return row.querySelector(`[data-part="${name}"]`) as HTMLElement
   }
 
-  function rowFor(room: RoomOccupancy): HTMLElement {
+  function rowFor(room: RoomOccupancy, state: RoomState): HTMLElement {
     let row = rows.get(room.roomId)
     if (!row) {
       row = document.createElement('div')
       row.innerHTML = ROW_TEMPLATE
       rows.set(room.roomId, row)
     }
-    // No ratio (analytics could not compute one) draws an empty bar.
-    const ratio = Math.min(room.occupancyRatio ?? 0, 1)
-    row.className = `room ${level(ratio)}${isOccupied(room) ? ' is-occupied' : ''}`
+    const noSignal = state === 'no-signal'
+    // No ratio (analytics could not compute one) and no signal (the count is out of date) draw an empty bar.
+    const ratio = noSignal ? 0 : Math.min(room.occupancyRatio ?? 0, 1)
+    row.className = `room ${level(ratio)}${noSignal ? ' is-no-signal' : state === 'occupied' ? ' is-occupied' : ''}`
     // The exact percentage stays one hover away (docs/design).
     const segment = segmentSize(room.capacity)
-    const state = room.readingAt === null ? 'no reading yet' : `${formatPercent(ratio)} occupied`
-    row.title = `${room.roomName}: ${state}. One segment is ${segment} ${segment === 1 ? 'person' : 'people'}.`
+    let detail = `${formatPercent(ratio)} occupied`
+    if (room.readingAt === null) {
+      detail = 'no reading yet'
+    } else if (noSignal) {
+      detail = `no signal, last reading at ${formatTime(new Date(room.readingAt), campusTimezone)}`
+    }
+    row.title = `${room.roomName}: ${detail}. One segment is ${segment} ${segment === 1 ? 'person' : 'people'}.`
     part(row, 'name').textContent = room.roomName
-    part(row, 'tag').classList.toggle('is-off', ratio <= HIGH_LEVEL)
+    const tag = part(row, 'tag')
+    // One tag per row: No Signal replaces Nearly Full, because an old count says nothing about now.
+    tag.textContent = noSignal ? 'No Signal' : 'Nearly Full'
+    tag.classList.toggle('is-warning', noSignal)
+    tag.classList.toggle('is-off', !noSignal && ratio <= HIGH_LEVEL)
     part(row, 'bar').style.width = `${ratio * 100}%`
     part(row, 'track').style.setProperty('--segment', `${(segment / room.capacity) * 100}%`)
-    part(row, 'people').textContent = String(room.peopleCount)
+    part(row, 'people').textContent = noSignal ? '–' : String(room.peopleCount)
     part(row, 'capacity').textContent = String(room.capacity)
     return row
   }
 
   function render(): void {
-    const occupied = rooms.filter(isOccupied).length
-    countOccupied.textContent = String(occupied)
-    countFree.textContent = String(rooms.length - occupied)
+    if (!loaded) {
+      return
+    }
+    // Judged at drawing time, so a room turns to No Signal even while analytics keeps answering.
+    const now = Date.now()
+    const states = new Map(rooms.map((room) => [room.roomId, roomState(room, now, staleAfterMs)]))
+    const count = (state: RoomState) => [...states.values()].filter((value) => value === state).length
+    countOccupied.textContent = String(count('occupied'))
+    countFree.textContent = String(count('free'))
+    countNoSignal.textContent = String(count('no-signal'))
 
     const status = getRoomStatus()
     const shown = rooms
-      .filter((room) => status === '' || (status === 'occupied') === isOccupied(room))
+      .filter((room) => status === '' || states.get(room.roomId) === status)
       .sort((a, b) => a.roomName.localeCompare(b.roomName, 'en', { numeric: true }))
     const shownIds = new Set(shown.map((room) => room.roomId))
     for (const [roomId, row] of rows) {
@@ -113,7 +147,7 @@ export function liveOccupancy(getRoomStatus: () => RoomStatus): LiveOccupancy {
         rows.delete(roomId)
       }
     }
-    list.append(...shown.map(rowFor))
+    list.append(...shown.map((room) => rowFor(room, states.get(room.roomId) ?? 'no-signal')))
     empty.hidden = shown.length > 0
   }
 
@@ -125,12 +159,16 @@ export function liveOccupancy(getRoomStatus: () => RoomStatus): LiveOccupancy {
         const params: Record<string, string> = context.buildingId ? { buildingId: context.buildingId } : {}
         try {
           rooms = await getJson<RoomOccupancy[]>('/api/analytics/occupancy', { params, signal: context.signal, timeoutMs: context.timeoutMs })
+          loaded = true
           render()
           list.classList.remove('is-stale')
         } catch (error) {
           // A round dropped on purpose (filter change) is not a failure and must not dim the list.
           if (!context.signal.aborted) {
             list.classList.add('is-stale')
+            // Redraw from the last answer anyway: its readings keep ageing, so during an analytics
+            // outage the rooms turn No Signal once they pass the threshold.
+            render()
           }
           throw error
         }

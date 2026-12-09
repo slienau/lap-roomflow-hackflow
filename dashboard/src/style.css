@@ -544,6 +544,10 @@ h2 {
   border: 1.5px solid var(--graphite);
 }
 
+.dot.is-no-signal {
+  background: var(--warning);
+}
+
 .swatch {
   width: 10px;
   height: 10px;
@@ -606,12 +610,21 @@ h2 {
   color: var(--white);
 }
 
+.room.is-no-signal .room-icon {
+  border-color: var(--warning);
+  background: var(--warning-tint);
+  color: var(--charcoal);
+}
+
 .room .icon-occupied,
-.room.is-occupied .icon-free {
+.room .icon-no-signal,
+.room.is-occupied .icon-free,
+.room.is-no-signal .icon-free {
   display: none;
 }
 
-.room.is-occupied .icon-occupied {
+.room.is-occupied .icon-occupied,
+.room.is-no-signal .icon-no-signal {
   display: block;
 }
 
@@ -640,13 +653,20 @@ h2 {
   font-weight: 600;
 }
 
+.room-tag.is-warning {
+  border-color: var(--warning);
+  background: var(--warning-tint);
+}
+
 .room-tag.is-off {
   /* Keeps its place while hidden: the bars must not jump each time a room crosses 90 %. */
   visibility: hidden;
 }
 
 @media (max-width: 700px) {
-  .room-tag.is-off {
+  /* The No Signal tag would leave no room for the name; the row's icon still shows the state. */
+  .room-tag.is-off,
+  .room-tag.is-warning {
     display: none;
   }
 }
