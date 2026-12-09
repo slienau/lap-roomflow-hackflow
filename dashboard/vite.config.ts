@@ -8,6 +8,9 @@ function runtimeConfig(env: Record<string, string>): Plugin {
     campusTimezone: env.CAMPUS_TIMEZONE ?? 'Europe/Berlin',
     refreshInterval: env.DASHBOARD_REFRESH_INTERVAL ?? 'PT5S',
     simulatorInterval: env.SIMULATOR_INTERVAL ?? 'PT5S',
+    // `npm run dev` proxies the stream like every /api path; `npm run dev:mock` never opens it (src/config.ts).
+    liveUpdatesEnabled: env.LIVE_UPDATES_ENABLED ?? 'true',
+    liveRefreshInterval: env.DASHBOARD_LIVE_REFRESH_INTERVAL ?? 'PT30S',
   })
   return {
     name: 'roomflow-runtime-config',

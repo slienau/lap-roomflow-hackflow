@@ -64,7 +64,7 @@ flowchart LR
 | sensor-simulator | — (in-memory state) | none | `sensors.occupancy` | `catalog.rooms`, `bookings.events` |
 | notification-service (extension) | Room-name replica, processed events | notification-db | — (e-mails to MailHog) | `catalog.rooms` (room names), `bookings.events` |
 | gateway | — | none | — | — (routes `/api/*`, the only synchronous entry point) |
-| dashboard | — | none | — | — (polls the gateway) |
+| dashboard | — | none | — | — (polls the gateway; with live updates on, also holds analytics' change-signal stream open) |
 
 The rules the system is built on:
 
@@ -130,6 +130,7 @@ Where the assignment leaves room, the team decided as follows. The binding versi
 - **The simulator learns rooms and bookings from events** and plans plausible readings: zero outside bookings (with occasional passers-by), 70–100 % of the expected attendees for attended bookings, zero for no-shows. `[attend]` and `[no-show]` in a booking's title force the outcome for the demo ([ADR 0006](docs/adr/0006-simulator-consumes-events.md)).
 - **Analytics numbers** ([GLOSSARY.md](GLOSSARY.md)): bookings per day count created bookings, cancelled ones included; utilisation is occupied time inside non-cancelled bookings divided by booked time, so it never exceeds 100 %; day buckets use `CAMPUS_TIMEZONE`.
 - **Authentication** (extension): per [ADR 0007](docs/adr/0007-auth-at-the-gateway.md) it happens only at the gateway, with reads public. With `AUTH_ENABLED=true` (the default) the gateway checks Keycloak tokens: creating, changing or deleting buildings and rooms needs the realm role `admin`, booking writes need `user` or `admin`; without a token it answers `401`, with the wrong role `403` ([keycloak.md](docs/services/keycloak.md#how-the-gateway-checks-tokens)). The demo script fetches a token of `demo-admin` by itself. `AUTH_ENABLED=false` accepts every request without a token, so a broken Keycloak never blocks the demo: restarting the gateway with it is enough.
+- **Live updates** (extension): analytics sends a data-free change signal ("bookings changed", "occupancy changed", "rooms changed") on a Server-Sent Events stream after it commits an event, and the dashboard reloads only the widgets that show that kind of data, through the same REST endpoints. While the stream is connected the full poll slows to `DASHBOARD_LIVE_REFRESH_INTERVAL` (30 s); without it (analytics down, or `LIVE_UPDATES_ENABLED=false`) the dashboard polls every `DASHBOARD_REFRESH_INTERVAL` as before ([ADR 0010](docs/adr/0010-live-updates-as-change-signals.md), [live-updates.md](docs/services/live-updates.md)).
 
 ## Verifying it
 

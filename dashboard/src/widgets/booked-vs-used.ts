@@ -127,6 +127,8 @@ export function bookedVsUsed(palette: Palette): Widget {
 
   return {
     source: 'analytics',
+    // Not on occupancy-changed: one reading moves a 7-day figure by a few seconds.
+    signals: ['bookings-changed'],
     load: (context: LoadContext) =>
       withStaleMark(card, context, async () => {
         const params: Record<string, string> = { days: String(DAYS) }

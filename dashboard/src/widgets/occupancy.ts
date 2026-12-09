@@ -11,8 +11,14 @@ export type RoomStatus = '' | RoomState
 
 export interface LiveOccupancy {
   widget: Widget
-  /** Draws the list again from the last answer, e.g. after the Room Status filter changed. */
-  rerender: () => void
+  /**
+   * Draws the list again from the last answer, e.g. after the Room Status filter changed. Returns
+   * true when a room's state differs from the previous drawing, which without new data means a
+   * reading just aged into No Signal.
+   */
+  rerender: () => boolean
+  /** Milliseconds since the list was last drawn, from data or by rerender. */
+  sinceLastDraw: () => number
 }
 
 // Colour levels of the work package: green under 50 %, amber 50–90 %, red over 90 %.
@@ -180,6 +186,9 @@ export function liveOccupancy(getRoomStatus: () => RoomStatus, staleAfterMs: num
   // Until analytics has answered once there is nothing to draw: the counters keep their '–' instead
   // of claiming the campus has no rooms. An empty answer is a real result, hence a flag.
   let loaded = false
+  // Room states of the previous drawing, to tell the caller when time alone changed one.
+  let drawnStates = ''
+  let drawnAt = 0
 
   function part(row: HTMLElement, name: string): HTMLElement {
     return row.querySelector(`[data-part="${name}"]`) as HTMLElement
@@ -250,9 +259,9 @@ export function liveOccupancy(getRoomStatus: () => RoomStatus, staleAfterMs: num
     return row
   }
 
-  function render(): void {
+  function render(): boolean {
     if (!loaded) {
-      return
+      return false
     }
     // Judged at drawing time, so a room turns to No Signal even while analytics keeps answering.
     const now = Date.now()
@@ -286,12 +295,19 @@ export function liveOccupancy(getRoomStatus: () => RoomStatus, staleAfterMs: num
       }
     }
     empty.hidden = shown.length > 0
+    const signature = rooms.map((room) => `${room.roomId}:${states.get(room.roomId)}`).join(',')
+    const changed = signature !== drawnStates
+    drawnStates = signature
+    drawnAt = Date.now()
+    return changed
   }
 
   return {
     rerender: render,
+    sinceLastDraw: () => Date.now() - drawnAt,
     widget: {
       source: 'analytics',
+      signals: ['occupancy-changed'],
       async load(context: LoadContext): Promise<void> {
         const params: Record<string, string> = context.buildingId ? { buildingId: context.buildingId } : {}
         try {

@@ -4,7 +4,7 @@
 
 The assignment's third extension: "live dashboard updates through WebSocket or Server-Sent Events". Decision and trade-offs: [ADR 0010](../adr/0010-live-updates-as-change-signals.md).
 
-Analytics already reads `STREAM_SIGNAL_INTERVAL` and `STREAM_HEARTBEAT_INTERVAL` and serves `/analytics/stream`. Until the gateway and dashboard parts are done, the dashboard only polls ([dashboard](./dashboard.md)), and `LIVE_UPDATES_ENABLED` and `DASHBOARD_LIVE_REFRESH_INTERVAL` are not read yet.
+With `LIVE_UPDATES_ENABLED=false` the dashboard only polls ([dashboard](./dashboard.md)), as it did before this package.
 
 ## How it works
 
@@ -70,6 +70,7 @@ When analytics is down, the gateway answers `503` Problem Details as on every ro
 - One `EventSource` on `/api/analytics/stream`, opened when `LIVE_UPDATES_ENABLED` is `true`. Not opened in `npm run dev:mock`.
 - The browser stops retrying when a reconnect attempt gets an HTTP error, and the gateway answers `503` while analytics is down (demo step 5). So the dashboard does not rely on the browser's retry: on the stream's `error` it closes the `EventSource`, and it opens a new one with every full round until one connects.
 - When the stream opens, one full round runs at once. That is the catch-up for everything missed while it was closed.
+- A hidden tab closes its stream and polls as without it; when it becomes visible again it reopens the stream. Nginx serves HTTP/1.1, where a browser allows six connections per host, so streams held by background tabs would leave the widgets' requests waiting.
 
 **Which signal reloads what**
 
@@ -89,7 +90,7 @@ Booked vs Used and Top Rooms do not reload on `occupancy-changed`: one reading m
 - A signal that arrives while a round is running does not abort it. The signals are collected, and one follow-up round reloads their widgets when the running round has ended. A filter change still aborts the running round and starts a full one, as today.
 - Full rounds run every `DASHBOARD_LIVE_REFRESH_INTERVAL` while the stream is connected, and every `DASHBOARD_REFRESH_INTERVAL` while it is not. Signal rounds do not move that timer. A `DASHBOARD_LIVE_REFRESH_INTERVAL` shorter than `DASHBOARD_REFRESH_INTERVAL` is raised to it.
 - After a signal round, the error banner and the "Last Updated" time change only for the services that took part: one that answered leaves the banner, one that failed enters it, the others keep their state.
-- The Live Occupancy list is drawn again from its last data every `DASHBOARD_REFRESH_INTERVAL`, without a request, so a room still turns to No Signal on time when readings stop.
+- While the stream is connected, the Live Occupancy list is drawn again from its last data once it has not been drawn for `DASHBOARD_REFRESH_INTERVAL`, without a request, so a room still turns to No Signal on time when readings stop. When that redraw, or one after a Room Status choice, changes a room's state, the widgets of `occupancy-changed` reload, so the Rooms Occupied tile keeps matching the list's Occupied counter.
 
 **What the user sees**
 
@@ -111,7 +112,7 @@ Each variable is added to `application.yaml` or the Nginx template, to `docker-c
 | `STREAM_SIGNAL_INTERVAL` | `PT1S` | analytics | At most one change signal per kind is sent in this interval. Also the longest wait between a commit and its signal. |
 | `STREAM_HEARTBEAT_INTERVAL` | `PT15S` | analytics | How often an open stream gets a heartbeat comment. Must stay below the read timeouts of Nginx and the gateway. |
 | `LIVE_UPDATES_ENABLED` | `true` | dashboard | `false` keeps the dashboard from opening the stream; it then only polls. The off switch if the extension misbehaves before the demo. |
-| `DASHBOARD_LIVE_REFRESH_INTERVAL` | `PT30S` | dashboard | How often the dashboard reloads everything while the stream is connected. |
+| `DASHBOARD_LIVE_REFRESH_INTERVAL` | `PT30S` | dashboard | How often the dashboard reloads everything while the stream is connected. A value shorter than `DASHBOARD_REFRESH_INTERVAL` is raised to it; a value that is not an ISO-8601 duration means no slow-down (a console warning, and full rounds keep `DASHBOARD_REFRESH_INTERVAL`). |
 
 ## Acceptance criteria
 
@@ -130,8 +131,10 @@ Gateway:
 
 Dashboard:
 
-- [ ] With the stream connected, a new booking shows in Recent Bookings and the KPI tiles within 3 s, and the network tab shows only the requests of the widgets named for `bookings-changed`.
-- [ ] While the stream is connected, full rounds run every `DASHBOARD_LIVE_REFRESH_INTERVAL`; the sidebar reads "Live updates".
-- [ ] Demo step 5: with analytics stopped, the banner appears as today and full rounds return to `DASHBOARD_REFRESH_INTERVAL`; after the restart the stream reconnects without a page reload.
-- [ ] With `LIVE_UPDATES_ENABLED=false`, the browser opens no stream and the dashboard behaves as before this package.
-- [ ] `demo/demo.sh` runs green with the extension on and with it off.
+- [x] With the stream connected, a new booking shows in Recent Bookings and the KPI tiles within 3 s, and the network tab shows only the requests of the widgets named for `bookings-changed`.
+- [x] While the stream is connected, full rounds run every `DASHBOARD_LIVE_REFRESH_INTERVAL`; the sidebar reads "Live updates".
+- [x] Demo step 5: with analytics stopped, the banner appears as today and full rounds return to `DASHBOARD_REFRESH_INTERVAL`; after the restart the stream reconnects without a page reload.
+- [x] With `LIVE_UPDATES_ENABLED=false`, the browser opens no stream and the dashboard behaves as before this package.
+- [x] `demo/demo.sh` runs green with the extension on and with it off.
+
+Dashboard criteria verified on 2026-12-09 on a real stack (Windows + Docker Desktop, this package's dashboard with analytics from main), with requests read from the Nginx access log: [PR 134](https://github.com/slienau/lap-roomflow-hackflow/pull/134#issuecomment-7559125984).

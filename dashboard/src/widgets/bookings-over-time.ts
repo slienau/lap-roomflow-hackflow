@@ -249,6 +249,7 @@ export function bookingsOverTime(palette: Palette): Widget {
 
   return {
     source: 'analytics',
+    signals: ['bookings-changed'],
     load: (context: LoadContext) =>
       withStaleMark(card, context, async () => {
         const params: Record<string, string> = { days: String(DAYS) }

@@ -12,6 +12,7 @@ export function kpiTiles(describeSelection: () => string): Widget {
   const row = byId('kpis')
   return {
     source: 'analytics',
+    signals: ['occupancy-changed', 'bookings-changed'],
     async load(context: LoadContext): Promise<void> {
       const params: Record<string, string> = context.buildingId ? { buildingId: context.buildingId } : {}
       try {
