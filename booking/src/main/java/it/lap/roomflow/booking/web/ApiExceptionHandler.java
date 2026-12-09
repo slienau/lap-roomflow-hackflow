@@ -23,6 +23,8 @@ import org.springframework.web.context.request.ServletWebRequest;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 import tools.jackson.core.JacksonException;
+import tools.jackson.core.exc.InputCoercionException;
+import tools.jackson.databind.DatabindException;
 
 /**
  * Turns every expected failure into RFC 9457 Problem Details (docs/api.md#error-body). Spring's own exceptions
@@ -45,8 +47,8 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     }
 
     /**
-     * A body field whose value cannot be bound (an unknown {@code status}, a malformed UUID or time) is reported as
-     * a field error; JSON that does not parse at all stays a plain 400.
+     * A body field whose value cannot be bound (an unknown {@code status}, a malformed UUID or time, a fractional or
+     * too large number) is reported as a field error; a body that is not valid JSON stays a plain 400.
      */
     @Override
     protected ResponseEntity<Object> handleHttpMessageNotReadable(HttpMessageNotReadableException ex,
@@ -68,15 +70,15 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     }
 
     /**
-     * The Jackson error in the cause chain. Not simply the innermost cause: for a time that does not parse, Jackson
-     * chains the {@code DateTimeParseException} below its own exception. Not only binding errors either: a number too
-     * large for its field is a read error ({@code InputCoercionException}) that still has a path. JSON that does not
-     * parse at all has an empty path and stays a plain 400.
+     * The binding error in the cause chain. Not simply the innermost cause: for a time that does not parse, Jackson
+     * chains the {@code DateTimeParseException} below its own exception. Besides binding errors, only a number too
+     * large for its field ({@code InputCoercionException}) counts: other read errors such as a body cut off inside a
+     * string also carry a path, but the body itself is broken, so they stay a plain 400 (docs/api.md#error-body).
      */
     private static @Nullable JacksonException bindingErrorIn(Throwable ex) {
         for (Throwable cause = ex.getCause(); cause != null; cause = cause.getCause()) {
-            if (cause instanceof JacksonException bindingError) {
-                return bindingError;
+            if (cause instanceof DatabindException || cause instanceof InputCoercionException) {
+                return (JacksonException) cause;
             }
         }
         return null;

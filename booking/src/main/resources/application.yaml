@@ -7,6 +7,10 @@ spring:
     url: ${DB_URL:jdbc:postgresql://booking-db:5432/booking}
     username: ${DB_USER:booking}
     password: ${DB_PASSWORD:}
+  jackson:
+    deserialization:
+      # 1.5 attendees is a field error, not silently 1 (docs/services/booking.md#api).
+      accept-float-as-int: false
   jpa:
     open-in-view: false
     hibernate:

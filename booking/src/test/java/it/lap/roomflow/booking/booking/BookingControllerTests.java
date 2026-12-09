@@ -196,6 +196,16 @@ class BookingControllerTests {
     }
 
     @Test
+    void reportsFractionalAttendeesAsFieldError() {
+        MvcTestResult result = post(body(room(), at(10), at(11), 5).replace("\"expectedAttendees\": 5",
+                "\"expectedAttendees\": 1.5"));
+
+        assertThat(result).hasStatus(HttpStatus.BAD_REQUEST).hasContentType(PROBLEM_JSON);
+        assertThat(result).bodyJson().extractingPath("$.errors[*].field").asArray()
+                .containsExactly("expectedAttendees");
+    }
+
+    @Test
     void rejectsDeletedRoom() {
         UUID roomId = room(true);
 
@@ -211,6 +221,15 @@ class BookingControllerTests {
 
         assertThat(result).hasStatus(HttpStatus.BAD_REQUEST).hasContentType(PROBLEM_JSON);
         assertThat(result).bodyJson().extractingPath("$.instance").isEqualTo("/bookings");
+        assertThat(result).bodyJson().doesNotHavePath("$.errors");
+    }
+
+    @Test
+    void rejectsTruncatedJsonWithoutFieldErrors() {
+        // Jackson reports the path [title] here, but the body is broken, not the title.
+        MvcTestResult result = post("{\"title\": \"Lect");
+
+        assertThat(result).hasStatus(HttpStatus.BAD_REQUEST).hasContentType(PROBLEM_JSON);
         assertThat(result).bodyJson().doesNotHavePath("$.errors");
     }
 
@@ -352,6 +371,19 @@ class BookingControllerTests {
             assertThat(result).hasStatus(HttpStatus.CONFLICT).hasContentType(PROBLEM_JSON);
             assertThat(result).bodyJson().extractingPath("$.code").isEqualTo("ILLEGAL_STATUS_TRANSITION");
         }
+    }
+
+    @Test
+    void rejectsChangeToConfirmedBookingInDeletedRoom() {
+        UUID roomId = room();
+        String id = create(roomId, at(10), at(11));
+        jdbc.sql("UPDATE room_replica SET deleted = true WHERE id = ?").param(roomId).update();
+
+        MvcTestResult result = put(id, update(roomId, at(10), at(11), 5, null));
+
+        assertThat(result).hasStatus(HttpStatus.BAD_REQUEST).hasContentType(PROBLEM_JSON);
+        assertThat(result).bodyJson().extractingPath("$.code").isEqualTo("UNKNOWN_ROOM");
+        assertThat(result).bodyJson().extractingPath("$.errors[*].field").asArray().containsExactly("roomId");
     }
 
     @Test
