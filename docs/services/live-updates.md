@@ -126,7 +126,7 @@ Gateway:
 
 - [ ] Signals arrive one by one through `http://localhost:8000`, not in a batch when the stream closes.
 - [ ] An idle stream stays open for at least 2 minutes through the gateway and Nginx, with a heartbeat every `STREAM_HEARTBEAT_INTERVAL`.
-- [ ] With analytics stopped, `/api/analytics/stream` answers `503` Problem Details.
+- [x] With analytics stopped, `/api/analytics/stream` answers `503` Problem Details.
 
 Dashboard:
 
