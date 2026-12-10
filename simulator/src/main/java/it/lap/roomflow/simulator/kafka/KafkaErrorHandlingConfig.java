@@ -1,6 +1,5 @@
 package it.lap.roomflow.simulator.kafka;
 
-import it.lap.roomflow.simulator.state.InvalidEventException;
 import it.lap.roomflow.simulator.state.StartupCatchUp;
 import org.apache.kafka.common.TopicPartition;
 import org.slf4j.Logger;
@@ -19,7 +18,8 @@ import java.time.Duration;
 
 /**
  * Retries and dead letters as in docs/events.md#consumer-rules (rule 4): 3 attempts, then the
- * record goes to {@code <topic>.DLT}. Unparseable or incomplete events are not retried.
+ * record goes to {@code <topic>.DLT}. Only JSON that cannot be parsed goes there after the first
+ * attempt; every other failure, contract violations included, is retried.
  */
 @Configuration(proxyBeanMethods = false)
 class KafkaErrorHandlingConfig {
@@ -42,7 +42,7 @@ class KafkaErrorHandlingConfig {
             // A dead-lettered record counts as read, or an invalid last record would block the catch-up.
             catchUp.processed(new TopicPartition(record.topic(), record.partition()), record.offset());
         }, new FixedBackOff(retryBackOff.toMillis(), 2L)); // 1 attempt + 2 retries = 3 attempts
-        handler.addNotRetryableExceptions(JacksonException.class, InvalidEventException.class);
+        handler.addNotRetryableExceptions(JacksonException.class);
         return handler;
     }
 
