@@ -20,7 +20,7 @@ Built together on one screen with one Claude Code session, on branch `infra/<iss
 ## Build layout
 
 - Each service folder is a **standalone Maven project** with its own Maven wrapper; it is its own Docker build context, and nothing is shared across folders ([ADR 0003](../adr/0003-contracts-as-json-examples.md)).
-- `groupId` `it.lap.roomflow`, `artifactId` = service name (`catalog`, `booking`, `analytics`, `simulator`, `gateway`), base package `it.lap.roomflow.<service>` ([ADR 0002](../adr/0002-spring-boot-for-all-services.md)).
+- `groupId` `it.lap.roomflow`, `artifactId` = service name (`catalog`, `booking`, `analytics`, `simulator`, `gateway`, `notification`), base package `it.lap.roomflow.<service>` ([ADR 0002](../adr/0002-spring-boot-for-all-services.md)).
 - A root `pom.xml` with `packaging pom` lists the services as modules, so `./mvnw verify` at the root (or in CI) builds and tests everything. It is an aggregator only: no shared parent, no shared dependencies.
 
 ## docker-compose.yml
@@ -97,10 +97,10 @@ Every Spring service has an `ArchitectureTest` ([ArchUnit](https://www.archunit.
 
 | Rule | Services |
 |---|---|
-| No `RestClient`, `RestTemplate`, `WebClient` or `java.net.http.HttpClient`: services talk only through Kafka | catalog, booking, analytics, simulator (not the gateway) |
+| No `RestClient`, `RestTemplate`, `WebClient` or `java.net.http.HttpClient`: services talk only through Kafka | catalog, booking, analytics, simulator, notification (not the gateway) |
 | No `System.getenv`: configuration is read only in `application.yaml` | all |
 | No `@Autowired` fields: constructor injection only | all |
-| A class with a `@KafkaListener` does not use a Spring Data repository, `JdbcClient`, `JdbcTemplate`/`NamedParameterJdbcTemplate` or `EntityManager` directly; it calls a service | catalog, booking, analytics, simulator |
+| A class with a `@KafkaListener` does not use a Spring Data repository, `JdbcClient`, `JdbcTemplate`/`NamedParameterJdbcTemplate` or `EntityManager` directly; it calls a service | catalog, booking, analytics, simulator, notification |
 
 When a rule fails, the test output names the class, the rule and the doc it comes from. Fix the code; change a rule only in a PR to this section, reviewed by P5 ([code-review.md](../code-review.md#prs-that-still-need-a-human-review)).
 
@@ -149,4 +149,4 @@ A script `scripts/export-openapi.sh` fetches `/api/docs/{service}` from the runn
 - [x] `grep` finds no URL, password or interval hard-coded in service code.
 - [x] CI runs on every PR, and `main` accepts changes only through a PR with green CI.
 
-Verified at M2 (2026-12-09) with `CHECKIN_WINDOW=PT1M scripts/restart-test.sh --strict --fresh-images` on `main` at 359cf2f: 0 failed, 0 skipped ([#5](https://github.com/slienau/lap-roomflow-hackflow/issues/5)). That run did not check the `notification-service` group yet; the restart of notification-service with that group checked was run separately afterwards with this script on the same stack (`--strict --skip-clean-start notification-service`: 0 failed, 0 skipped, [result](https://github.com/slienau/lap-roomflow-hackflow/issues/5#issuecomment-7555206163)). Re-run before the hand-in on 2026-12-10, on `main` at acb9d24 (Keycloak with token checks, live updates and the notification group included): `CHECKIN_WINDOW=PT1M scripts/restart-test.sh --strict --fresh-images` gave 114 passed, 0 failed, 0 skipped, and `demo/demo.sh --no-pause` ran all 6 steps green twice in a row on the same stack.
+Verified at M2 (2026-12-09) with `CHECKIN_WINDOW=PT1M scripts/restart-test.sh --strict --fresh-images` on `main` at 359cf2f: 0 failed, 0 skipped ([#5](https://github.com/slienau/lap-roomflow-hackflow/issues/5)). That run did not check the `notification-service` group yet; the restart of notification-service with that group checked was run separately afterwards with this script on the same stack (`--strict --skip-clean-start notification-service`: 0 failed, 0 skipped, [result](https://github.com/slienau/lap-roomflow-hackflow/issues/5#issuecomment-7555206163)). Re-run before the hand-in on 2026-12-10, on `main` at acb9d24 (Keycloak with token checks, live updates and the notification group included): `CHECKIN_WINDOW=PT1M scripts/restart-test.sh --strict --fresh-images` gave 114 passed, 0 failed, 0 skipped, and `demo/demo.sh --no-pause` ran all 6 steps green twice in a row on the same stack. Run once more later that day on `main` at ceeffb1 (after the Problem Details, simulator retry and Swagger UI changes), with the same two commands on a throwaway compose project: 114 passed, 0 failed, 0 skipped, and the demo green twice in a row (1:58 and 2:01).

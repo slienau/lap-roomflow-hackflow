@@ -21,7 +21,7 @@ Source of truth for Buildings and Rooms. Publishes every room change on `catalog
 | `PUT` | `/rooms/{id}` | Publishes `ROOM_UPDATED`. |
 | `DELETE` | `/rooms/{id}` | Hard delete, publishes `ROOM_DELETED`. Booking cancels the room's bookings that are not checked in and have not ended, on its own. |
 
-Validation: `name` non-blank (≤ 100 chars), `address` non-blank, `capacity` 1–1000, `type` ∈ `LECTURE`/`LAB`/`MEETING`, `equipment` required, a list of non-blank strings (`[]` for none). Room names are unique within a building (409 otherwise).
+Validation: `name` non-blank (≤ 100 chars), `address` non-blank, `capacity` 1–1000, `type` ∈ `LECTURE`/`LAB`/`MEETING`, `equipment` required, a list of non-blank strings (`[]` for none). Room names are unique within a building (409 otherwise, without a `code`: [api.md](../api.md#error-body)).
 
 Conventions: [`api.md`](../api.md).
 
@@ -52,9 +52,9 @@ The migration runs exactly once (Flyway history), so restarts do not duplicate s
 
 ## Acceptance criteria
 
-- [ ] All endpoints work through the gateway and appear in OpenAPI with examples.
-- [ ] Invalid input returns 400 Problem Details listing every invalid field.
-- [ ] Room filters work alone and combined.
-- [ ] First `docker compose up` publishes 12 `ROOM_CREATED` events; a restart publishes none.
-- [ ] Create/update/delete of a room each publish exactly one event with key = `roomId`.
-- [ ] Killing the broker during a room update does not lose the event (outbox relay retries).
+- [x] All endpoints work through the gateway and appear in OpenAPI with examples.
+- [x] Invalid input returns 400 Problem Details listing every invalid field.
+- [x] Room filters work alone and combined.
+- [x] First `docker compose up` publishes 12 `ROOM_CREATED` events; a restart publishes none.
+- [x] Create/update/delete of a room each publish exactly one event with key = `roomId`.
+- [x] Killing the broker during a room update does not lose the event (outbox relay retries).
