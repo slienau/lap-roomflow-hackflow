@@ -32,7 +32,7 @@ Services implement paths without the `/api` prefix.
 | `400 Bad Request` | Malformed JSON, missing or invalid fields (Bean Validation), invalid query parameter types, references to unknown entities inside a body (e.g. unknown `roomId` on a booking), changing an immutable field (a booking's `roomId`). |
 | `401` / `403` | Only when auth is enabled ([Keycloak extension](./services/keycloak.md)): missing/invalid token, or wrong role. Returned by the gateway. |
 | `404 Not Found` | The resource in the path does not exist. |
-| `409 Conflict` | A business rule rejects the request: booking overlap, capacity exceeded, deleting a building that still has rooms, illegal status transition. |
+| `409 Conflict` | A business rule rejects the request: booking overlap, capacity exceeded, deleting a building that still has rooms, illegal status transition, a room name that already exists in its building. |
 | `500` | Bugs only. Never used for expected failures. |
 | `503 Service Unavailable` | Returned by the gateway when the target service is down or restarting (connection refused, host not found), or, with auth on, when Keycloak cannot be reached to check a token ([keycloak.md](./services/keycloak.md#authentication-with-keycloak)). Problem Details body; retry later. (Nginx in front of the gateway answers `502` when the gateway itself is down.) |
 
@@ -42,7 +42,6 @@ All 4xx/5xx responses from services use [RFC 9457 Problem Details](https://www.r
 
 ```json
 {
-  "type": "about:blank",
   "title": "Bad Request",
   "status": 400,
   "detail": "Request validation failed",
@@ -53,9 +52,11 @@ All 4xx/5xx responses from services use [RFC 9457 Problem Details](https://www.r
 }
 ```
 
+- `type` is optional. The services leave it out, which RFC 9457 defines as `about:blank`; the gateway's `401` and `403` write `"type": "about:blank"`.
 - `detail` is a human-readable sentence that explains the failure, e.g. `"Room A-101 is already booked from 10:00 to 11:30 (booking 7a2b…)"`.
-- `errors` is present only for validation failures and lists every invalid field. One exception: a value that cannot be read into its type (e.g. a malformed UUID, time or number, or an unknown enum value) stops reading the body, so that 400 lists only this field, as `{ "field": "start", "message": "has an invalid value" }`; the other fields are checked once it is fixed. A body that is not JSON at all gets a 400 without `errors`.
-- Business-rule rejections add a stable machine-readable `code`: `BOOKING_OVERLAP`, `CAPACITY_EXCEEDED`, `BUILDING_NOT_EMPTY`, `ILLEGAL_STATUS_TRANSITION`, `UNKNOWN_ROOM`.
+- `instance` is the request path as the answering service sees it: with the `/api` prefix from catalog and the gateway (`/api/rooms`), without it from booking and analytics (`/bookings`).
+- `errors` is present only for validation failures and lists every invalid field. One exception: a value that cannot be read into its type (e.g. a malformed UUID, time or number, or an unknown enum value) stops reading the body, so that 400 lists only this field, as `{ "field": "start", "message": "has an invalid value" }` (catalog words it `has an invalid value or type`); the other fields are checked once it is fixed. A body that is not JSON at all gets a 400 without `errors`. A query parameter of the wrong type gets a 400 whose `detail` names the parameter; only analytics also lists it in `errors`.
+- Business-rule rejections add a stable machine-readable `code`: `BOOKING_OVERLAP`, `CAPACITY_EXCEEDED`, `BUILDING_NOT_EMPTY`, `ILLEGAL_STATUS_TRANSITION`, `UNKNOWN_ROOM`. One `409` has no `code`: a room name that already exists in its building ([catalog.md](./services/catalog.md#api)).
 
 Implement this once per service in a `@RestControllerAdvice`; the project skill `rest-endpoint` describes the pattern.
 
