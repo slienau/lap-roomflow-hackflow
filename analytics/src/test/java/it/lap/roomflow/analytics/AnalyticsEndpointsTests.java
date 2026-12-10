@@ -62,6 +62,12 @@ class AnalyticsEndpointsTests {
         String fail() {
             throw new IllegalStateException("internal detail that must not reach the client");
         }
+
+        /** Nothing in analytics throws this on purpose, so it is a bug too, not a client error. */
+        @GetMapping("/test/illegal-argument")
+        String failWithIllegalArgument() {
+            throw new IllegalArgumentException("internal detail that must not reach the client");
+        }
     }
 
     @Autowired
@@ -264,6 +270,15 @@ class AnalyticsEndpointsTests {
                 .andExpect(jsonPath("$.title").value("Internal Server Error"))
                 .andExpect(jsonPath("$.detail").value("Unexpected error"))
                 .andExpect(jsonPath("$.instance").value("/test/failure"));
+    }
+
+    @Test
+    void illegalArgumentFromABugReturns500NotTheExceptionMessage() throws Exception {
+        mockMvc.perform(get("/test/illegal-argument"))
+                .andExpect(status().isInternalServerError())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.detail").value("Unexpected error"))
+                .andExpect(jsonPath("$.instance").value("/test/illegal-argument"));
     }
 
     @Test
