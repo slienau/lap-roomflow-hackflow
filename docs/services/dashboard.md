@@ -64,6 +64,18 @@ Running it (decided in #36):
 - Each run creates its own building, numbered after the Demo Halls that already exist (`Demo Hall <n>`, 1 on a fresh stack), so it can run again on the same stack without a clean start. Its rooms carry the run number in their code, like the seed rooms' `A-` and `B-` codes, so the dashboard can tell the runs apart: step 2 creates room `D<n>-101`; step 4 adds `D<n>-102` for the `[no-show]` booking, because both step 4 bookings start at the same time.
 - Step 5 counts the bookings created in the demo building through `GET /api/analytics/bookings-per-day?buildingId=` before the stop and after the start, so it passes only when analytics has caught up on exactly the bookings the script created. If the script stops between the stop and the start (a failed booking, Ctrl+C in the pause), an `EXIT` trap starts analytics-service again.
 - Step 6 waits up to 30 s for both future bookings of `D<n>-101` to be `CANCELLED`, and checks that the checked-in `[attend]` booking keeps its status, as [booking](./booking.md) specifies.
+- The helpers that `demo/warmup.sh` uses too (requests through the gateway, the Keycloak token, bookings, the step 1 checks) are in `demo/lib.sh`.
+
+### Demo warm-up
+
+`demo/warmup.sh` (#145) gives the dashboard a few minutes of real use before the demo. The [demo-history stretch](./simulator.md#stretch-demo-history) is a no-go, so on a fresh stack the no-show rate, Booked vs Used and Top Rooms start empty, and step 6 deletes the room of the demo's only checked-in booking, which leaves the no-show rate at 100 %.
+
+- Run it after the last `docker compose down -v` and before the demo. It is optional: the demo does not need it.
+- It books in seed rooms, because the demo deletes only a room of its own Demo Hall: `[attend]` bookings in A-101, B-101, B-202 and A-203, and in A-202 an `[attend]` booking followed right away by a `[no-show]` one, so one room is used only part of its booked time. The first ones start 30 s after the script does, and the longest lasts 5 minutes, or N with `--minutes N` (1 to 60). A longer warm-up gives more booked hours, which Booked vs Used and Top Rooms show with one decimal.
+- It waits until every booking has ended as its title says (`CHECKED_IN` or `NO_SHOW`), so when the demo starts no warm-up room is in use and Recent Bookings lists the warm-up's bookings as past ones, below the demo's. Then it waits until analytics shows the no-show rate and booked time in every warm-up room, and prints the No-Show Rate, Top Rooms and the booked and used hours. Before the demo, 1 of 6 bookings is a no-show.
+- Like step 1 it checks that the services are healthy and finds out whether the gateway checks tokens. A check-in window over 2 minutes only gets a note, because a booking that ends before its window is decided at its end; step 4 is what needs the short window.
+- It stops with exit code 1 when a booking ends otherwise, a service does not answer, or a warm-up room is still booked in its slot (e.g. by a warm-up that was stopped and started again, whose bookings fill the charts by themselves).
+- Bookings over time still shows only today: it counts bookings by the day they were created, and backdating them would mean inventing events.
 
 ## Acceptance criteria
 
@@ -71,3 +83,4 @@ Running it (decided in #36):
 - [x] The building filter changes every element.
 - [x] Analytics being down shows an error banner, and the dashboard recovers by itself.
 - [x] `demo/demo.sh` runs all 6 steps green on a clean machine, twice in a row.
+- [x] After `demo/warmup.sh` on a fresh stack, the no-show rate, Booked vs Used and Top Rooms show today's data, the no-show rate stays below 100 % after demo step 6, and `demo/demo.sh` still runs all 6 steps green twice in a row.
