@@ -9,17 +9,21 @@
 #   demo/demo.sh              pauses for Enter between steps (live demo)
 #   demo/demo.sh --no-pause   runs straight through (rehearsal, CI-like checks)
 # Env: GATEWAY (default http://localhost:8000), DASHBOARD (default http://localhost:8080), KEYCLOAK
-# (default http://localhost:8180, only used when the gateway checks tokens, i.e. AUTH_ENABLED=true).
+# (default http://localhost:8180, only used when the gateway checks tokens, i.e. AUTH_ENABLED=true),
+# MAILHOG (default http://localhost:8025; a missing mail there only warns, it never stops the demo).
 # Needs bash, curl, jq and docker compose (step 5 stops and starts analytics-service).
 set -euo pipefail
 
+# GATEWAY, DASHBOARD and KEYCLOAK are read in demo/lib.sh; only the demo checks mails.
+MAILHOG="${MAILHOG:-http://localhost:8025}"
+MAILHOG="${MAILHOG%/}"
 PAUSE=true
 [ -t 0 ] || PAUSE=false
 
 for arg in "$@"; do
   case "$arg" in
     --no-pause) PAUSE=false ;;
-    -h|--help) sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "unknown option: $arg (see --help)" >&2; exit 2 ;;
   esac
 done
@@ -45,6 +49,7 @@ step() {
 say() { echo "  $*"; }
 ok() { echo "  OK    $*"; }
 look() { echo "  LOOK  $*"; }
+warn() { echo "  WARN  $*"; }
 die() {
   echo "  FAIL  $*" >&2
   echo >&2
@@ -60,6 +65,39 @@ pause() {
 
 # --- helpers ------------------------------------------------------------------------------------
 # The ones demo/warmup.sh needs too are in demo/lib.sh.
+
+# expect_rejection WHAT BODY STATUS [CODE]: POST /api/bookings must answer STATUS (and, if given, Problem
+# Details with that code). Any other answer stops the demo. Leaves the answer in BODY.
+expect_rejection() {
+  local what="$1" body="$2" status="$3" code="${4:-}"
+  api POST /api/bookings "$body"
+  [ "$STATUS" == "$status" ] || { show_problem; die "$what answered $STATUS, expected $status"; }
+  if [ -n "$code" ] && [ "$(jqr '.code // empty' <<< "$BODY" 2> /dev/null)" != "$code" ]; then
+    show_problem
+    die "$what answered $status without code $code"
+  fi
+}
+
+# check_mail SUBJECT TEXT: waits up to 15 s for a mail with that subject in MailHog whose text contains
+# TEXT (a room code, unique per run). Notification is an extension: a missing mail only warns.
+check_mail() {
+  local subject="$1" text="$2" deadline=$((SECONDS + 15)) out
+  while true; do
+    if ! out=$(curl -sSf --max-time 5 -G "$MAILHOG/api/v2/search" --data-urlencode kind=containing \
+      --data-urlencode "query=$text" 2> /dev/null); then
+      warn "MailHog does not answer at $MAILHOG, so no mail was checked (the demo goes on)"
+      return 0
+    fi
+    # shellcheck disable=SC2016 # $s is a jq variable
+    if jq -e --arg s "$subject" 'any(.items[]?; .Content.Headers.Subject[0]? == $s)' <<< "$out" > /dev/null 2>&1; then
+      ok "MailHog has the mail '$subject'"
+      return 0
+    fi
+    [ "$SECONDS" -lt "$deadline" ] || break
+    sleep 1
+  done
+  warn "no mail '$subject' in MailHog after 15 s; see 'docker compose logs notification-service' (the demo goes on)"
+}
 
 # Bookings created in the demo building as analytics counts them (last 2 days, so midnight in the
 # campus time zone during the run does not matter). Empty while analytics does not answer.
@@ -80,6 +118,7 @@ if [ -z "$WINDOW" ] || [ "$WINDOW" -gt 120 ]; then
   die "booking-service runs with a check-in window of ${WINDOW:-?} s; step 4 needs CHECKIN_WINDOW=PT1M. Restart with: CHECKIN_WINDOW=PT1M docker compose up -d --wait booking-service"
 fi
 ok "check-in window is ${WINDOW} s (CHECKIN_WINDOW)"
+say "(the spec's 15 minutes, shortened for the live demo; without CHECKIN_WINDOW it stays PT15M)"
 
 detect_auth
 if $AUTH; then
@@ -110,10 +149,11 @@ room_json() {
   jq -cn --arg b "$BUILDING" --arg n "$1" --argjson c "$2" --arg t "$3" \
     '{buildingId: $b, name: $n, capacity: $c, type: $t, equipment: ["projector"]}'
 }
-api POST /api/rooms "$(room_json "$CODE1 Demo Lecture Room" 30 LECTURE)"
+ROOM_CAPACITY=30
+api POST /api/rooms "$(room_json "$CODE1 Demo Lecture Room" "$ROOM_CAPACITY" LECTURE)"
 [ "$STATUS" == 201 ] || { show_problem; die "POST /api/rooms answered $STATUS"; }
 ROOM=$(jqr '.id' <<< "$BODY")
-ok "room '$CODE1 Demo Lecture Room' (capacity 30) created: $ROOM"
+ok "room '$CODE1 Demo Lecture Room' (capacity $ROOM_CAPACITY) created: $ROOM"
 
 FIRST_START=$(hours_from_now 3)
 FIRST_END=$(hours_from_now 4)
@@ -121,12 +161,14 @@ create_booking "$ROOM" "Kick-off meeting" "$FIRST_START" "$FIRST_END" 12
 FIRST=$BOOKING_ID
 booking_status "$FIRST"
 ok "Booking accepted a booking for the new room: $(hhmm "$FIRST_START")–$(hhmm "$FIRST_END"), status $BOOKING_STATUS"
-look "the new building appears in the building filter; the room in Live Occupancy"
+look "the new building appears in the building filter; $CODE1 in Live Occupancy as a compact row '0 / $ROOM_CAPACITY' without a bar: only rooms with people get one"
+look "MailHog $MAILHOG: 'Booking confirmed: Kick-off meeting' to the organizer (notification extension)"
+check_mail "Booking confirmed: Kick-off meeting" "$CODE1"
 pause
 
 # --- Step 3 -------------------------------------------------------------------------------------
 
-step 3 "Two bookings, one overlapping: the second is rejected with 409"
+step 3 "Two bookings, one overlapping: the second is rejected with 409; then capacity and validation"
 SECOND_START=$(hours_from_now 5)
 SECOND_END=$(hours_from_now 6)
 create_booking "$ROOM" "Lecture: distributed systems" "$SECOND_START" "$SECOND_END" 25
@@ -134,11 +176,28 @@ SECOND=$BOOKING_ID
 ok "booking $(hhmm "$SECOND_START")–$(hhmm "$SECOND_END") accepted: $SECOND"
 
 OVERLAP_START=$(hours_from_now 5 30)
-api POST /api/bookings "$(booking_json "$ROOM" "Overlapping study group" "$OVERLAP_START" "$SECOND_END" 5)"
-[ "$STATUS" == 409 ] || { show_problem; die "the overlapping booking answered $STATUS, expected 409"; }
-[ "$(jqr '.code // empty' <<< "$BODY")" == BOOKING_OVERLAP ] || { show_problem; die "409 without code BOOKING_OVERLAP"; }
+expect_rejection "the overlapping booking" \
+  "$(booking_json "$ROOM" "Overlapping study group" "$OVERLAP_START" "$SECOND_END" 5)" 409 BOOKING_OVERLAP
 ok "booking $(hhmm "$OVERLAP_START")–$(hhmm "$SECOND_END") rejected with 409 Problem Details:"
-jq . <<< "$BODY" | sed 's/^/        /'
+show_problem
+
+# Business rule: no more attendees than the room's capacity. A free slot, so only this rule applies.
+TOO_MANY=$((ROOM_CAPACITY + 1))
+expect_rejection "the booking for $TOO_MANY attendees" \
+  "$(booking_json "$ROOM" "Too many attendees" "$(hours_from_now 10)" "$(hours_from_now 11)" "$TOO_MANY")" \
+  409 CAPACITY_EXCEEDED
+ok "booking for $TOO_MANY attendees in $CODE1 (capacity $ROOM_CAPACITY) rejected with 409:"
+show_problem
+
+# Validation: one request with two invalid fields; the 400 lists every invalid field at once.
+expect_rejection "the invalid booking" \
+  "$(booking_json "$ROOM" "Invalid booking" "$(hours_from_now 12)" "$(hours_from_now 11)" 5 \
+    | jq -c '.organizer = "not-an-email"')" 400
+fields=$(jqr '[.errors[]?.field] | sort | join(",")' <<< "$BODY" 2> /dev/null || true)
+[ "$fields" == "end,organizer" ] || { show_problem; die "the 400 lists the fields '$fields', expected end and organizer"; }
+ok "booking with end before start and organizer 'not-an-email' rejected with 400, both fields in 'errors':"
+show_problem
+say "(rejected requests create nothing: step 5 counts exactly the bookings the script created)"
 pause
 
 # --- Step 4 -------------------------------------------------------------------------------------
@@ -183,6 +242,8 @@ done
 [ "$noshow_status" == NO_SHOW ] || die "[no-show] booking ended $noshow_status, expected NO_SHOW"
 ok "[attend] booking is CHECKED_IN, [no-show] booking is NO_SHOW"
 look "the dashboard updated within one refresh: occupancy of $CODE1, no-show rate"
+look "MailHog $MAILHOG: 'No-show warning: Forgotten meeting [no-show]' to the organizer"
+check_mail "No-show warning: Forgotten meeting [no-show]" "$CODE2"
 pause
 
 # --- Step 5 -------------------------------------------------------------------------------------
