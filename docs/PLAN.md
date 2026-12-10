@@ -102,7 +102,7 @@ The full workflow (issues, branches, commits, PRs, merging) is in [CONTRIBUTING.
 | Keycloak eats a day (issuer/hostname, healthchecks) | Its own extension package; `AUTH_ENABLED=false` switches all checks off (the default is `true` since #40); known gotchas in [keycloak](./services/keycloak.md). |
 | Spring Boot 4 APIs differ from what people (and Claude) remember | Check Spring Kafka, Gateway and Boot APIs through Context7 ([ADR 0002](./adr/0002-spring-boot-for-all-services.md)). |
 | 15-minute check-in window breaks the 5-minute demo | `CHECKIN_WINDOW=PT1M` for the demo; `[attend]`/`[no-show]` title hints. |
-| Empty charts in the demo | Demo-history stretch: no-go at M2 ([simulator](./services/simulator.md#stretch-demo-history)). Create bookings early on demo day. |
+| Empty charts in the demo | Demo-history stretch: no-go at M2 ([simulator](./services/simulator.md#stretch-demo-history)). Create bookings early on demo day with `demo/warmup.sh` ([dashboard](./services/dashboard.md#demo-warm-up)). |
 | Five Claude sessions produce five styles | Root `CLAUDE.md`, shared docs, project skills from the first reference implementation. |
 | Rate limits / one person's Claude account blocked | Everyone uses their own account; keep sessions focused, `/clear` between tasks. |
 

@@ -65,11 +65,20 @@ export function bookedVsUsed(palette: Palette): Widget {
           x: {
             grid: { display: false },
             border: { color: palette.mist },
-            ticks: { color: palette.charcoal, maxRotation: 0, autoSkip: false },
+            // Every bar keeps its name (no autoSkip). With many rooms the names no longer fit side
+            // by side, so Chart.js tilts them as far as needed; the axis height stops it at about 70°.
+            // When the chart is less than 14 px wide per room (canvas width / rooms, y axis
+            // included), even tilted names would touch, so they get a smaller font.
+            ticks: {
+              color: palette.charcoal,
+              minRotation: 0,
+              maxRotation: 90,
+              autoSkip: false,
+              font: (context) => ({ size: context.chart.width / Math.max(rooms.length, 1) < 14 ? 9 : 11 }),
+            },
           },
           y: {
             beginAtZero: true,
-            suggestedMax: 4,
             border: { display: false },
             grid: { color: palette.mist },
             // Only the top tick carries the unit, as in the design.
