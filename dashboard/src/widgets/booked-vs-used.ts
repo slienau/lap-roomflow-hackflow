@@ -69,7 +69,6 @@ export function bookedVsUsed(palette: Palette): Widget {
           },
           y: {
             beginAtZero: true,
-            suggestedMax: 4,
             border: { display: false },
             grid: { color: palette.mist },
             // Only the top tick carries the unit, as in the design.
