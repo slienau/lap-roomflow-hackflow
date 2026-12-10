@@ -3,6 +3,7 @@ package it.lap.roomflow.booking.booking;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -44,7 +45,8 @@ class BookingController {
                     + "the bookings that overlap [from, to).")
     @ApiResponse(responseCode = "200", description = "The matching bookings, possibly none")
     @ApiResponse(responseCode = "400", description = "A query parameter has the wrong type",
-            content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
+            content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class),
+                    examples = @ExampleObject(value = ProblemExamples.INVALID_QUERY)))
     List<BookingResponse> list(
             @Parameter(description = "Only bookings of this room") @RequestParam(required = false) UUID roomId,
             @Parameter(description = "Only bookings that end after this UTC instant",
@@ -64,12 +66,19 @@ class BookingController {
             description = "Created; Location is the new booking's URI, relative to the request URI")
     @ApiResponse(responseCode = "400",
             description = "Invalid fields, errors lists each; code UNKNOWN_ROOM if the room is unknown or deleted",
-            content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
+            content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class),
+                    examples = {
+                            @ExampleObject(name = "validation", value = ProblemExamples.VALIDATION),
+                            @ExampleObject(name = "unreadable value", value = ProblemExamples.UNREADABLE_VALUE),
+                            @ExampleObject(name = "unknown room", value = ProblemExamples.UNKNOWN_ROOM)}))
     @ApiResponse(responseCode = "409",
             description = "A business rule rejects the booking, checked in this order: code CAPACITY_EXCEEDED if "
                     + "expectedAttendees exceeds the room's capacity, code BOOKING_OVERLAP if another CONFIRMED or "
                     + "CHECKED_IN booking of the room overlaps [start, end)",
-            content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
+            content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class),
+                    examples = {
+                            @ExampleObject(name = "capacity exceeded", value = ProblemExamples.CAPACITY_EXCEEDED),
+                            @ExampleObject(name = "booking overlap", value = ProblemExamples.BOOKING_OVERLAP)}))
     ResponseEntity<BookingResponse> create(@RequestBody BookingRequest request) {
         BookingResponse created = BookingResponse.from(service.create(request));
         // Relative (RFC 9110 §10.2.2): the client resolves it against the URI it called, so it is right directly
@@ -83,9 +92,11 @@ class BookingController {
     @Operation(summary = "Get a booking", description = "Cancelled bookings are returned too.")
     @ApiResponse(responseCode = "200", description = "The booking")
     @ApiResponse(responseCode = "400", description = "The id is not a UUID",
-            content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
+            content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class),
+                    examples = @ExampleObject(value = ProblemExamples.INVALID_ID)))
     @ApiResponse(responseCode = "404", description = "No booking with this id",
-            content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
+            content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class),
+                    examples = @ExampleObject(value = ProblemExamples.NOT_FOUND)))
     BookingResponse get(@PathVariable UUID id) {
         return BookingResponse.from(service.get(id));
     }
@@ -100,14 +111,25 @@ class BookingController {
     @ApiResponse(responseCode = "400",
             description = "Invalid fields, errors lists each (a changed roomId too); code UNKNOWN_ROOM if the room "
                     + "is deleted",
-            content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
+            content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class),
+                    examples = {
+                            @ExampleObject(name = "validation", value = ProblemExamples.UPDATE_VALIDATION),
+                            @ExampleObject(name = "unknown room", value = ProblemExamples.UPDATE_UNKNOWN_ROOM),
+                            @ExampleObject(name = "invalid id", value = ProblemExamples.INVALID_ID)}))
     @ApiResponse(responseCode = "404", description = "No booking with this id",
-            content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
+            content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class),
+                    examples = @ExampleObject(value = ProblemExamples.NOT_FOUND)))
     @ApiResponse(responseCode = "409",
             description = "Checked in this order: code ILLEGAL_STATUS_TRANSITION if the booking is not CONFIRMED, "
                     + "code CAPACITY_EXCEEDED if expectedAttendees exceeds the room's current capacity, code "
                     + "BOOKING_OVERLAP if another CONFIRMED or CHECKED_IN booking of the room overlaps [start, end)",
-            content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
+            content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class),
+                    examples = {
+                            @ExampleObject(name = "illegal status transition",
+                                    value = ProblemExamples.ILLEGAL_STATUS_TRANSITION),
+                            @ExampleObject(name = "capacity exceeded",
+                                    value = ProblemExamples.UPDATE_CAPACITY_EXCEEDED),
+                            @ExampleObject(name = "booking overlap", value = ProblemExamples.UPDATE_BOOKING_OVERLAP)}))
     BookingResponse update(@PathVariable UUID id, @RequestBody BookingUpdateRequest request) {
         // A cancelling PUT ignores every other field (booking.md#api), so the body is validated by the service, not
         // with @Valid.
@@ -123,11 +145,14 @@ class BookingController {
             description = "Sets the status to CANCELLED; the booking is still returned by GET (ADR 0008).")
     @ApiResponse(responseCode = "204", description = "Cancelled")
     @ApiResponse(responseCode = "400", description = "The id is not a UUID",
-            content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
+            content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class),
+                    examples = @ExampleObject(value = ProblemExamples.INVALID_ID)))
     @ApiResponse(responseCode = "404", description = "No booking with this id",
-            content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
+            content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class),
+                    examples = @ExampleObject(value = ProblemExamples.NOT_FOUND)))
     @ApiResponse(responseCode = "409", description = "code ILLEGAL_STATUS_TRANSITION: the booking is not CONFIRMED",
-            content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
+            content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class),
+                    examples = @ExampleObject(value = ProblemExamples.ILLEGAL_STATUS_TRANSITION)))
     void cancel(@PathVariable UUID id) {
         service.cancel(id);
     }
