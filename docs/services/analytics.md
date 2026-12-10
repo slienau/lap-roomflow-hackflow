@@ -22,6 +22,8 @@ All endpoints are `GET`, accept an optional `buildingId` filter, and return JSON
 
 Query parameter bounds: `days` must be in `1–365`; `limit` must be in `1–100`. Out-of-range values return `400 Bad Request` with RFC 9457 Problem Details and an `errors` array.
 
+Every other error is Problem Details too ([api.md](../api.md#error-body)): an unknown path answers `404`, a method other than `GET` answers `405`, and an unexpected failure answers `500` with the detail `Unexpected error`, never the exception message.
+
 The [live updates extension](./live-updates.md#stream-contract) adds one endpoint that returns no JSON and takes no `buildingId`: `GET /analytics/stream`, a Server-Sent Events stream of change signals. Its rules are in [that work package](./live-updates.md#analytics-sending-signals).
 
 ## Read model (proposal)
