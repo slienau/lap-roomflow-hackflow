@@ -20,7 +20,7 @@ Built together on one screen with one Claude Code session, on branch `infra/<iss
 ## Build layout
 
 - Each service folder is a **standalone Maven project** with its own Maven wrapper; it is its own Docker build context, and nothing is shared across folders ([ADR 0003](../adr/0003-contracts-as-json-examples.md)).
-- `groupId` `it.lap.roomflow`, `artifactId` = service name (`catalog`, `booking`, `analytics`, `simulator`, `gateway`), base package `it.lap.roomflow.<service>` ([ADR 0002](../adr/0002-spring-boot-for-all-services.md)).
+- `groupId` `it.lap.roomflow`, `artifactId` = service name (`catalog`, `booking`, `analytics`, `simulator`, `gateway`, `notification`), base package `it.lap.roomflow.<service>` ([ADR 0002](../adr/0002-spring-boot-for-all-services.md)).
 - A root `pom.xml` with `packaging pom` lists the services as modules, so `./mvnw verify` at the root (or in CI) builds and tests everything. It is an aggregator only: no shared parent, no shared dependencies.
 
 ## docker-compose.yml
@@ -97,10 +97,10 @@ Every Spring service has an `ArchitectureTest` ([ArchUnit](https://www.archunit.
 
 | Rule | Services |
 |---|---|
-| No `RestClient`, `RestTemplate`, `WebClient` or `java.net.http.HttpClient`: services talk only through Kafka | catalog, booking, analytics, simulator (not the gateway) |
+| No `RestClient`, `RestTemplate`, `WebClient` or `java.net.http.HttpClient`: services talk only through Kafka | catalog, booking, analytics, simulator, notification (not the gateway) |
 | No `System.getenv`: configuration is read only in `application.yaml` | all |
 | No `@Autowired` fields: constructor injection only | all |
-| A class with a `@KafkaListener` does not use a Spring Data repository, `JdbcClient`, `JdbcTemplate`/`NamedParameterJdbcTemplate` or `EntityManager` directly; it calls a service | catalog, booking, analytics, simulator |
+| A class with a `@KafkaListener` does not use a Spring Data repository, `JdbcClient`, `JdbcTemplate`/`NamedParameterJdbcTemplate` or `EntityManager` directly; it calls a service | catalog, booking, analytics, simulator, notification |
 
 When a rule fails, the test output names the class, the rule and the doc it comes from. Fix the code; change a rule only in a PR to this section, reviewed by P5 ([code-review.md](../code-review.md#prs-that-still-need-a-human-review)).
 

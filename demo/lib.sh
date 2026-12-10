@@ -48,7 +48,7 @@ fresh_token() {
     -d grant_type=password -d client_id=roomflow-cli -d username=demo-admin \
     --data-urlencode "password=${KEYCLOAK_DEMO_ADMIN_PASSWORD:-admin}" 2> /dev/null \
     | jqr '.access_token // empty' 2> /dev/null) || TOKEN=""
-  [ -n "$TOKEN" ] || die "no token for demo-admin from Keycloak at $KEYCLOAK. Check 'docker compose ps keycloak', or restart the gateway without auth: AUTH_ENABLED=false docker compose up -d --wait gateway"
+  [ -n "$TOKEN" ] || die "no token for demo-admin from Keycloak at $KEYCLOAK. Check 'docker compose ps keycloak', or restart the gateway without auth: AUTH_ENABLED=false docker compose up -d --wait --no-deps gateway"
   TOKEN_AT=$SECONDS
 }
 

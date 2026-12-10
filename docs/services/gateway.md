@@ -20,5 +20,5 @@ The single synchronous entry point required by the spec: it routes `/api/*` from
 
 ## Acceptance criteria
 
-- [ ] All routes from `api.md` work; services have no host ports.
-- [ ] Route targets come only from env vars.
+- [x] All routes from `api.md` work; services have no host ports.
+- [x] Route targets come only from env vars.
