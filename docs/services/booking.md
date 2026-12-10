@@ -36,7 +36,7 @@ Business rules (409, see [`api.md`](../api.md) for codes):
 
 ## Data model
 
-- `booking(id, room_id, organizer, title, start_at, end_at, expected_attendees, status, created_at, updated_at, occupancy_seen boolean)`
+- `booking(id, room_id, organizer, title, start_at, end_at, expected_attendees, status, created_at, updated_at)`
 - `room_replica(id, building_id, name, capacity, type, deleted boolean, updated_at)`: written only by the `catalog.rooms` consumer.
 - `room_last_reading(room_id, reading_at)`: timestamp of the latest processed reading per room, written only by the `sensors.occupancy` consumer. It only moves forward (`GREATEST`): a reading older than the stored one, such as a historical demo reading, never moves it back. No foreign key to `room_replica` (no order across topics).
 - `processed_event(event_id, processed_at)`: see [`events.md`](../events.md#consumer-rules).
