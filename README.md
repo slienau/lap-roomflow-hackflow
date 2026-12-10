@@ -102,7 +102,7 @@ demo/warmup.sh                            # optional, before the demo: fills the
 demo/demo.sh                              # steps 1-6, pausing for Enter between them
 ```
 
-With `AUTH_ENABLED=true` (the default) the script sends a Keycloak token of `demo-admin` with every write, so step 1 needs a healthy `keycloak` container. If Keycloak does not start, switch the checks off with `AUTH_ENABLED=false docker compose up -d --wait gateway` and run the script again: it then sends no tokens.
+With `AUTH_ENABLED=true` (the default) the script sends a Keycloak token of `demo-admin` with every write, so step 1 needs a healthy `keycloak` container. If Keycloak does not start, switch the checks off with `AUTH_ENABLED=false docker compose up -d --wait --no-deps gateway` and run the script again: it then sends no tokens.
 
 Each step checks its own result and the script stops at the first one that is not green. Lines starting with `LOOK` say what to show on the dashboard or in MailHog. The e-mails of the notification extension are checked too, but a missing one only prints `WARN`: it never stops the required steps. `demo/demo.sh --no-pause` runs straight through (about 2 minutes), and every run creates its own building, so it can be repeated without a clean start.
 
