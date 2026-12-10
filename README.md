@@ -97,7 +97,7 @@ The demo walks the six steps of the assignment with [`demo/demo.sh`](demo/demo.s
 ```bash
 export CHECKIN_WINDOW=PT1M                # or set it in .env
 docker compose up --build -d --wait       # step 1; open http://localhost:8080
-demo/warmup.sh                            # optional, before the demo: fills the charts (about 6 minutes)
+demo/warmup.sh                            # optional, before the demo: a few minutes of real use today (about 6 minutes)
 demo/demo.sh                              # steps 1-6, pausing for Enter between them
 ```
 
@@ -119,7 +119,7 @@ Each step checks its own result and the script stops at the first one that is no
 - `CHECKIN_WINDOW=PT1M` shortens the assignment's 15-minute check-in rule to one minute, so step 4 fits in the demo. The window is configurable, and without the variable it stays `PT15M` (`docker-compose.yml`, `.env.example`).
 - Live Occupancy draws a bar only for rooms in use. Empty rooms are compact rows below them that still show `0 / capacity`. The assignment suggests a bar for every room, but with many empty rooms the few bars that matter got lost ([layout decisions](docs/design/README.md#layout-decisions)).
 
-**Charts on demo day:** there is no seeded history ([decision](docs/services/simulator.md#stretch-demo-history)), so a fresh stack starts with an empty no-show rate and empty 7-day charts, and step 6 deletes the room of the demo's only checked-in booking, which would leave the no-show rate at 100 %. [`demo/warmup.sh`](demo/warmup.sh) gives the dashboard a few minutes of real use first: run after the last `docker compose down -v` and before the demo, it books five `[attend]` bookings and one `[no-show]` booking in seed rooms, which the demo never deletes, and waits until all of them have ended (`--minutes N` makes the longest one last N minutes instead of 5). It books through the gateway with the demo's own helpers ([`demo/lib.sh`](demo/lib.sh)), so every number on the dashboard still comes from the simulator, Booking and Analytics. Bookings over time shows only today, because it counts bookings by the day they were created ([details](docs/services/dashboard.md#demo-warm-up)).
+**Charts on demo day:** a fresh stack starts with **10 days of seeded demo history** ([details](docs/services/simulator.md#stretch-demo-history)), so Bookings Over Time, the no-show rate, Booked vs Used and Top Rooms are not empty when the dashboard opens. At its first start booking-service creates about 20 past bookings in seed rooms, each with `[history]` in its title, and publishes their `BOOKING_CREATED` and `BOOKING_CHECKED_IN` or `BOOKING_NO_SHOW` events on `bookings.events` like live ones; the simulator then sends the past occupancy readings of the attended ones. Analytics builds the charts from these events only, nothing is written into its database, and the check-ins of the seeded bookings were set by the seed, not by a sensor. It runs once per fresh database (`DEMO_HISTORY_ENABLED=false` turns it off), today stays free for the demo, and MailHog starts with the seeded bookings' mails. [`demo/warmup.sh`](demo/warmup.sh) is still there to add a few minutes of real use today ([details](docs/services/dashboard.md#demo-warm-up)).
 
 Every request goes through the gateway at `http://localhost:8000/api`. The OpenAPI specification of each service is in [openapi/](openapi/) (exported with `scripts/export-openapi.sh`), and the live spec of each service is served at `http://localhost:8000/api/docs/<service>`.
 

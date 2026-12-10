@@ -70,14 +70,14 @@ Running it (decided in #36):
 
 ### Demo warm-up
 
-`demo/warmup.sh` (#145) gives the dashboard a few minutes of real use before the demo. The [demo-history stretch](./simulator.md#stretch-demo-history) is a no-go, so on a fresh stack the no-show rate, Booked vs Used and Top Rooms start empty, and step 6 deletes the room of the demo's only checked-in booking, which leaves the no-show rate at 100 %.
+`demo/warmup.sh` (#145) gives the dashboard a few minutes of real use today, before the demo. Since #162 a fresh stack already has 10 days of [demo history](./simulator.md#stretch-demo-history), so the charts are not empty without it; it was written while that was a no-go, when the no-show rate, Booked vs Used and Top Rooms started empty and step 6 left the no-show rate at 100 %.
 
 - Run it after the last `docker compose down -v` and before the demo. It is optional: the demo does not need it.
 - It books in seed rooms, because the demo deletes only a room of its own Demo Hall: `[attend]` bookings in A-101, B-101, B-202 and A-203, and in A-202 an `[attend]` booking followed right away by a `[no-show]` one, so one room is used only part of its booked time. The first ones start 30 s after the script does, and the longest lasts 5 minutes, or N with `--minutes N` (1 to 60). A longer warm-up gives more booked hours, which Booked vs Used and Top Rooms show with one decimal.
 - It waits until every booking has ended as its title says (`CHECKED_IN` or `NO_SHOW`), so when the demo starts no warm-up room is in use and Recent Bookings lists the warm-up's bookings as past ones, below the demo's. Then it waits until analytics shows the no-show rate and booked time in every warm-up room, and prints the No-Show Rate, Top Rooms and the booked and used hours. Before the demo, 1 of 6 bookings is a no-show.
 - Like step 1 it checks that the services are healthy and finds out whether the gateway checks tokens. A check-in window over 2 minutes only gets a note, because a booking that ends before its window is decided at its end; step 4 is what needs the short window.
 - It stops with exit code 1 when a booking ends otherwise, a service does not answer, or a warm-up room is still booked in its slot (e.g. by a warm-up that was stopped and started again, whose bookings fill the charts by themselves).
-- Bookings over time still shows only today: it counts bookings by the day they were created, and backdating them would mean inventing events.
+- Its bookings count in Bookings Over Time only for today: it books through the API, which cannot create bookings in the past. The earlier days come from the demo history.
 
 ## Acceptance criteria
 
