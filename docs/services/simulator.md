@@ -16,6 +16,7 @@ On every start the simulator **seeks both topics to the beginning** and rebuilds
 - Caught up means: every partition assigned at startup has been read up to the end offset it had at assignment time. A record that goes to the dead-letter topic also counts as read, so an invalid last record cannot keep the simulator from publishing; a record that is still being retried does not count yet.
 - If the offsets cannot be read at assignment, the simulator exits and compose restarts it, instead of running without ever publishing.
 - Because the simulator re-reads everything on every start, an invalid record that stays on a topic is dead-lettered again after each restart. Harmless (the `.DLT` topics are only inspected by humans), but expect repeats there.
+- Retries follow [consumer rule 4](../events.md#consumer-rules) like in every other consumer: only a record that cannot be parsed goes to the DLT after the first attempt. A record that is valid JSON but breaks the contract (missing field, `start >= end`) is tried 3 times first, so each such record that stays on a topic delays the catch-up by two retry pauses (4 s with the default `KAFKA_RETRY_BACKOFF`) on every start.
 - Applying a snapshot twice gives the same state, so no `processed_event` table is needed ([consumer rule 1](../events.md#consumer-rules)).
 
 ## Reading rules (per room, per tick)
