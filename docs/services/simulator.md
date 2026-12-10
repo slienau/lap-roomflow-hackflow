@@ -31,7 +31,7 @@ Each live reading has a fresh `eventId`, `timestamp = now`, key = `roomId` ([`ev
 
 ## Configuration
 
-`SIMULATOR_INTERVAL` (default `PT5S`), `NO_SHOW_PROBABILITY` (default `0.2`), Kafka settings. `NO_SHOW_PROBABILITY` must be between 0 and 1; any other value stops the simulator at startup.
+`SIMULATOR_INTERVAL` (default `PT5S`), `NO_SHOW_PROBABILITY` (default `0.2`), `KAFKA_RETRY_BACKOFF` (pause between the 3 attempts of a failing record before it goes to `<topic>.DLT`, default `PT2S`; the simulator uses it as a fixed pause), Kafka settings. `NO_SHOW_PROBABILITY` must be between 0 and 1; any other value stops the simulator at startup.
 
 ## Stretch: demo history
 
