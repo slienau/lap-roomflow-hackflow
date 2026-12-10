@@ -50,6 +50,10 @@ roomflow:
     # First pause between the 3 attempts of a failing record (then 5x as long) before it goes to <topic>.DLT
     # (docs/events.md, rule 4). PT2S gives 2 s + 10 s, enough for a booking-db restart.
     retry-backoff: ${KAFKA_RETRY_BACKOFF:PT2S}
+  demo-history:
+    # Seeds 10 days of past [history] bookings and their events once, at the first start of an empty database
+    # (docs/services/booking.md#demo-history). false leaves the database empty.
+    enabled: ${DEMO_HISTORY_ENABLED:true}
   outbox:
     # Pause between two runs of the outbox relay (ADR 0004); adds up to this much latency to every booking event.
     poll-interval: ${OUTBOX_POLL_INTERVAL:PT0.5S}

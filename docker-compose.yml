@@ -165,6 +165,7 @@ services:
       NO_SHOW_GRACE: ${NO_SHOW_GRACE:-PT2M}
       KAFKA_RETRY_BACKOFF: ${KAFKA_RETRY_BACKOFF:-PT2S}
       OUTBOX_POLL_INTERVAL: ${OUTBOX_POLL_INTERVAL:-PT0.5S}
+      DEMO_HISTORY_ENABLED: ${DEMO_HISTORY_ENABLED:-true}
     depends_on:
       booking-db:
         condition: service_healthy
