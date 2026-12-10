@@ -25,6 +25,10 @@ hours_from_now() {
   local epoch=$((ANCHOR + $1 * 3600)) minute="${2:-00}"
   date -u -d "@$epoch" +%Y-%m-%dT%H:"$minute":00Z 2> /dev/null || date -u -r "$epoch" +%Y-%m-%dT%H:"$minute":00Z
 }
+# ISO instant of a Unix time in seconds.
+iso_at() {
+  date -u -d "@$1" +%Y-%m-%dT%H:%M:%SZ 2> /dev/null || date -u -r "$1" +%Y-%m-%dT%H:%M:%SZ
+}
 # Time of an ISO instant as HH:MM UTC, for the output.
 hhmm() { sed -E 's/^.*T([0-9]{2}:[0-9]{2}).*$/\1 UTC/' <<< "$1"; }
 
