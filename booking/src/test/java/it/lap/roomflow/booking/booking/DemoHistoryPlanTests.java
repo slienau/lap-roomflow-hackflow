@@ -106,12 +106,12 @@ class DemoHistoryPlanTests {
     @ParameterizedTest
     @MethodSource("days")
     void staysUnderTheSimulatorsCap(Instant now) {
-        // The simulator backfills at most one reading per SIMULATOR_INTERVAL (5 s by default) of each attended
-        // booking and stops at 26,000 (HistoryBackfill.MAX_READINGS). Even if every attended booking used its whole
-        // slot, the cap must not cut off any of them.
+        // The simulator backfills the attended time of the history up to 36 hours (HistoryBackfill.MAX_USED_TIME),
+        // whatever SIMULATOR_INTERVAL is. Even if every attended booking used its whole slot, the cap must not cut
+        // off any of them.
         long attendedSeconds = DemoHistoryPlan.plan(now).stream().filter(DemoHistoryPlan.Entry::attended)
                 .mapToLong(entry -> Duration.between(entry.start(), entry.end()).toSeconds()).sum();
-        assertThat(attendedSeconds / 5).isLessThanOrEqualTo(26_000);
+        assertThat(attendedSeconds).isLessThanOrEqualTo(Duration.ofHours(36).toSeconds());
     }
 
     @ParameterizedTest

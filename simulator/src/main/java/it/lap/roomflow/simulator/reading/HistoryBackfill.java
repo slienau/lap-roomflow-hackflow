@@ -32,15 +32,17 @@ import java.util.function.Function;
  *
  * <p>The state is rebuilt on every start, so the readings are published again after a restart. Their
  * {@code eventId} is a name-based UUID of (roomId, timestamp), so the consumers' {@code processed_event} tables drop
- * the copies. At most {@link #MAX_READINGS} per run, so booking and analytics catch up quickly and demo step 4's
- * check-in is not held up behind them; a booking that would exceed the cap gets none. Used only from the
- * publishing thread.
+ * the copies. At most {@link #MAX_USED_TIME} of use per run, as {@link #maxReadings()} readings at the configured
+ * interval, so booking and analytics catch up quickly and demo step 4's check-in is not held up behind them; a
+ * booking that would exceed the cap gets none. The cap is a time, so a shorter {@code SIMULATOR_INTERVAL} does not
+ * silently drop history. Used only from the publishing thread.
  */
 @Component
 class HistoryBackfill {
 
     static final String MARK = "[history]";
-    static final int MAX_READINGS = 26_000;
+    /** Attended time backfilled per run at most: 26,000 readings at the default {@code PT5S}. */
+    static final Duration MAX_USED_TIME = Duration.ofHours(36); // config-check: ok size of the demo data
     /** Share of the history bookings that use their whole slot; the others end early. */
     static final double FULL_USE_SHARE = 0.6;
 
@@ -48,12 +50,14 @@ class HistoryBackfill {
 
     private final ReadingRules rules;
     private final Duration interval;
+    private final int maxReadings;
     private final Set<UUID> handled = new HashSet<>();
     private int published;
 
     HistoryBackfill(ReadingRules rules, @Value("${simulator.interval}") Duration interval) {
         this.rules = rules;
         this.interval = interval;
+        this.maxReadings = (int) (MAX_USED_TIME.toMillis() / interval.toMillis());
     }
 
     /**
@@ -74,9 +78,9 @@ class HistoryBackfill {
             }
             List<SensorReading> ofBooking = readingsOf(booking, room.get());
             handled.add(booking.id());
-            if (published + ofBooking.size() > MAX_READINGS) {
+            if (published + ofBooking.size() > maxReadings) {
                 log.warn("Demo history: no readings for booking {} in room {}, the cap of {} readings is reached",
-                        booking.id(), booking.roomId(), MAX_READINGS);
+                        booking.id(), booking.roomId(), maxReadings);
                 continue;
             }
             published += ofBooking.size();
@@ -104,6 +108,11 @@ class HistoryBackfill {
                     peopleCount));
         }
         return readings;
+    }
+
+    /** The cap in readings at the configured interval. */
+    int maxReadings() {
+        return maxReadings;
     }
 
     static boolean isHistory(Booking booking) {
