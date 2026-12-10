@@ -8,6 +8,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 
 /**
  * Processes {@code bookings.events} idempotently and sends e-mail notifications inside one transaction
@@ -20,9 +22,9 @@ public class BookingNotificationService {
 
     /**
      * Title marker of the seeded demo history (docs/services/booking.md#demo-history), at the end of the title:
-     * those bookings happened days ago, so nobody is told about them now. Only bookings that have already ended
-     * count, so a live booking a user titled "... [history]" still gets its mails: its start is at most a minute in
-     * the past when it is created.
+     * those bookings happened days ago, so nobody is told about them now. Only events that happened before today
+     * (UTC) count, as all seeded events did, so a live booking a user titled "... [history]" still gets its mails:
+     * its events carry the time they happened, also a no-show decided right at the booking's end.
      */
     static final String DEMO_HISTORY_MARK = "[history]";
 
@@ -50,7 +52,7 @@ public class BookingNotificationService {
             return;
         }
         BookingEvent.BookingPayload booking = event.booking();
-        if (booking.title().endsWith(" " + DEMO_HISTORY_MARK) && booking.end().isBefore(clock.instant())) {
+        if (booking.title().endsWith(" " + DEMO_HISTORY_MARK) && event.timestamp().isBefore(startOfToday())) {
             log.info("Ignored {} for demo-history bookingId={} eventId={}",
                     event.eventType(), booking.id(), event.eventId());
             return;
@@ -82,5 +84,9 @@ public class BookingNotificationService {
                 log.info("Ignored {} for bookingId={} eventId={}",
                         event.eventType(), booking.id(), event.eventId());
         }
+    }
+
+    private Instant startOfToday() {
+        return clock.instant().truncatedTo(ChronoUnit.DAYS);
     }
 }

@@ -234,17 +234,26 @@ class BookingNotificationTests {
     @Test
     void stillMailsALiveBookingWhoseTitleEndsWithTheHistoryMark() throws Exception {
         UUID roomId = UUID.randomUUID();
-        // A booking a user made today for tomorrow: not over yet, so not part of the seeded history.
-        String tomorrow = Instant.now().plus(Duration.ofDays(1)).truncatedTo(ChronoUnit.SECONDS).toString();
-        String live = bookingEventJson(UUID.randomUUID(), "BOOKING_CREATED", UUID.randomUUID(), roomId,
+        // Events that happen now: a booking a user made today, and the no-show of a short one decided right at its
+        // end, so the booking has already ended when the event arrives. Neither is part of the seeded history.
+        Instant now = Instant.now().truncatedTo(ChronoUnit.SECONDS);
+        String created = bookingEventJson(UUID.randomUUID(), "BOOKING_CREATED", UUID.randomUUID(), roomId,
                 "ada.lovelace@campus.example", "Retro [history]", "CONFIRMED", null)
-                .replace("2026-12-09T11:30:00Z", tomorrow);
+                .replace("2026-12-09T08:15:00Z", now.toString());
+        String noShow = bookingEventJson(UUID.randomUUID(), "BOOKING_NO_SHOW", UUID.randomUUID(), roomId,
+                "ada.lovelace@campus.example", "Quick sync [history]", "NO_SHOW", null)
+                .replace("2026-12-09T08:15:00Z", now.minus(Duration.ofMinutes(40)).toString())
+                .replace("2026-12-09T10:00:00Z", now.minus(Duration.ofMinutes(10)).toString())
+                .replace("2026-12-09T11:30:00Z", now.minus(Duration.ofMinutes(1)).toString())
+                .replaceFirst(now.minus(Duration.ofMinutes(40)).toString(), now.toString());
 
-        kafkaTemplate.send("bookings.events", roomId.toString(), live).get();
+        kafkaTemplate.send("bookings.events", roomId.toString(), created).get();
+        kafkaTemplate.send("bookings.events", roomId.toString(), noShow).get();
 
         await().atMost(TIMEOUT)
-                .untilAsserted(() -> assertThat(fetchMessages()).hasSize(1));
-        assertThat(fetchMessages().getFirst().subject()).isEqualTo("Booking confirmed: Retro [history]");
+                .untilAsserted(() -> assertThat(fetchMessages()).hasSize(2));
+        assertThat(fetchMessages()).extracting(MailhogMessage::subject).containsExactlyInAnyOrder(
+                "Booking confirmed: Retro [history]", "No-show warning: Quick sync [history]");
     }
 
     @Test
