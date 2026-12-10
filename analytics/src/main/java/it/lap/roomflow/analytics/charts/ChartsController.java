@@ -3,10 +3,12 @@ package it.lap.roomflow.analytics.charts;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import it.lap.roomflow.analytics.web.ProblemExamples;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import java.util.List;
@@ -40,7 +42,12 @@ class ChartsController {
             @ApiResponse(responseCode = "200", description = "Daily booking counts returned"),
             @ApiResponse(responseCode = "400", description = "Invalid query parameter",
                     content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
-                            schema = @Schema(implementation = ProblemDetail.class)))
+                            schema = @Schema(implementation = ProblemDetail.class),
+                            examples = {
+                                    @ExampleObject(name = "out of range",
+                                            value = ProblemExamples.BOOKINGS_PER_DAY_OUT_OF_RANGE),
+                                    @ExampleObject(name = "invalid buildingId",
+                                            value = ProblemExamples.BOOKINGS_PER_DAY_INVALID_BUILDING_ID)}))
     })
     List<BookingsPerDayResponse> getBookingsPerDay(
             @Parameter(description = "Number of days to include (1-365)")
@@ -57,7 +64,12 @@ class ChartsController {
             @ApiResponse(responseCode = "200", description = "Booked vs used series returned"),
             @ApiResponse(responseCode = "400", description = "Invalid query parameter",
                     content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
-                            schema = @Schema(implementation = ProblemDetail.class)))
+                            schema = @Schema(implementation = ProblemDetail.class),
+                            examples = {
+                                    @ExampleObject(name = "out of range",
+                                            value = ProblemExamples.BOOKED_VS_USED_OUT_OF_RANGE),
+                                    @ExampleObject(name = "invalid buildingId",
+                                            value = ProblemExamples.BOOKED_VS_USED_INVALID_BUILDING_ID)}))
     })
     List<BookedVsUsedResponse> getBookedVsUsed(
             @Parameter(description = "Lookback window in days (1-365)")
@@ -74,7 +86,12 @@ class ChartsController {
             @ApiResponse(responseCode = "200", description = "Top rooms returned"),
             @ApiResponse(responseCode = "400", description = "Invalid query parameter",
                     content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
-                            schema = @Schema(implementation = ProblemDetail.class)))
+                            schema = @Schema(implementation = ProblemDetail.class),
+                            examples = {
+                                    @ExampleObject(name = "out of range",
+                                            value = ProblemExamples.TOP_ROOMS_OUT_OF_RANGE),
+                                    @ExampleObject(name = "invalid buildingId",
+                                            value = ProblemExamples.TOP_ROOMS_INVALID_BUILDING_ID)}))
     })
     List<TopRoomResponse> getTopRooms(
             @Parameter(description = "Lookback window in days (1-365)")
