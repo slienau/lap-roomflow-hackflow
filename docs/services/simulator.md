@@ -67,8 +67,10 @@ So keep the seed small: about 20,000 readings, e.g. 28 attended hours at `PT5S` 
 
 ## Acceptance criteria
 
-- [ ] With 12 seed rooms, exactly 12 live readings per interval appear on `sensors.occupancy` (historical readings of the demo-history stretch not counted).
-- [ ] Changing `SIMULATOR_INTERVAL` in `.env` changes the rate without a rebuild.
-- [ ] A new room starts receiving readings within one interval after it is created; a deleted room stops.
-- [ ] Bookings titled `[attend]` end `CHECKED_IN`, bookings titled `[no-show]` end `NO_SHOW`.
-- [ ] After `docker compose restart sensor-simulator` it resumes with correct room and booking state.
+- [x] With 12 seed rooms, exactly 12 live readings per interval appear on `sensors.occupancy` (historical readings of the demo-history stretch not counted).
+- [x] Changing `SIMULATOR_INTERVAL` in `.env` changes the rate without a rebuild.
+- [x] A new room starts receiving readings within one interval after it is created; a deleted room stops.
+- [x] Bookings titled `[attend]` end `CHECKED_IN`, bookings titled `[no-show]` end `NO_SHOW`.
+- [x] After `docker compose restart sensor-simulator` it resumes with correct room and booking state.
+
+Verified on 2026-12-10 on the real stack: with 18 live rooms every tick had exactly 18 readings from 18 distinct rooms, 5.00 s apart; `SIMULATOR_INTERVAL=PT2S docker compose up -d --no-build sensor-simulator` changed the spacing to 2.00 s (18 readings per tick) and back to 5.00 s after restoring, without a rebuild. A new room getting readings and a deleted room losing them is covered by `ReadingPublisherTests` and seen in `demo/demo.sh` (steps 2 and 6). `[attend]`/`[no-show]` ended `CHECKED_IN`/`NO_SHOW` in `demo/demo.sh` step 4 and in `demo/warmup.sh` (5 checked in, 1 no-show). The restart is checked by `scripts/restart-test.sh --strict --fresh-images` (114 passed, 0 failed, 0 skipped on `main` at acb9d24), and after the restarts above the simulator published again for all 18 rooms.
