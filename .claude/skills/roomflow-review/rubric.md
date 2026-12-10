@@ -1,6 +1,6 @@
 # Rubric
 
-How a finding is ranked by what it costs in the grade. The checks themselves are the reviewer checklist in [`docs/code-review.md`](../../../docs/code-review.md#what-the-reviewer-checks) and the rules it links to; this file only adds the grading view and the parts of the spec that live nowhere else in the repo.
+How a finding is ranked by what it costs in the grade. The checks themselves are the reviewer checklist in [`docs/code-review.md`](../../../docs/code-review.md#what-the-reviewer-checks) and the rules it links to; this file only adds the grading view and the parts of the spec that live nowhere else in the repo. The spec's other requirements, row by row, are in [spec.md](spec.md); only the hand-in audit checks against them.
 
 ## Criteria and weights
 

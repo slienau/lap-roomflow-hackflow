@@ -1,6 +1,6 @@
 ---
 name: roomflow-review
-description: Review a PR or branch against the RoomFlow grading rubric, its issue and the contracts, plus /code-review for bugs, and post the findings on the PR. `--handin` audits the whole repo for the hand-in and runs the demo live.
+description: Review a PR or branch against the RoomFlow grading rubric, its issue and the contracts, plus /code-review for bugs, and post the findings on the PR. `--handin` audits the whole repo against the docs and the spec PDF for the hand-in and runs the demo live.
 argument-hint: "[<pr-number>|<branch>] [--handin]"
 disable-model-invocation: true
 model: opus
