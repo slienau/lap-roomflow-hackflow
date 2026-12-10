@@ -16,6 +16,8 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -227,6 +229,22 @@ class BookingNotificationTests {
         assertThat(fetchMessages().getFirst().subject()).isEqualTo("Booking confirmed: Study Group");
         assertThat(countById("processed_event", "event_id", createdEventId)).isEqualTo(1);
         assertThat(countById("processed_event", "event_id", noShowEventId)).isEqualTo(1);
+    }
+
+    @Test
+    void stillMailsALiveBookingWhoseTitleEndsWithTheHistoryMark() throws Exception {
+        UUID roomId = UUID.randomUUID();
+        // A booking a user made today for tomorrow: not over yet, so not part of the seeded history.
+        String tomorrow = Instant.now().plus(Duration.ofDays(1)).truncatedTo(ChronoUnit.SECONDS).toString();
+        String live = bookingEventJson(UUID.randomUUID(), "BOOKING_CREATED", UUID.randomUUID(), roomId,
+                "ada.lovelace@campus.example", "Retro [history]", "CONFIRMED", null)
+                .replace("2026-12-09T11:30:00Z", tomorrow);
+
+        kafkaTemplate.send("bookings.events", roomId.toString(), live).get();
+
+        await().atMost(TIMEOUT)
+                .untilAsserted(() -> assertThat(fetchMessages()).hasSize(1));
+        assertThat(fetchMessages().getFirst().subject()).isEqualTo("Booking confirmed: Retro [history]");
     }
 
     @Test

@@ -19,7 +19,7 @@ Room names are not part of booking events. Either keep a small room-name replica
 ## Rules
 
 - Same consumer rules as every service ([`events.md`](../events.md#consumer-rules)). Order inside one transaction: insert `processed_event` → send mail → commit. A redelivered event hits the primary key and sends nothing. If sending fails, the transaction rolls back and the record is retried, then dead-lettered. Only a crash between "mail sent" and "commit" can duplicate a mail; that is accepted.
-- Bookings with `[history]` in the title are the seeded demo history ([booking.md](./booking.md#demo-history)): they happened days ago, so their events get no mail. They are still recorded in `processed_event` like any other event, and logged as ignored.
+- Bookings whose title ends with ` [history]` and that have already ended are the seeded demo history ([booking.md](./booking.md#demo-history)): they happened days ago, so their events get no mail. A live booking a user titles that way still gets its mails, because it has not ended when it is created. They are still recorded in `processed_event` like any other event, and logged as ignored.
 - SMTP host/port from env (`SPRING_MAIL_HOST=mailhog`, `SPRING_MAIL_PORT=1025`).
 
 ## Acceptance criteria

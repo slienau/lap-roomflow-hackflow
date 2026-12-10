@@ -7,6 +7,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
+
 /**
  * Processes {@code bookings.events} idempotently and sends e-mail notifications inside one transaction
  * (docs/services/notification.md#rules).
@@ -17,22 +19,27 @@ public class BookingNotificationService {
     private static final Logger log = LoggerFactory.getLogger(BookingNotificationService.class);
 
     /**
-     * Title marker of the seeded demo history (docs/services/booking.md#demo-history): those bookings happened days
-     * ago, so nobody is told about them now.
+     * Title marker of the seeded demo history (docs/services/booking.md#demo-history), at the end of the title:
+     * those bookings happened days ago, so nobody is told about them now. Only bookings that have already ended
+     * count, so a live booking a user titled "... [history]" still gets its mails: its start is at most a minute in
+     * the past when it is created.
      */
     static final String DEMO_HISTORY_MARK = "[history]";
 
     private final ProcessedEventRepository processedEventRepository;
     private final RoomRepository roomRepository;
     private final NotificationMailSender mailSender;
+    private final Clock clock;
 
     public BookingNotificationService(
             ProcessedEventRepository processedEventRepository,
             RoomRepository roomRepository,
-            NotificationMailSender mailSender) {
+            NotificationMailSender mailSender,
+            Clock clock) {
         this.processedEventRepository = processedEventRepository;
         this.roomRepository = roomRepository;
         this.mailSender = mailSender;
+        this.clock = clock;
     }
 
     @Transactional
@@ -43,7 +50,7 @@ public class BookingNotificationService {
             return;
         }
         BookingEvent.BookingPayload booking = event.booking();
-        if (booking.title() != null && booking.title().contains(DEMO_HISTORY_MARK)) {
+        if (booking.title().endsWith(" " + DEMO_HISTORY_MARK) && booking.end().isBefore(clock.instant())) {
             log.info("Ignored {} for demo-history bookingId={} eventId={}",
                     event.eventType(), booking.id(), event.eventId());
             return;
