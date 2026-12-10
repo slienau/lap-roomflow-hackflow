@@ -16,8 +16,8 @@ import java.util.UUID;
  * The bookings of the demo history (docs/services/booking.md#demo-history): what a campus that started using RoomFlow
  * {@link #DAYS} days ago would have booked. Pure and deterministic: the same day gives the same plan.
  *
- * <p>Bookings are planned by the day they were made. Weekdays pick up from a slow launch day to about a dozen
- * bookings, with ups and downs; weekends get none to two. Each booking starts a few hours to three days after it was
+ * <p>Bookings are planned by the day they were made. Weekdays pick up from a slow launch day to about five to eight
+ * bookings, with ups and downs; weekends get none or one. Each booking starts a few hours to three days after it was
  * made, always before today (UTC), so today stays free for live data. Rooms are picked with uneven weights, lengths
  * and fill levels depend on the kind of room, and no two bookings of a room overlap. About one in five is a no-show,
  * more on some days than on others.
@@ -45,7 +45,7 @@ final class DemoHistoryPlan {
     /** A booking made for the same day starts at least this long after it was made. */
     private static final Duration LEAD_TIME = Duration.ofHours(2); // config-check: ok shape of the demo data
     /** Weekday bookings made per day, from the launch day on; the last entry repeats. */
-    private static final int[] WEEKDAY_GROWTH = {4, 6, 8, 10, 9, 11, 12, 12};
+    private static final int[] WEEKDAY_GROWTH = {2, 3, 5, 4, 6, 5, 7, 6};
     private static final long RANDOM_SEED = 162;
     private static final int FIRST_HOUR_UTC = 7;
     private static final int LAST_START_HOUR_UTC = 16;
@@ -59,11 +59,11 @@ final class DemoHistoryPlan {
 
     enum Kind {
         LECTURE(List.of("Distributed Systems Lecture", "Algorithms Lecture", "Databases Lecture",
-                "Software Engineering Lecture"), new int[] {60, 90, 90, 120, 180}, 0.45),
+                "Software Engineering Lecture"), new int[] {60, 60, 90, 120}, 0.45),
         LAB(List.of("Java Lab Session", "Electronics Practicum", "Robotics Workshop", "Chemistry Practicum"),
-                new int[] {60, 60, 90, 120, 180}, 0.5),
+                new int[] {45, 60, 60, 90}, 0.5),
         MEETING(List.of("Project Meeting", "Thesis Supervision", "Study Group", "Office Hours", "Team Sync"),
-                new int[] {30, 30, 45, 60, 60, 90}, 0.4);
+                new int[] {30, 30, 45, 45, 60, 90}, 0.4);
 
         final List<String> titles;
         final int[] lengthsMinutes;
@@ -98,17 +98,17 @@ final class DemoHistoryPlan {
             LocalDate day = today.minusDays(daysAgo);
             int count;
             if (isWeekend(day)) {
-                count = random.nextInt(0, 3);
+                count = random.nextInt(0, 2);
             } else {
                 int base = WEEKDAY_GROWTH[Math.min(weekdaysSinceLaunch, WEEKDAY_GROWTH.length - 1)];
-                count = Math.max(2, base + random.nextInt(-2, 3));
+                count = Math.max(1, base + random.nextInt(-2, 3));
                 if (count == previousCount) {
                     count += random.nextBoolean() ? 1 : -1;
                 }
                 weekdaysSinceLaunch++;
             }
             previousCount = count;
-            double noShowShare = random.nextDouble(0.1, 0.32);
+            double noShowShare = random.nextDouble(0.06, 0.26);
             for (int i = 0; i < count; i++) {
                 Entry entry = book(day, endOfHistory, noShowShare, entries, random);
                 if (entry != null) {

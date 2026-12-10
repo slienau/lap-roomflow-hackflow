@@ -104,8 +104,8 @@ class HistoryBackfillTests {
     @Test
     void stopsAtTheCap() {
         List<Booking> bookings = new ArrayList<>();
-        // 120 bookings of 1 hour give at least 120 x 360 = 43,200 readings at 5 s and up to 86,400.
-        for (int slot = 0; slot < 120; slot++) {
+        // 80 bookings of 1 hour give at least 80 x 360 = 28,800 readings at 5 s and up to 57,600.
+        for (int slot = 0; slot < 80; slot++) {
             bookings.add(booking("Lecture [history]", BookingStatus.CHECKED_IN,
                     START.minus(Duration.ofHours(slot)), Duration.ofHours(1)));
         }

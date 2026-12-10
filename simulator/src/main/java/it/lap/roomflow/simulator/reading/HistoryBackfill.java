@@ -40,7 +40,7 @@ import java.util.function.Function;
 class HistoryBackfill {
 
     static final String MARK = "[history]";
-    static final int MAX_READINGS = 50_000;
+    static final int MAX_READINGS = 26_000;
     /** Share of the history bookings that use their whole slot; the others end early. */
     static final double FULL_USE_SHARE = 0.6;
 

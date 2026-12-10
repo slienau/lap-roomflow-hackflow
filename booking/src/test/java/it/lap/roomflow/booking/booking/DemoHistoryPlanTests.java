@@ -75,10 +75,10 @@ class DemoHistoryPlanTests {
         Map<LocalDate, Long> madePerDay = plan.stream().collect(Collectors.groupingBy(
                 entry -> LocalDate.ofInstant(entry.createdAt(), ZoneOffset.UTC), TreeMap::new, Collectors.counting()));
 
-        assertThat(plan).hasSizeBetween(40, 90);
+        assertThat(plan).hasSizeBetween(20, 50);
         madePerDay.forEach((day, count) -> {
             boolean weekend = day.getDayOfWeek() == DayOfWeek.SATURDAY || day.getDayOfWeek() == DayOfWeek.SUNDAY;
-            assertThat(count).as("bookings made on %s", day).isBetween(1L, weekend ? 2L : 14L);
+            assertThat(count).as("bookings made on %s", day).isBetween(1L, weekend ? 1L : 10L);
         });
         List<Long> weekdayCounts = madePerDay.entrySet().stream()
                 .filter(day -> day.getKey().getDayOfWeek().getValue() <= 5).map(Map.Entry::getValue).toList();
@@ -107,10 +107,11 @@ class DemoHistoryPlanTests {
     @MethodSource("days")
     void staysUnderTheSimulatorsCap(Instant now) {
         // The simulator backfills at most one reading per SIMULATOR_INTERVAL (5 s by default) of each attended
-        // booking and stops at 50,000 (HistoryBackfill.MAX_READINGS); some bookings use only part of their slot.
+        // booking and stops at 26,000 (HistoryBackfill.MAX_READINGS). Even if every attended booking used its whole
+        // slot, the cap must not cut off any of them.
         long attendedSeconds = DemoHistoryPlan.plan(now).stream().filter(DemoHistoryPlan.Entry::attended)
                 .mapToLong(entry -> Duration.between(entry.start(), entry.end()).toSeconds()).sum();
-        assertThat(attendedSeconds / 5).isLessThanOrEqualTo(55_000);
+        assertThat(attendedSeconds / 5).isLessThanOrEqualTo(26_000);
     }
 
     @ParameterizedTest
