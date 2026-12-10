@@ -51,7 +51,7 @@ When analytics is down, the gateway answers `503` Problem Details as on every ro
 
 - **After the commit.** The code that applies an event reports the kind of change inside its transaction, and the report counts only once that transaction has committed (Spring's after-commit hooks). A client that reloads on a signal must find the change in the read model.
 - **Nothing for duplicates.** An event skipped by the `processed_event` check sends no signal. An applied event sends one even when it moved no visible number: a signal means "may have changed".
-- **Coalescing.** A scheduled task runs every `STREAM_SIGNAL_INTERVAL` and sends one signal for each kind that was reported since its last run. The simulator's burst of one reading per room therefore gives one `occupancy-changed`, and catching up after downtime gives at most one signal per kind and interval.
+- **Coalescing.** A scheduled task runs every `STREAM_SIGNAL_INTERVAL` and sends one signal for each kind that was reported since its last run. The simulator's burst of one reading per room therefore gives one `occupancy-changed`, or two when analytics applies the burst across two runs (seen on a real stack: two signals 1 s apart per tick), and catching up after downtime gives at most one signal per kind and interval.
 - **Listeners never write to a connection.** A Kafka listener thread only marks a kind as changed; the scheduled task does the sending. A slow or broken client can therefore never delay or fail event processing. A connection that fails on sending is dropped.
 - **Connections live in memory.** Every service runs as one instance ([architecture](../architecture.md#cross-cutting-conventions)), so every open stream gets every signal and nothing is stored.
 - **Shutdown.** When analytics stops, it completes every open stream and stops sending. A client that connects while it is shutting down gets an empty, completed response instead of a new stream, so `docker compose stop analytics-service` never waits for an open connection.
@@ -126,9 +126,11 @@ Analytics:
 
 Gateway:
 
-- [ ] Signals arrive one by one through `http://localhost:8000`, not in a batch when the stream closes.
-- [ ] An idle stream stays open for at least 2 minutes through the gateway and Nginx, with a heartbeat every `STREAM_HEARTBEAT_INTERVAL`.
+- [x] Signals arrive one by one through `http://localhost:8000`, not in a batch when the stream closes.
+- [x] An idle stream stays open for at least 2 minutes through the gateway and Nginx, with a heartbeat every `STREAM_HEARTBEAT_INTERVAL`.
 - [x] With analytics stopped, `/api/analytics/stream` answers `503` Problem Details.
+
+The first two gateway criteria were verified on 2026-12-10 on a real stack (macOS + OrbStack, `main` at `007018a`) with `curl -N` on `/api/analytics/stream`, once on port 8000 (gateway) and once on port 8080 (Nginx → gateway). With the simulator running, `occupancy-changed` signals arrived as they were sent, about every 5 s for 30 s. With the simulator stopped, both streams stayed open for 150 s, getting only a heartbeat every 15 s, until curl's own time limit ended them. The logs are in the PR that ticked these boxes.
 
 Dashboard:
 
