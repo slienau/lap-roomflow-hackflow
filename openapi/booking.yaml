@@ -355,3 +355,12 @@ components:
       - roomId
       - start
       - title
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Keycloak access token; writes need it when AUTH_ENABLED=true
+security:
+- {}
+- bearer: []

@@ -369,3 +369,12 @@ components:
           format: double
           description: Total occupied hours measured in the window
           example: 11.25
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Keycloak access token; writes need it when AUTH_ENABLED=true
+security:
+- {}
+- bearer: []
