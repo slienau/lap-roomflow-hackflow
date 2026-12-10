@@ -72,6 +72,29 @@ class ChangeSignalStreamServiceTests {
                 new ChangeSignalPayload(Instant.parse("2026-12-09T10:15:02Z")));
     }
 
+    @Test
+    void subscribeAfterShutdownRegistersNoClientAndSendsNothing() {
+        ChangeSignalStreamService service = new ChangeSignalStreamService(FIXED_CLOCK);
+        RecordingSseEmitter earlyClient = new RecordingSseEmitter();
+        service.subscribe(earlyClient);
+        earlyClient.clearSent();
+        assertThat(service.activeClientCount()).isEqualTo(1);
+
+        service.shutdown();
+        assertThat(service.activeClientCount()).isZero();
+
+        RecordingSseEmitter lateClient = new RecordingSseEmitter();
+        service.subscribe(lateClient);
+        assertThat(service.activeClientCount()).isZero();
+        assertThat(lateClient.sentPayloads()).isEmpty();
+
+        service.onReadModelChanged(new ReadModelChangedEvent(ChangeKind.OCCUPANCY));
+        service.flushSignals();
+        service.sendHeartbeat();
+        assertThat(earlyClient.sentPayloads()).isEmpty();
+        assertThat(lateClient.sentPayloads()).isEmpty();
+    }
+
     private static final class RecordingSseEmitter extends SseEmitter {
 
         private final List<Object> sent = new ArrayList<>();
