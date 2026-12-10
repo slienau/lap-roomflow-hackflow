@@ -1,0 +1,108 @@
+package it.lap.roomflow.simulator.reading;
+
+import it.lap.roomflow.simulator.state.Booking;
+import it.lap.roomflow.simulator.state.BookingStatus;
+import it.lap.roomflow.simulator.state.Room;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
+
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import java.util.SplittableRandom;
+import java.util.UUID;
+import java.util.function.Function;
+
+/**
+ * The historical readings of the demo history (docs/services/simulator.md#stretch-demo-history): for every booking
+ * with {@code [history]} in its title that is {@code CHECKED_IN} and has ended, one reading per
+ * {@code SIMULATOR_INTERVAL} in {@code [start, end)}, with that past instant as timestamp and the people count of the
+ * attended rule. No-shows and other bookings get none: a real booking that has ended got live readings already.
+ *
+ * <p>The state is rebuilt on every start, so the readings are published again after a restart. Their
+ * {@code eventId} is a name-based UUID of (roomId, timestamp), so the consumers' {@code processed_event} tables drop
+ * the copies. At most {@link #MAX_READINGS} per run, so booking and analytics catch up quickly and demo step 4's
+ * check-in is not held up behind them; a booking that would exceed the cap gets none. Used only from the
+ * publishing thread.
+ */
+@Component
+class HistoryBackfill {
+
+    static final String MARK = "[history]";
+    static final int MAX_READINGS = 20_000;
+
+    private static final Logger log = LoggerFactory.getLogger(HistoryBackfill.class);
+
+    private final ReadingRules rules;
+    private final Duration interval;
+    private final Set<UUID> handled = new HashSet<>();
+    private int published;
+
+    HistoryBackfill(ReadingRules rules, @Value("${simulator.interval}") Duration interval) {
+        this.rules = rules;
+        this.interval = interval;
+    }
+
+    /**
+     * The readings of the {@code [history]} bookings that became due since the last call, oldest booking first.
+     * A booking whose room is not known yet stays due.
+     */
+    List<SensorReading> due(Collection<Booking> bookings, Function<UUID, Optional<Room>> rooms, Instant now) {
+        List<Booking> newlyDue = bookings.stream()
+                .filter(booking -> !handled.contains(booking.id()) && isHistory(booking)
+                        && booking.status() == BookingStatus.CHECKED_IN && !booking.end().isAfter(now))
+                .sorted(Comparator.comparing(Booking::start))
+                .toList();
+        List<SensorReading> readings = new ArrayList<>();
+        for (Booking booking : newlyDue) {
+            Optional<Room> room = rooms.apply(booking.roomId());
+            if (room.isEmpty() || room.get().deleted()) {
+                continue;
+            }
+            List<SensorReading> ofBooking = readingsOf(booking, room.get());
+            handled.add(booking.id());
+            if (published + ofBooking.size() > MAX_READINGS) {
+                log.warn("Demo history: no readings for booking {} in room {}, the cap of {} readings is reached",
+                        booking.id(), booking.roomId(), MAX_READINGS);
+                continue;
+            }
+            published += ofBooking.size();
+            readings.addAll(ofBooking);
+        }
+        if (!readings.isEmpty()) {
+            log.info("Demo history: publishing {} historical readings ({} in this run)", readings.size(), published);
+        }
+        return readings;
+    }
+
+    /** One reading per interval in {@code [start, end)}; the counts are the same in every run. */
+    List<SensorReading> readingsOf(Booking booking, Room room) {
+        SplittableRandom random = new SplittableRandom(
+                booking.id().getMostSignificantBits() ^ booking.id().getLeastSignificantBits());
+        List<SensorReading> readings = new ArrayList<>();
+        for (Instant at = booking.start(); at.isBefore(booking.end()); at = at.plus(interval)) {
+            int peopleCount = rules.peopleCount(room, List.of(booking), at, random);
+            readings.add(new SensorReading(eventId(room.id(), at), SensorEventType.SENSOR_READING, at, room.id(),
+                    peopleCount));
+        }
+        return readings;
+    }
+
+    static boolean isHistory(Booking booking) {
+        return booking.title().contains(MARK);
+    }
+
+    /** The same room and instant always give the same id, so a replay after a restart is a duplicate. */
+    static UUID eventId(UUID roomId, Instant at) {
+        return UUID.nameUUIDFromBytes(("roomflow-history|" + roomId + "|" + at).getBytes(StandardCharsets.UTF_8));
+    }
+}

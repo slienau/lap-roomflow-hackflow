@@ -2,6 +2,7 @@ package it.lap.roomflow.simulator.state;
 
 import org.springframework.stereotype.Service;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -62,6 +63,11 @@ public class SimulationState {
 
     public Optional<Booking> booking(UUID bookingId) {
         return Optional.ofNullable(bookings.get(bookingId));
+    }
+
+    /** Every booking in any status. */
+    public Collection<Booking> bookings() {
+        return List.copyOf(bookings.values());
     }
 
     public List<Booking> bookingsOf(UUID roomId) {
