@@ -7,6 +7,10 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+
 /**
  * Processes {@code bookings.events} idempotently and sends e-mail notifications inside one transaction
  * (docs/services/notification.md#rules).
@@ -16,17 +20,28 @@ public class BookingNotificationService {
 
     private static final Logger log = LoggerFactory.getLogger(BookingNotificationService.class);
 
+    /**
+     * Title marker of the seeded demo history (docs/services/booking.md#demo-history), at the end of the title:
+     * those bookings happened days ago, so nobody is told about them now. Only events that happened before today
+     * (UTC) count, as all seeded events did, so a live booking a user titled "... [history]" still gets its mails:
+     * its events carry the time they happened, also a no-show decided right at the booking's end.
+     */
+    static final String DEMO_HISTORY_MARK = "[history]";
+
     private final ProcessedEventRepository processedEventRepository;
     private final RoomRepository roomRepository;
     private final NotificationMailSender mailSender;
+    private final Clock clock;
 
     public BookingNotificationService(
             ProcessedEventRepository processedEventRepository,
             RoomRepository roomRepository,
-            NotificationMailSender mailSender) {
+            NotificationMailSender mailSender,
+            Clock clock) {
         this.processedEventRepository = processedEventRepository;
         this.roomRepository = roomRepository;
         this.mailSender = mailSender;
+        this.clock = clock;
     }
 
     @Transactional
@@ -37,6 +52,11 @@ public class BookingNotificationService {
             return;
         }
         BookingEvent.BookingPayload booking = event.booking();
+        if (booking.title().endsWith(" " + DEMO_HISTORY_MARK) && event.timestamp().isBefore(startOfToday())) {
+            log.info("Ignored {} for demo-history bookingId={} eventId={}",
+                    event.eventType(), booking.id(), event.eventId());
+            return;
+        }
         String roomLabel = roomRepository.findNameById(booking.roomId())
                 .orElse(booking.roomId().toString());
         switch (event.eventType()) {
@@ -64,5 +84,9 @@ public class BookingNotificationService {
                 log.info("Ignored {} for bookingId={} eventId={}",
                         event.eventType(), booking.id(), event.eventId());
         }
+    }
+
+    private Instant startOfToday() {
+        return clock.instant().truncatedTo(ChronoUnit.DAYS);
     }
 }

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Gives the dashboard a few minutes of real use before the demo, so the no-show rate, Booked vs Used
-# and Top Rooms are not empty on a fresh stack (docs/services/dashboard.md#demo-warm-up). It books five
+# Gives the dashboard a few minutes of real use today, on top of the seeded demo history
+# (docs/services/dashboard.md#demo-warm-up). It books five
 # [attend] bookings and one [no-show] booking in seed rooms, which the demo never deletes, the first ones
 # 30 s from now, and waits until all of them have ended as CHECKED_IN or NO_SHOW: about 6 minutes.
 #
@@ -120,6 +120,12 @@ busy=$(jqr --argjson rooms "$ROOM_IDS_JSON" '[.[] | .roomId as $r
   | max_by(.end) | .end // empty' <<< "$BODY")
 [ -z "$busy" ] || die "a room of the warm-up is booked until $(clock "$busy") UTC, probably by an earlier warm-up whose bookings fill the charts too. For more, run it again after that."
 
+# Bookings Over Time counts bookings by the day they were made: today's count before the warm-up, so the
+# wait for analytics below can tell the warm-up's own bookings from earlier ones.
+api GET "/api/analytics/bookings-per-day?days=1"
+[ "$STATUS" == 200 ] || die "GET /api/analytics/bookings-per-day answered $STATUS"
+CREATED_BEFORE=$(jqr '.[-1].count // 0' <<< "$BODY")
+
 IDS=()
 for i in "${!PLAN[@]}"; do
   create_booking "${ROOM_IDS[$i]}" "${TITLES[$i]}" "${FROMS[$i]}" "${TOS[$i]}" "${PEOPLE[$i]}"
@@ -166,23 +172,35 @@ for outcome in "${EXPECTED[@]}"; do
 done
 ok "all ${#IDS[@]} bookings have ended as planned: $attended CHECKED_IN, $((${#IDS[@]} - attended)) NO_SHOW"
 
-# Analytics builds its numbers from the same events, normally within a second or two.
+# Analytics builds its numbers from the same events, normally within a second or two. The seeded demo
+# history already gives the warm-up rooms booked hours and sets the no-show rate, so wait for the warm-up's
+# own events instead: today's count must include its bookings, and analytics must have consumed everything
+# on bookings.events, twice in a row (the status events leave booking's outbox within a second).
+analytics_booking_lag() {
+  MSYS_NO_PATHCONV=1 docker compose exec -T broker /opt/kafka/bin/kafka-consumer-groups.sh \
+    --bootstrap-server localhost:9092 --describe --group analytics-service 2> /dev/null \
+    | awk '$2 == "bookings.events" { lag += $6; seen = 1 } END { if (seen) print lag + 0 }'
+}
 deadline=$((SECONDS + 60))
+settled=0
 while true; do
-  rate="" missing=""
-  api GET /api/analytics/kpis
-  [ "$STATUS" != 200 ] || rate=$(jqr '.noShowRate7d // empty' <<< "$BODY")
-  api GET "/api/analytics/top-rooms?days=7&limit=100"
-  if [ "$STATUS" == 200 ]; then
-    # shellcheck disable=SC2016 # $all and $rooms are jq variables
-    missing=$(jqr --argjson rooms "$ROOM_IDS_JSON" \
-      '. as $all | [$rooms[] | . as $r | select(any($all[]; .roomId == $r and .bookedHours > 0) | not)] | length' <<< "$BODY")
+  created=""
+  api GET "/api/analytics/bookings-per-day?days=1"
+  [ "$STATUS" != 200 ] || created=$(jqr '.[-1].count // 0' <<< "$BODY")
+  if [ -n "$created" ] && [ "$created" -ge $((CREATED_BEFORE + ${#IDS[@]})) ] \
+    && [ "$(analytics_booking_lag)" == 0 ]; then
+    settled=$((settled + 1))
+    [ "$settled" -lt 2 ] || break
+  else
+    settled=0
   fi
-  [ -n "$rate" ] && [ "$missing" == 0 ] && break
   [ "$SECONDS" -lt "$deadline" ] \
     || die "analytics does not show the warm-up after 60 s: check 'docker compose logs analytics-service'"
   sleep 2
 done
+api GET /api/analytics/kpis
+[ "$STATUS" == 200 ] || die "GET /api/analytics/kpis answered $STATUS"
+rate=$(jqr '.noShowRate7d // 0' <<< "$BODY")
 # shellcheck disable=SC2016 # $r is a jq variable
 ok "No-Show Rate (7 days): $(jqr -n --argjson r "$rate" '$r * 100 | round') %"
 api GET "/api/analytics/top-rooms?days=7&limit=5"

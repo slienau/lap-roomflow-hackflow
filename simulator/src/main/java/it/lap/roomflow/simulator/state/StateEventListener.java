@@ -8,6 +8,8 @@ import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.time.Instant;
+
 /**
  * Consumes rooms and bookings into {@link SimulationState}. Where it starts reading is decided by
  * {@link StartupReplay}, which seeks to the beginning once per partition after every start (ADR 0006).
@@ -37,7 +39,8 @@ class StateEventListener {
         }
         switch (record.topic()) {
             case ROOMS_TOPIC -> state.apply(jsonMapper.readValue(record.value(), RoomEvent.class));
-            case BOOKINGS_TOPIC -> state.apply(jsonMapper.readValue(record.value(), BookingEvent.class));
+            case BOOKINGS_TOPIC -> state.apply(jsonMapper.readValue(record.value(), BookingEvent.class),
+                    Instant.ofEpochMilli(record.timestamp()));
             default -> log.warn("Ignoring record from unexpected topic {}", record.topic());
         }
         // Only after success; a dead-lettered record is counted by the recoverer (KafkaErrorHandlingConfig),

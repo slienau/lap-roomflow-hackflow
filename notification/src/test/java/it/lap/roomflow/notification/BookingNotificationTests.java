@@ -16,6 +16,8 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -201,6 +203,57 @@ class BookingNotificationTests {
                 .contains("Cryptography Seminar")
                 .contains("2026-12-09 11:00 CET")
                 .contains("2026-12-09 12:30 CET");
+    }
+
+    @Test
+    void sendsNoMailForDemoHistoryBookingsButStillRecordsTheirEvents() throws Exception {
+        UUID roomId = UUID.randomUUID();
+        UUID historyBookingId = UUID.randomUUID();
+        UUID createdEventId = UUID.randomUUID();
+        UUID noShowEventId = UUID.randomUUID();
+        UUID liveEventId = UUID.randomUUID();
+
+        kafkaTemplate.send("bookings.events", roomId.toString(),
+                bookingEventJson(createdEventId, "BOOKING_CREATED", historyBookingId, roomId,
+                        "ada.lovelace@campus.example", "Study Group [history]", "CONFIRMED", null)).get();
+        kafkaTemplate.send("bookings.events", roomId.toString(),
+                bookingEventJson(noShowEventId, "BOOKING_NO_SHOW", historyBookingId, roomId,
+                        "ada.lovelace@campus.example", "Study Group [history]", "NO_SHOW", null)).get();
+        // A live booking after them in the same partition: once its mail is there, the two before were handled.
+        kafkaTemplate.send("bookings.events", roomId.toString(),
+                bookingEventJson(liveEventId, "BOOKING_CREATED", UUID.randomUUID(), roomId,
+                        "ada.lovelace@campus.example", "Study Group", "CONFIRMED", null)).get();
+
+        await().atMost(TIMEOUT)
+                .untilAsserted(() -> assertThat(fetchMessages()).hasSize(1));
+        assertThat(fetchMessages().getFirst().subject()).isEqualTo("Booking confirmed: Study Group");
+        assertThat(countById("processed_event", "event_id", createdEventId)).isEqualTo(1);
+        assertThat(countById("processed_event", "event_id", noShowEventId)).isEqualTo(1);
+    }
+
+    @Test
+    void stillMailsALiveBookingWhoseTitleEndsWithTheHistoryMark() throws Exception {
+        UUID roomId = UUID.randomUUID();
+        // Events that happen now: a booking a user made today, and the no-show of a short one decided right at its
+        // end, so the booking has already ended when the event arrives. Neither is part of the seeded history.
+        Instant now = Instant.now().truncatedTo(ChronoUnit.SECONDS);
+        String created = bookingEventJson(UUID.randomUUID(), "BOOKING_CREATED", UUID.randomUUID(), roomId,
+                "ada.lovelace@campus.example", "Retro [history]", "CONFIRMED", null)
+                .replace("2026-12-09T08:15:00Z", now.toString());
+        String noShow = bookingEventJson(UUID.randomUUID(), "BOOKING_NO_SHOW", UUID.randomUUID(), roomId,
+                "ada.lovelace@campus.example", "Quick sync [history]", "NO_SHOW", null)
+                .replace("2026-12-09T08:15:00Z", now.minus(Duration.ofMinutes(40)).toString())
+                .replace("2026-12-09T10:00:00Z", now.minus(Duration.ofMinutes(10)).toString())
+                .replace("2026-12-09T11:30:00Z", now.minus(Duration.ofMinutes(1)).toString())
+                .replaceFirst(now.minus(Duration.ofMinutes(40)).toString(), now.toString());
+
+        kafkaTemplate.send("bookings.events", roomId.toString(), created).get();
+        kafkaTemplate.send("bookings.events", roomId.toString(), noShow).get();
+
+        await().atMost(TIMEOUT)
+                .untilAsserted(() -> assertThat(fetchMessages()).hasSize(2));
+        assertThat(fetchMessages()).extracting(MailhogMessage::subject).containsExactlyInAnyOrder(
+                "Booking confirmed: Retro [history]", "No-show warning: Quick sync [history]");
     }
 
     @Test

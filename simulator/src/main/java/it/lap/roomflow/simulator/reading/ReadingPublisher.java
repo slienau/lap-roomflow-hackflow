@@ -27,17 +27,19 @@ class ReadingPublisher {
     private final SimulationState state;
     private final StartupCatchUp catchUp;
     private final ReadingRules rules;
+    private final HistoryBackfill history;
     private final KafkaTemplate<String, String> kafkaTemplate;
     private final JsonMapper jsonMapper;
     private final Clock clock;
     private final RandomGenerator random = new SplittableRandom();
     private boolean started;
 
-    ReadingPublisher(SimulationState state, StartupCatchUp catchUp, ReadingRules rules,
+    ReadingPublisher(SimulationState state, StartupCatchUp catchUp, ReadingRules rules, HistoryBackfill history,
                      KafkaTemplate<String, String> kafkaTemplate, JsonMapper jsonMapper, Clock clock) {
         this.state = state;
         this.catchUp = catchUp;
         this.rules = rules;
+        this.history = history;
         this.kafkaTemplate = kafkaTemplate;
         this.jsonMapper = jsonMapper;
         this.clock = clock;
@@ -51,6 +53,11 @@ class ReadingPublisher {
             return;
         }
         Instant now = clock.instant();
+        // Past readings of the demo history. Consumers keep each room's newest reading by its timestamp (booking:
+        // GREATEST, analytics: measured_at), so these never replace a live one.
+        for (SensorReading reading : history.due(state.bookings(), state::room, state::isSeededHistory, now)) {
+            publish(reading);
+        }
         List<Room> rooms = state.activeRooms();
         for (Room room : rooms) {
             try {
