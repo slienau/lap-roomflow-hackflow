@@ -4,7 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -25,9 +27,15 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.context.WebApplicationContext;
 
-@Import({ TestcontainersConfiguration.class, AnalyticsEndpointsTests.FixedClockConfig.class })
+@Import({
+        TestcontainersConfiguration.class,
+        AnalyticsEndpointsTests.FixedClockConfig.class,
+        AnalyticsEndpointsTests.FailingController.class
+})
 @SpringBootTest(properties = {
         "roomflow.analytics.campus-timezone=Europe/Berlin",
         "roomflow.analytics.simulator-interval=PT5S"
@@ -43,6 +51,16 @@ class AnalyticsEndpointsTests {
         @Primary
         Clock fixedClock() {
             return Clock.fixed(FIXED_NOW, ZoneOffset.UTC);
+        }
+    }
+
+    /** Stands in for a bug: no real endpoint fails on demand. */
+    @RestController
+    static class FailingController {
+
+        @GetMapping("/test/failure")
+        String fail() {
+            throw new IllegalStateException("internal detail that must not reach the client");
         }
     }
 
@@ -206,6 +224,46 @@ class AnalyticsEndpointsTests {
                 .andExpect(jsonPath("$.status").value(400))
                 .andExpect(jsonPath("$.instance").value("/analytics/occupancy"))
                 .andExpect(jsonPath("$.errors[0].field").value("buildingId"));
+    }
+
+    @Test
+    void unknownPathReturnsProblemDetail404() throws Exception {
+        mockMvc.perform(get("/analytics/unknown"))
+                .andExpect(status().isNotFound())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.status").value(404))
+                .andExpect(jsonPath("$.title").value("Not Found"))
+                .andExpect(jsonPath("$.detail").isNotEmpty())
+                .andExpect(jsonPath("$.instance").value("/analytics/unknown"));
+    }
+
+    @Test
+    void wrongMethodReturnsProblemDetail405() throws Exception {
+        mockMvc.perform(post("/analytics/kpis"))
+                .andExpect(status().isMethodNotAllowed())
+                .andExpect(header().string("Allow", "GET"))
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.status").value(405))
+                .andExpect(jsonPath("$.title").value("Method Not Allowed"))
+                .andExpect(jsonPath("$.detail").isNotEmpty())
+                .andExpect(jsonPath("$.instance").value("/analytics/kpis"));
+
+        mockMvc.perform(post("/analytics/stream"))
+                .andExpect(status().isMethodNotAllowed())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.status").value(405))
+                .andExpect(jsonPath("$.instance").value("/analytics/stream"));
+    }
+
+    @Test
+    void unexpectedErrorReturnsProblemDetail500WithoutInternals() throws Exception {
+        mockMvc.perform(get("/test/failure"))
+                .andExpect(status().isInternalServerError())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.status").value(500))
+                .andExpect(jsonPath("$.title").value("Internal Server Error"))
+                .andExpect(jsonPath("$.detail").value("Unexpected error"))
+                .andExpect(jsonPath("$.instance").value("/test/failure"));
     }
 
     @Test
