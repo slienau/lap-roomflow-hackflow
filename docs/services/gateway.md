@@ -15,6 +15,7 @@ The single synchronous entry point required by the spec: it routes `/api/*` from
 - A target service that cannot be reached (down or restarting) gives `503` Problem Details, not `500` ([api.md](../api.md#status-codes)).
 - Checks Keycloak tokens when `AUTH_ENABLED=true` (the default): reads are public, writes need a realm role. Rules, configuration and error responses: [keycloak.md](./keycloak.md#how-the-gateway-checks-tokens).
 - The [live updates extension](./live-updates.md#gateway-passing-the-stream-through) sends a Server-Sent Events stream through the analytics route. It needs no route of its own, but the response must reach the client unbuffered.
+- Serves Swagger UI at `/swagger-ui.html` (springdoc `springdoc-openapi-starter-webmvc-ui`, configured under `springdoc.swagger-ui.urls`) for the three specs at `/api/docs/{service}`. `OpenApiSpecFilter` sets each spec's server to `/api` and adds an optional bearer scheme for *Authorize* ([api.md](../api.md#openapi)). The gateway's own `/v3/api-docs` stays on, because springdoc's UI needs it, but lists no paths.
 - Built as part of the [walking skeleton](./infrastructure.md#walking-skeleton).
 
 ## Acceptance criteria

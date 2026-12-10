@@ -61,6 +61,7 @@ Implement this once per service in a `@RestControllerAdvice`; the project skill 
 
 ## OpenAPI
 
-- Each service generates its spec with springdoc-openapi at `/v3/api-docs` and Swagger UI at `/swagger-ui.html`.
+- Each service generates its spec with springdoc-openapi at `/v3/api-docs`; the gateway serves it at `/api/docs/{service}` (catalog, booking, analytics).
+- Swagger UI runs once, at the gateway: `http://localhost:8000/swagger-ui.html`, with the three specs selectable and no token needed to open it. In the specs it serves, the gateway sets the server to `/api` (the services would name their internal address) and adds an optional bearer scheme, so *Authorize* takes a Keycloak token for writes when `AUTH_ENABLED=true`.
 - Every endpoint has a summary, documented query parameters, and documented `400`/`404`/`409` responses with the Problem Details schema.
 - For the hand-in, the specs are exported to `openapi/<service>.yaml` in the repo ([infrastructure](./services/infrastructure.md)).

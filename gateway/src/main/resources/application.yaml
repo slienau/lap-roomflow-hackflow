@@ -70,3 +70,16 @@ roomflow:
   auth:
     # false turns every token check off (ADR 0007).
     enabled: ${AUTH_ENABLED:true}
+
+# Swagger UI for the three service specs (docs/api.md#openapi): http://localhost:8000/swagger-ui.html.
+# The gateway has no API of its own, so it publishes no spec; the UI loads the specs the routes above serve.
+springdoc:
+  swagger-ui:
+    urls:
+      - name: catalog
+        url: /api/docs/catalog
+      - name: booking
+        url: /api/docs/booking
+      - name: analytics
+        url: /api/docs/analytics
+    urls-primary-name: catalog

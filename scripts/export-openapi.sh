@@ -64,7 +64,8 @@ for service in "${SERVICES[@]}"; do
     failed=1
     continue
   fi
-  # springdoc fills in the service's internal address; clients reach the paths through the gateway.
+  # The gateway serves the spec with the relative server /api and an optional bearer scheme (OpenApiSpecFilter,
+  # docs/api.md#openapi); the hand-in files name the absolute gateway address instead.
   if ! jq --arg url "$PUBLIC_SERVER" '.servers = [{url: $url, description: "RoomFlow gateway"}]' "$tmp/$service.json" \
       | to_yaml > "$tmp/$service.yaml"; then
     echo "FAIL  $service: could not convert the spec to YAML"

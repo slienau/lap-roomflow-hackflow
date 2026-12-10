@@ -613,3 +613,12 @@ components:
         address:
           type: string
           example: Via Roma 1, 39100 Bolzano
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Keycloak access token; writes need it when AUTH_ENABLED=true
+security:
+- {}
+- bearer: []
