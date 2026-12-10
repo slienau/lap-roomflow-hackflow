@@ -61,6 +61,21 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ProblemDetail'
+  /analytics/stream:
+    get:
+      tags:
+      - Analytics
+      summary: Stream live change signals
+      description: 'Server-Sent Events stream of coalesced change signals: rooms-changed, bookings-changed, and occupancy-changed.
+        Carries no domain data; clients reload affected widgets over REST.'
+      operationId: stream
+      responses:
+        '200':
+          description: SSE stream opened
+          content:
+            text/event-stream:
+              schema:
+                type: string
   /analytics/occupancy:
     get:
       tags:
