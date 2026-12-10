@@ -59,14 +59,14 @@ async function start(): Promise<void> {
   })
   const catalog = roomsCatalog(() => {
     bookings.rerender()
-    occupancy.rerender()
+    redrawOccupancy()
   })
   const bookings = recentBookings({
     timeZone: campusTimezone,
     getBookingStatus: filter.getBookingStatus,
     hasRoomsLoaded: catalog.hasLoaded,
     getRoom: catalog.getRoom,
-    onChange: () => occupancy.rerender(),
+    onChange: () => redrawOccupancy(),
   })
   const palette = readPalette()
   applyChartDefaults(palette)

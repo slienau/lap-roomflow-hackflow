@@ -29,6 +29,7 @@ public class ChangeSignalStreamService {
     private final Clock clock;
     private final Set<ChangeKind> pendingKinds = ConcurrentHashMap.newKeySet();
     private final Set<SseEmitter> emitters = ConcurrentHashMap.newKeySet();
+    private volatile boolean closing;
 
     public ChangeSignalStreamService(Clock clock) {
         this.clock = clock;
@@ -51,10 +52,20 @@ public class ChangeSignalStreamService {
         });
         emitter.onError(ex -> emitters.remove(emitter));
 
+        if (closing) {
+            // Shutting down: answer at once instead of opening a stream that would hold up graceful shutdown.
+            completeQuietly(emitter);
+            return emitter;
+        }
         synchronized (emitter) {
             try {
                 emitter.send(SseEmitter.event().comment("connected"));
                 emitters.add(emitter);
+                if (closing) {
+                    // shutdown() started while this client connected and may have missed it.
+                    emitters.remove(emitter);
+                    completeQuietly(emitter);
+                }
             } catch (Exception ex) {
                 log.debug("Failed to initialize SSE client", ex);
                 completeQuietly(emitter);
@@ -90,9 +101,12 @@ public class ChangeSignalStreamService {
     @EventListener(ContextClosedEvent.class)
     @PreDestroy
     void shutdown() {
+        closing = true;
         for (SseEmitter emitter : emitters) {
-            emitters.remove(emitter);
-            completeQuietly(emitter);
+            synchronized (emitter) {
+                emitters.remove(emitter);
+                completeQuietly(emitter);
+            }
         }
     }
 
@@ -101,8 +115,15 @@ public class ChangeSignalStreamService {
     }
 
     private void broadcast(Supplier<SseEmitter.SseEventBuilder> eventSupplier) {
+        if (closing) {
+            return;
+        }
         for (SseEmitter emitter : emitters) {
             synchronized (emitter) {
+                if (closing) {
+                    // shutdown() completes this emitter; never write to it after that.
+                    return;
+                }
                 try {
                     emitter.send(eventSupplier.get());
                 } catch (Exception ex) {

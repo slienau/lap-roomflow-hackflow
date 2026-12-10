@@ -103,16 +103,21 @@ demo/demo.sh                              # steps 1-6, pausing for Enter between
 
 With `AUTH_ENABLED=true` (the default) the script sends a Keycloak token of `demo-admin` with every write, so step 1 needs a healthy `keycloak` container. If Keycloak does not start, switch the checks off with `AUTH_ENABLED=false docker compose up -d --wait gateway` and run the script again: it then sends no tokens.
 
-Each step checks its own result and the script stops at the first one that is not green. Lines starting with `LOOK` say what to show on the dashboard. `demo/demo.sh --no-pause` runs straight through (about 2 minutes), and every run creates its own building, so it can be repeated without a clean start.
+Each step checks its own result and the script stops at the first one that is not green. Lines starting with `LOOK` say what to show on the dashboard or in MailHog. The e-mails of the notification extension are checked too, but a missing one only prints `WARN`: it never stops the required steps. `demo/demo.sh --no-pause` runs straight through (about 2 minutes), and every run creates its own building, so it can be repeated without a clean start.
 
 | Step | What the script does | Where to look |
 |---|---|---|
 | 1 | Checks that the gateway answers, every service is healthy and booking-service runs with a short check-in window. Finds out whether the gateway checks tokens and, if so, fetches a token of `demo-admin` from Keycloak | Dashboard, `docker compose ps` |
-| 2 | Creates building `Demo Hall <n>` (run *n* on this stack) and room `D<n>-101`, then a booking for it. It retries `400 UNKNOWN_ROOM` for up to 5 s (see eventual consistency below) | Building filter, live occupancy |
-| 3 | Books `D<n>-101`, then an overlapping slot: rejected with `409 BOOKING_OVERLAP` | Problem Details body printed by the script |
-| 4 | Books `[attend]` in `D<n>-101` and `[no-show]` in a second room `D<n>-102`, both starting 30 s later, and waits: the first turns `CHECKED_IN`, the second `NO_SHOW` | Live occupancy, KPIs (rooms occupied, no-show rate) |
+| 2 | Creates building `Demo Hall <n>` (run *n* on this stack) and room `D<n>-101`, then a booking for it. It retries `400 UNKNOWN_ROOM` for up to 5 s (see eventual consistency below) | Building filter, live occupancy, MailHog ("Booking confirmed") |
+| 3 | Books `D<n>-101`, then an overlapping slot: rejected with `409 BOOKING_OVERLAP`. Then the other business rules: 31 attendees for the room of 30 get `409 CAPACITY_EXCEEDED`, and a booking with `end` before `start` and an invalid `organizer` gets `400` listing both fields in `errors` | Problem Details bodies printed by the script |
+| 4 | Books `[attend]` in `D<n>-101` and `[no-show]` in a second room `D<n>-102`, both starting 30 s later, and waits: the first turns `CHECKED_IN`, the second `NO_SHOW` | Live occupancy, KPIs (rooms occupied, no-show rate), MailHog ("No-show warning") |
 | 5 | `docker compose stop analytics-service`, three more bookings, `docker compose start analytics-service`; passes when analytics counts exactly the bookings the script created | Banner while analytics is down, bookings over time |
 | 6 | Deletes `D<n>-101`: its two future bookings turn `CANCELLED`, the checked-in `[attend]` booking keeps its status | Script output, dashboard |
+
+**Presenter notes:** two places where the demo departs from the assignment on purpose. Be ready to explain them.
+
+- `CHECKIN_WINDOW=PT1M` shortens the assignment's 15-minute check-in rule to one minute, so step 4 fits in the demo. The window is configurable, and without the variable it stays `PT15M` (`docker-compose.yml`, `.env.example`).
+- Live Occupancy draws a bar only for rooms in use. Empty rooms are compact rows below them that still show `0 / capacity`. The assignment suggests a bar for every room, but with many empty rooms the few bars that matter got lost ([layout decisions](docs/design/README.md#layout-decisions)).
 
 **Charts on demo day:** there is no seeded history ([decision](docs/services/simulator.md#stretch-demo-history)), so a fresh stack starts with an empty no-show rate and empty 7-day charts, and step 6 deletes the room of the demo's only checked-in booking, which would leave the no-show rate at 100 %. [`demo/warmup.sh`](demo/warmup.sh) gives the dashboard a few minutes of real use first: run after the last `docker compose down -v` and before the demo, it books five `[attend]` bookings and one `[no-show]` booking in seed rooms, which the demo never deletes, and waits until all of them have ended (`--minutes N` makes the longest one last N minutes instead of 5). It books through the gateway with the demo's own helpers ([`demo/lib.sh`](demo/lib.sh)), so every number on the dashboard still comes from the simulator, Booking and Analytics. Bookings over time shows only today, because it counts bookings by the day they were created ([details](docs/services/dashboard.md#demo-warm-up)).
 
@@ -136,7 +141,7 @@ Where the assignment leaves room, the team decided as follows. The binding versi
 ## Verifying it
 
 - CI runs `./mvnw verify` for every service (unit tests and Testcontainers integration tests against real PostgreSQL and Kafka), the dashboard build, `docker compose config`, and checks for event contracts and hard-coded configuration.
-- `CHECKIN_WINDOW=PT1M scripts/restart-test.sh --strict --fresh-images` builds every image without cache, starts the stack from scratch twice, then restarts every container in turn while producing events. It checks that nothing is lost: all consumer groups are back at lag 0, there are no new dead letters, and an attended booking whose check-in window ends while booking-service is down still ends `CHECKED_IN` ([infrastructure.md](docs/services/infrastructure.md#restart-tests)). It ran green at M2.
+- `CHECKIN_WINDOW=PT1M scripts/restart-test.sh --strict --fresh-images` builds every image without cache, starts the stack from scratch twice, then restarts every container in turn while producing events. It checks that nothing is lost: all consumer groups are back at lag 0, there are no new dead letters, and an attended booking whose check-in window ends while booking-service is down still ends `CHECKED_IN` ([infrastructure.md](docs/services/infrastructure.md#restart-tests)). It ran green at M2 and again before the hand-in (2026-12-10, `main` at acb9d24: 114 passed, 0 failed, 0 skipped).
 - `demo/demo.sh --no-pause` is the end-to-end check of the six demo steps.
 
 ## Documentation
