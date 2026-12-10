@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RoomFlow repo overview</title>
+<meta name="claude:search" content="A high-level communication map of the RoomFlow room-booking system: who talks to whom and how. A zoned diagram shows people, the front door (dashboard and gateway), the services with their own databases, the Kafka event bus with three colour-coded topics, and background workers, plus a short summary of the three ways the parts communicate. Similar to an architecture or system context diagram.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: plain, calm, high level; no ports or internals.
+   IDEA: a control-room wiring panel read left to right, in zones.
+   PICTURE: zoned SVG map; topics colour-coded, live stream in alarm red.
+   COLOUR and TYPE: steel panel, black ink, white cards, red for live; Inter Tight + Inter.
+   LAYOUT: title, map with legend, three ways they talk, who sends and reads. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#16191c);--ink:light-dark(#0d0f11,#eef1f3);--panel:light-dark(#d5dbe0,#22272c);--zone:light-dark(#e6eaed,#1c2125);--card:light-dark(#ffffff,#2a3035);--mute:light-dark(#4a535b,#a7b0b8);--line:light-dark(#b9c1c8,#39414a);--red:#e03131;--t1:#1c7ed6;--t2:#e8590c;--t3:#0b8a6a;--z1:light-dark(#f1f3f5,#23272b);--z2:light-dark(#fff4e0,#2e2618);--z3:light-dark(#e7f1fd,#18242f);--z4:light-dark(#eceff3,#1b1f24);--z5:light-dark(#e6f6ee,#172a22);--zb:light-dark(#c9d0d6,#3a424a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;font-weight:600;line-height:1.1;text-wrap:balance;margin:0}
+h1{font-size:clamp(32px,4.4vw,46px)}h2{font-size:24px;margin:0 0 16px}h3{font-size:18px;margin:10px 0 6px}
+p{max-width:70ch;margin:0}.lede{font-size:17px;color:var(--mute);margin-top:12px}
+.panel{background:var(--panel)}
+figure{margin:0}figure svg{display:block;width:100%;height:auto;color:var(--ink)}
+.wide{max-width:1680px}.big{overflow-x:auto;-webkit-overflow-scrolling:touch}.big svg{min-width:1320px}.hint{display:none;font-size:14px;color:var(--mute);margin:8px auto 0;text-align:center}@media(max-width:1380px){.hint{display:block}}.flows{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:18px}
+.flow{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 22px 18px}
+.flow h3{margin:0;font-size:19px}
+.who{display:inline-block;margin:6px 0 14px;font-size:13px;color:var(--mute)}
+.flow ol{list-style:none;margin:0;padding:0;counter-reset:st}
+.flow li{position:relative;padding:0 0 14px 36px;font-size:15px;line-height:1.5}
+.flow li:last-child{padding-bottom:0}
+.flow li::before{counter-increment:st;content:counter(st);position:absolute;left:0;top:0;width:24px;height:24px;border-radius:50%;background:var(--ink);color:var(--bg);font:600 12px/24px Inter,sans-serif;text-align:center}
+.flow li:not(:last-child)::after{content:"";position:absolute;left:11.5px;top:28px;bottom:4px;width:1px;background:var(--line)}
+.flow li b{font-weight:600}
+.ev{display:inline-block;padding:0 8px;border-radius:6px;color:#fff;font:600 12px/20px ui-monospace,Menlo,Consolas,monospace;white-space:nowrap;vertical-align:1px}
+.e1{background:var(--t1)}.e2{background:var(--t2)}.e3{background:var(--t3)}
+.legend{display:flex;flex-wrap:wrap;gap:10px 26px;margin-top:16px;font-size:15px;align-items:center;justify-content:center}
+.legend span{display:inline-flex;align-items:center;gap:8px}
+.sw{width:30px;height:0;border-top:2.5px solid currentColor;display:inline-block}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:20px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 22px}
+.num{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--ink);color:var(--bg);font:600 14px Inter,sans-serif}
+.card.live .num{background:var(--red);color:#fff}
+.pill{display:inline-block;padding:2px 10px;border-radius:99px;color:#fff;font-size:13px;font-weight:600;margin:2px 4px 2px 0;white-space:nowrap}
+.p1{background:var(--t1)}.p2{background:var(--t2)}.p3{background:var(--t3)}
+table{border-collapse:collapse;width:100%;font-size:15px}th,td{text-align:left;padding:10px 12px 10px 0;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:13px;color:var(--mute);font-weight:600}
+code{font:14px ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere}small{color:var(--mute);font-size:13px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:6em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:5.5em;margin-inline-start:-6em;color:var(--mute)}.stack td:empty{display:none}}
+
+.map-heading{margin:0 0 16px}.big{border-radius:10px}.big:focus-visible{outline:2px solid var(--t1);outline-offset:3px}.legend{gap:10px 24px;font-size:14px}.legend span{white-space:normal}.grid{align-items:stretch}.flow{min-width:0}.ev{white-space:normal;overflow-wrap:anywhere}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head><body>
+
+<header class="band"><div class="wrap">
+<h1>How RoomFlow’s parts talk to each other</h1>
+<p class="lede">People come in through one front door, the gateway on port 8000. Behind it, the services never call each other: they only send and read events on Kafka. One live stream flows back to the dashboard so it refreshes on its own.</p>
+</div></header>
+
+<section class="band" style="padding:0 max(2vw,12px) 32px"><div class="wrap wide">
+<h2 class="map-heading">System communication map</h2>
+<figure class="big" tabindex="0" aria-label="Scrollable architecture diagram">
+<svg viewBox="0 0 1492 784" role="img" aria-label="Communication map: people use the dashboard and gateway; the gateway forwards REST requests to catalog-service (buildings and rooms), booking-service and analytics-service, each with its own database; services exchange events only through three Kafka topics with the sensor simulator and notification service; analytics streams live signals back to the dashboard." font-family="Inter,system-ui,sans-serif"><defs>
+<marker id="k" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
+<marker id="r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#e03131"/></marker>
+<marker id="m1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#1c7ed6"/></marker>
+<marker id="m2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#e8590c"/></marker>
+<marker id="m3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#0b8a6a"/></marker>
+</defs>
+<rect x="6" y="6" width="150" height="772" rx="10" fill="var(--z1)" stroke="var(--zb)"/>
+<text x="81.0" y="34" font-size="14" fill="currentColor" text-anchor="middle" font-weight="600" opacity=".8">People</text>
+<g transform="translate(34 0)">
+<rect x="166" y="6" width="238" height="772" rx="10" fill="var(--z2)" stroke="var(--zb)"/>
+<text x="285.0" y="34" font-size="14" fill="currentColor" text-anchor="middle" font-weight="600" opacity=".8">Front door</text>
+</g>
+<g transform="translate(86 0)">
+<rect x="414" y="6" width="294" height="772" rx="10" fill="var(--z3)" stroke="var(--zb)"/>
+<text x="561.0" y="34" font-size="14" fill="currentColor" text-anchor="middle" font-weight="600" opacity=".8">Services (own data)</text>
+</g>
+<g transform="translate(140 0)">
+<rect x="718" y="6" width="244" height="772" rx="10" fill="var(--z4)" stroke="var(--zb)"/>
+<text x="840.0" y="34" font-size="14" fill="currentColor" text-anchor="middle" font-weight="600" opacity=".8">Event bus</text>
+</g>
+<g transform="translate(194 0)">
+<rect x="972" y="6" width="320" height="772" rx="10" fill="var(--z5)" stroke="var(--zb)"/>
+<text x="1132.0" y="34" font-size="14" fill="currentColor" text-anchor="middle" font-weight="600" opacity=".8">Background workers</text>
+</g>
+<g transform="translate(140 0)">
+<rect x="740" y="54" width="200" height="716" rx="10" fill="#1f2933" stroke="#52606d"/>
+<text x="840" y="80" font-size="18" fill="#fff" text-anchor="middle" font-weight="600">Kafka</text>
+<text x="840" y="98" font-size="11.5" fill="#fff" text-anchor="middle" opacity=".75">key = roomId · 3 partitions</text>
+<text x="840" y="756" font-size="11.5" fill="#fff" text-anchor="middle" opacity=".75">each topic also has a .DLT</text>
+<rect x="752" y="160" width="176" height="100" rx="7" fill="#1c7ed6"/>
+<text x="840" y="184" font-size="14.5" fill="#fff" text-anchor="middle" font-weight="600">catalog.rooms</text>
+<text x="840" y="202" font-size="12" fill="#fff" text-anchor="middle">room changes</text>
+<text x="840" y="222" font-size="9.8" fill="#fff" text-anchor="middle" opacity=".95">ROOM_* events:</text>
+<text x="840" y="234" font-size="9.8" fill="#fff" text-anchor="middle" opacity=".95">CREATED · UPDATED · DELETED</text>
+<rect x="752" y="360" width="176" height="100" rx="7" fill="#e8590c"/>
+<text x="840" y="384" font-size="14.5" fill="#fff" text-anchor="middle" font-weight="600">bookings.events</text>
+<text x="840" y="402" font-size="12" fill="#fff" text-anchor="middle">booking changes</text>
+<text x="840" y="422" font-size="9.8" fill="#fff" text-anchor="middle" opacity=".95">BOOKING_* events:</text>
+<text x="840" y="434" font-size="9.8" fill="#fff" text-anchor="middle" opacity=".95">CREATED · UPDATED · CANCELLED</text>
+<text x="840" y="446" font-size="9.8" fill="#fff" text-anchor="middle" opacity=".95">CHECKED_IN · NO_SHOW</text>
+<rect x="752" y="590" width="176" height="100" rx="7" fill="#0b8a6a"/>
+<text x="840" y="614" font-size="14.5" fill="#fff" text-anchor="middle" font-weight="600">sensors.occupancy</text>
+<text x="840" y="632" font-size="12" fill="#fff" text-anchor="middle">people counts</text>
+<text x="840" y="652" font-size="9.8" fill="#fff" text-anchor="middle" opacity=".95">SENSOR_READING</text>
+</g>
+<path d="M60 318V122H224" fill="none" stroke="currentColor" stroke-width="1.9" marker-end="url(#k)"/>
+<path d="M145 368H224" fill="none" stroke="currentColor" stroke-width="1.9" marker-end="url(#k)"/>
+<path d="M60 418V648H224" fill="none" stroke="currentColor" stroke-width="1.9" marker-end="url(#k)"/>
+<path d="M274 174V316" fill="none" stroke="currentColor" stroke-width="1.9" marker-end="url(#k)"/>
+<path d="M319 420V596" fill="none" stroke="currentColor" stroke-width="1.9" marker-end="url(#k)"/>
+<path d="M414 370H516" fill="none" stroke="currentColor" stroke-width="1.9" marker-end="url(#k)"/>
+<path d="M454 370V122H516" fill="none" stroke="currentColor" stroke-width="1.9" marker-end="url(#k)"/>
+<path d="M454 370V648H516" fill="none" stroke="currentColor" stroke-width="1.9" marker-end="url(#k)"/>
+<path d="M1324 220V290" fill="none" stroke="currentColor" stroke-width="1.9" marker-end="url(#k)"/>
+<path d="M516 720H480V400H462Q454 388 446 400H414" fill="none" stroke="#e03131" stroke-width="2.3" marker-end="url(#r)" stroke-dasharray="7 4"/>
+<path d="M374 316V174" fill="none" stroke="#e03131" stroke-width="2.3" marker-end="url(#r)" stroke-dasharray="7 4"/>
+<path d="M224 150H100V318" fill="none" stroke="#e03131" stroke-width="2.3" marker-end="url(#r)" stroke-dasharray="7 4"/>
+<path d="M776 216H892" fill="none" stroke="#1c7ed6" stroke-width="2.6" marker-end="url(#m1)"/>
+<path d="M776 412H892" fill="none" stroke="#e8590c" stroke-width="2.6" marker-end="url(#m2)"/>
+<path d="M1184 640H1068" fill="none" stroke="#0b8a6a" stroke-width="2.6" marker-end="url(#m3)"/>
+<path d="M880 521H776" fill="none" stroke="currentColor" stroke-width="1.9" marker-end="url(#k)" stroke-dasharray="2 3"/>
+<path d="M880 692H776" fill="none" stroke="currentColor" stroke-width="1.9" marker-end="url(#k)" stroke-dasharray="2 3"/>
+<path d="M1080 163H1184" fill="none" stroke="currentColor" stroke-width="1.9" marker-end="url(#k)" stroke-dasharray="2 3"/>
+<path d="M1080 692H1184" fill="none" stroke="currentColor" stroke-width="1.9" marker-end="url(#k)" stroke-dasharray="2 3"/>
+<text x="142" y="114" font-size="12.5" fill="currentColor" text-anchor="middle">opens UI</text>
+<text x="142" y="640" font-size="12.5" fill="currentColor" text-anchor="middle">logs in</text>
+<text x="280" y="250" font-size="12.5" fill="currentColor" text-anchor="start" font-family="ui-monospace,Menlo,Consolas,monospace">/api/*</text>
+<text x="325" y="515" font-size="12.5" fill="currentColor" text-anchor="start">checks token</text>
+<text x="380" y="250" font-size="12.5" fill="#e03131" text-anchor="start" font-weight="600">SSE</text>
+<text x="1330" y="262" font-size="12.5" fill="currentColor" text-anchor="start">SMTP</text>
+<text transform="translate(445 250) rotate(-90)" font-size="12" text-anchor="middle" fill="currentColor">REST</text>
+<text transform="translate(493 560) rotate(-90)" font-size="12" font-weight="600" text-anchor="middle" fill="#e03131">SSE stream</text>
+<text x="834" y="208" font-size="12" fill="currentColor" text-anchor="middle">sends</text>
+<text x="834" y="404" font-size="12" fill="currentColor" text-anchor="middle">sends</text>
+<text x="828" y="513" font-size="12" fill="currentColor" text-anchor="middle">reads</text>
+<text x="828" y="684" font-size="12" fill="currentColor" text-anchor="middle">reads</text>
+<text x="1132" y="155" font-size="12" fill="currentColor" text-anchor="middle">reads</text>
+<text x="1126" y="632" font-size="12" fill="currentColor" text-anchor="middle">sends</text>
+<text x="1132" y="684" font-size="12" fill="currentColor" text-anchor="middle">reads</text>
+<text x="184.5" y="359" font-size="11.5" fill="currentColor" text-anchor="middle">API</text>
+<rect x="25" y="318" width="120" height="100" rx="8" fill="var(--card)"/>
+<path d="M25 350V326a8 8 0 0 1 8-8H137a8 8 0 0 1 8 8V350z" fill="#2b3138"/>
+<text x="39" y="339" font-size="15.5" fill="#fff" text-anchor="start" font-weight="600">You</text>
+<rect x="25" y="318" width="120" height="100" rx="8" fill="none" stroke="currentColor" stroke-width="1.4"/>
+<text x="39" y="374" font-size="13" fill="currentColor" text-anchor="start">browser or</text>
+<text x="39" y="392" font-size="13" fill="currentColor" text-anchor="start">demo script</text>
+<g transform="translate(34 0)">
+<rect x="190" y="70" width="190" height="104" rx="8" fill="var(--card)"/>
+<path d="M190 102V78a8 8 0 0 1 8-8H372a8 8 0 0 1 8 8V102z" fill="#2b3138"/>
+<text x="204" y="91" font-size="15.5" fill="#fff" text-anchor="start" font-weight="600">dashboard</text>
+<rect x="190" y="70" width="190" height="104" rx="8" fill="none" stroke="currentColor" stroke-width="1.4"/>
+<text x="204" y="124" font-size="13.5" fill="currentColor" text-anchor="start">web UI</text>
+<text x="204" y="146" font-size="12.5" fill="currentColor" text-anchor="start" font-family="ui-monospace,Menlo,Consolas,monospace">:8080 · TS + Nginx</text>
+<rect x="190" y="316" width="190" height="104" rx="8" fill="var(--card)"/>
+<path d="M190 348V324a8 8 0 0 1 8-8H372a8 8 0 0 1 8 8V348z" fill="#2b3138"/>
+<text x="204" y="337" font-size="15.5" fill="#fff" text-anchor="start" font-weight="600">gateway</text>
+<rect x="190" y="316" width="190" height="104" rx="8" fill="none" stroke="currentColor" stroke-width="1.4"/>
+<text x="204" y="370" font-size="13.5" fill="currentColor" text-anchor="start">the single front door</text>
+<text x="204" y="392" font-size="12.5" fill="currentColor" text-anchor="start" font-family="ui-monospace,Menlo,Consolas,monospace">:8000 · /api/*</text>
+<rect x="190" y="596" width="190" height="104" rx="8" fill="var(--card)"/>
+<path d="M190 628V604a8 8 0 0 1 8-8H372a8 8 0 0 1 8 8V628z" fill="#6b7580"/>
+<text x="204" y="617" font-size="15.5" fill="#fff" text-anchor="start" font-weight="600">Keycloak</text>
+<text x="368" y="617" font-size="11" fill="#fff" text-anchor="end" opacity=".85">extension</text>
+<rect x="190" y="596" width="190" height="104" rx="8" fill="none" stroke="currentColor" stroke-width="1.4" stroke-dasharray="6 3"/>
+<text x="204" y="650" font-size="13.5" fill="currentColor" text-anchor="start">logins and tokens</text>
+<text x="204" y="672" font-size="12.5" fill="currentColor" text-anchor="start" font-family="ui-monospace,Menlo,Consolas,monospace">:8180</text>
+</g>
+<g transform="translate(86 0)">
+<rect x="430" y="70" width="260" height="228" rx="8" fill="var(--card)"/>
+<path d="M430 102V78a8 8 0 0 1 8-8H682a8 8 0 0 1 8 8V102z" fill="#2b3138"/>
+<text x="444" y="91" font-size="15.5" fill="#fff" text-anchor="start" font-weight="600">catalog-service</text>
+<rect x="430" y="70" width="260" height="228" rx="8" fill="none" stroke="currentColor" stroke-width="1.4"/>
+<text x="444" y="122" font-size="12.5" fill="currentColor" text-anchor="start" font-family="ui-monospace,Menlo,Consolas,monospace">/api/buildings · /api/rooms</text>
+<rect x="444" y="134" width="232" height="40" rx="5" fill="var(--zone)" stroke="var(--zb)"/>
+<text x="458" y="151" font-size="13.5" fill="currentColor" text-anchor="start" font-weight="600">Building</text>
+<text x="458" y="167" font-size="11.5" fill="currentColor" text-anchor="start" opacity=".8">name, address</text>
+<line x1="470" y1="174" x2="470" y2="194" stroke="currentColor" stroke-width="1.4"/>
+<text x="480" y="188" font-size="11" fill="currentColor" text-anchor="start" opacity=".75">1 building has many rooms</text>
+<rect x="444" y="194" width="232" height="44" rx="5" fill="var(--zone)" stroke="var(--zb)"/>
+<rect x="444" y="194" width="5" height="44" rx="2" fill="#1c7ed6"/>
+<text x="458" y="211" font-size="13.5" fill="currentColor" text-anchor="start" font-weight="600">Room</text>
+<text x="458" y="227" font-size="11.5" fill="currentColor" text-anchor="start" opacity=".8">capacity, type, equipment</text>
+<text x="444" y="256" font-size="11.5" fill="currentColor" text-anchor="start" opacity=".75">only room changes go to Kafka</text>
+<line x1="430" y1="266" x2="690" y2="266" stroke="var(--zb)"/>
+<g transform="translate(444 273)" fill="var(--card)" stroke="currentColor" stroke-width="1.1"><path d="M0 3v11c0 2.2 4 3.6 8 3.6s8-1.4 8-3.6V3"/><ellipse cx="8" cy="3" rx="8" ry="3"/></g>
+<text x="468" y="287" font-size="12.5" fill="currentColor" text-anchor="start" font-weight="600">catalog-db</text>
+<rect x="430" y="316" width="260" height="262" rx="8" fill="var(--card)"/>
+<path d="M430 348V324a8 8 0 0 1 8-8H682a8 8 0 0 1 8 8V348z" fill="#2b3138"/>
+<text x="444" y="337" font-size="15.5" fill="#fff" text-anchor="start" font-weight="600">booking-service</text>
+<rect x="430" y="316" width="260" height="262" rx="8" fill="none" stroke="currentColor" stroke-width="1.4"/>
+<text x="444" y="368" font-size="12.5" fill="currentColor" text-anchor="start" font-family="ui-monospace,Menlo,Consolas,monospace">/api/bookings</text>
+<rect x="444" y="380" width="232" height="70" rx="5" fill="var(--zone)" stroke="var(--zb)"/>
+<rect x="444" y="380" width="5" height="70" rx="2" fill="#e8590c"/>
+<text x="458" y="397" font-size="13.5" fill="currentColor" text-anchor="start" font-weight="600">Booking</text>
+<text x="458" y="413" font-size="11.5" fill="currentColor" text-anchor="start" opacity=".8">CONFIRMED → CHECKED_IN</text>
+<text x="458" y="426" font-size="11.5" fill="currentColor" text-anchor="start" opacity=".8">→ NO_SHOW (sweep every 10 s)</text>
+<text x="458" y="439" font-size="11.5" fill="currentColor" text-anchor="start" opacity=".8">→ CANCELLED</text>
+<rect x="444" y="458" width="232" height="44" rx="5" fill="var(--zone)" stroke="var(--zb)"/>
+<text x="458" y="475" font-size="13.5" fill="currentColor" text-anchor="start" font-weight="600">Room replica + last readings</text>
+<text x="458" y="491" font-size="11.5" fill="currentColor" text-anchor="start" opacity=".8">copy of rooms for overlap and capacity</text>
+<text x="444" y="525" font-size="12" fill="currentColor" text-anchor="start" opacity=".7">reads</text>
+<rect x="486" y="512" width="48" height="19" rx="9.5" fill="#1c7ed6"/>
+<text x="510.0" y="526" font-size="12" fill="#fff" text-anchor="middle" font-weight="600">rooms</text>
+<rect x="540" y="512" width="62" height="19" rx="9.5" fill="#0b8a6a"/>
+<text x="571.0" y="526" font-size="12" fill="#fff" text-anchor="middle" font-weight="600">sensors</text>
+<line x1="430" y1="546" x2="690" y2="546" stroke="var(--zb)"/>
+<g transform="translate(444 553)" fill="var(--card)" stroke="currentColor" stroke-width="1.1"><path d="M0 3v11c0 2.2 4 3.6 8 3.6s8-1.4 8-3.6V3"/><ellipse cx="8" cy="3" rx="8" ry="3"/></g>
+<text x="468" y="567" font-size="12.5" fill="currentColor" text-anchor="start" font-weight="600">booking-db</text>
+<rect x="430" y="596" width="260" height="160" rx="8" fill="var(--card)"/>
+<path d="M430 628V604a8 8 0 0 1 8-8H682a8 8 0 0 1 8 8V628z" fill="#2b3138"/>
+<text x="444" y="617" font-size="15.5" fill="#fff" text-anchor="start" font-weight="600">analytics-service</text>
+<rect x="430" y="596" width="260" height="160" rx="8" fill="none" stroke="currentColor" stroke-width="1.4"/>
+<text x="444" y="648" font-size="12.5" fill="currentColor" text-anchor="start" font-family="ui-monospace,Menlo,Consolas,monospace">/api/analytics/**</text>
+<text x="444" y="670" font-size="13.5" fill="currentColor" text-anchor="start">KPIs, charts, SSE /stream</text>
+<text x="444" y="697" font-size="12" fill="currentColor" text-anchor="start" opacity=".7">reads</text>
+<rect x="486" y="684" width="48" height="19" rx="9.5" fill="#1c7ed6"/>
+<text x="510.0" y="698" font-size="12" fill="#fff" text-anchor="middle" font-weight="600">rooms</text>
+<rect x="540" y="684" width="69" height="19" rx="9.5" fill="#e8590c"/>
+<text x="574.5" y="698" font-size="12" fill="#fff" text-anchor="middle" font-weight="600">bookings</text>
+<rect x="615" y="684" width="62" height="19" rx="9.5" fill="#0b8a6a"/>
+<text x="646.0" y="698" font-size="12" fill="#fff" text-anchor="middle" font-weight="600">sensors</text>
+<line x1="430" y1="724" x2="690" y2="724" stroke="var(--zb)"/>
+<g transform="translate(444 731)" fill="var(--card)" stroke="currentColor" stroke-width="1.1"><path d="M0 3v11c0 2.2 4 3.6 8 3.6s8-1.4 8-3.6V3"/><ellipse cx="8" cy="3" rx="8" ry="3"/></g>
+<text x="468" y="745" font-size="12.5" fill="currentColor" text-anchor="start" font-weight="600">analytics-db</text>
+</g>
+<g transform="translate(194 0)">
+<rect x="990" y="70" width="280" height="150" rx="8" fill="var(--card)"/>
+<path d="M990 102V78a8 8 0 0 1 8-8H1262a8 8 0 0 1 8 8V102z" fill="#6b7580"/>
+<text x="1004" y="91" font-size="15.5" fill="#fff" text-anchor="start" font-weight="600">notification-service</text>
+<text x="1258" y="91" font-size="11" fill="#fff" text-anchor="end" opacity=".85">extension</text>
+<rect x="990" y="70" width="280" height="150" rx="8" fill="none" stroke="currentColor" stroke-width="1.4" stroke-dasharray="6 3"/>
+<text x="1004" y="122" font-size="13.5" fill="currentColor" text-anchor="start">e-mails to booking organizers</text>
+<text x="1004" y="142" font-size="12.5" fill="currentColor" text-anchor="start" font-family="ui-monospace,Menlo,Consolas,monospace">no REST API</text>
+<text x="1004" y="167" font-size="12" fill="currentColor" text-anchor="start" opacity=".7">reads</text>
+<rect x="1046" y="154" width="48" height="19" rx="9.5" fill="#1c7ed6"/>
+<text x="1070.0" y="168" font-size="12" fill="#fff" text-anchor="middle" font-weight="600">rooms</text>
+<rect x="1100" y="154" width="69" height="19" rx="9.5" fill="#e8590c"/>
+<text x="1134.5" y="168" font-size="12" fill="#fff" text-anchor="middle" font-weight="600">bookings</text>
+<line x1="990" y1="188" x2="1270" y2="188" stroke="var(--zb)"/>
+<g transform="translate(1004 195)" fill="var(--card)" stroke="currentColor" stroke-width="1.1"><path d="M0 3v11c0 2.2 4 3.6 8 3.6s8-1.4 8-3.6V3"/><ellipse cx="8" cy="3" rx="8" ry="3"/></g>
+<text x="1028" y="209" font-size="12.5" fill="currentColor" text-anchor="start" font-weight="600">notification-db</text>
+<rect x="990" y="290" width="280" height="80" rx="8" fill="var(--card)"/>
+<path d="M990 322V298a8 8 0 0 1 8-8H1262a8 8 0 0 1 8 8V322z" fill="#6b7580"/>
+<text x="1004" y="311" font-size="15.5" fill="#fff" text-anchor="start" font-weight="600">MailHog</text>
+<text x="1258" y="311" font-size="11" fill="#fff" text-anchor="end" opacity=".85">extension</text>
+<rect x="990" y="290" width="280" height="80" rx="8" fill="none" stroke="currentColor" stroke-width="1.4" stroke-dasharray="6 3"/>
+<text x="1004" y="342" font-size="13.5" fill="currentColor" text-anchor="start">test inbox</text>
+<text x="1004" y="360" font-size="12.5" fill="currentColor" text-anchor="start" font-family="ui-monospace,Menlo,Consolas,monospace">:8025</text>
+<rect x="990" y="596" width="280" height="160" rx="8" fill="var(--card)"/>
+<path d="M990 628V604a8 8 0 0 1 8-8H1262a8 8 0 0 1 8 8V628z" fill="#2b3138"/>
+<text x="1004" y="617" font-size="15.5" fill="#fff" text-anchor="start" font-weight="600">sensor-simulator</text>
+<rect x="990" y="596" width="280" height="160" rx="8" fill="none" stroke="currentColor" stroke-width="1.4"/>
+<text x="1004" y="648" font-size="13.5" fill="currentColor" text-anchor="start">fake room sensors, every 5 s</text>
+<text x="1004" y="668" font-size="12.5" fill="currentColor" text-anchor="start" font-family="ui-monospace,Menlo,Consolas,monospace">no REST API</text>
+<text x="1004" y="697" font-size="12" fill="currentColor" text-anchor="start" opacity=".7">reads</text>
+<rect x="1046" y="684" width="48" height="19" rx="9.5" fill="#1c7ed6"/>
+<text x="1070.0" y="698" font-size="12" fill="#fff" text-anchor="middle" font-weight="600">rooms</text>
+<rect x="1100" y="684" width="69" height="19" rx="9.5" fill="#e8590c"/>
+<text x="1134.5" y="698" font-size="12" fill="#fff" text-anchor="middle" font-weight="600">bookings</text>
+<line x1="990" y1="724" x2="1270" y2="724" stroke="var(--zb)"/>
+<text x="1004" y="745" font-size="12.5" fill="currentColor" text-anchor="start" opacity=".7">no database (state in memory)</text>
+</g>
+</svg>
+</figure>
+<p class="hint">Scroll sideways to see the whole diagram.</p>
+<div class="legend">
+<span><i class="sw"></i>REST request</span>
+<span><i class="sw" style="color:var(--red);border-top-style:dashed"></i>SSE live signals to the dashboard</span>
+<span><i class="sw" style="color:var(--t1)"></i>Coloured arrow = publishes to a Kafka topic</span><span><i class="sw" style="border-top:2px dotted"></i>Dotted arrow = consumes from Kafka; pills show which topics</span>
+<span><i class="sw" style="border-top:1.5px dashed"></i>Dashed box = optional extension</span>
+</div>
+</div></section>
+<section class="band" style="padding-top:0"><div class="wrap">
+<h2>Three ways the parts talk</h2>
+<div class="grid">
+<div class="card"><span class="num">1</span><h3>Requests go through the gateway</h3><p>The dashboard (<code>:8080</code>, Nginx proxies <code>/api/*</code>) and scripts call the gateway on <code>:8000</code>. It strips <code>/api</code> and forwards <code>/api/rooms</code> and <code>/api/buildings</code> to catalog-service, <code>/api/bookings</code> to booking-service and <code>/api/analytics</code> to analytics-service. GETs are public; writes need a Keycloak token (<code>:8180</code>).</p></div>
+<div class="card"><span class="num">2</span><h3>Services share news through Kafka</h3><p>No service calls another or reads another’s database. The owner saves the change and an outbox row together, then publishes the event to <code>catalog.rooms</code>, <code>bookings.events</code> or <code>sensors.occupancy</code>. Readers keep their own copy; a message that fails 3 times goes to the topic’s <code>.DLT</code>.</p></div>
+<div class="card live"><span class="num">3</span><h3>Analytics nudges the dashboard</h3><p>analytics-service streams <code>rooms-changed</code>, <code>bookings-changed</code> and <code>occupancy-changed</code> over SSE on <code>/api/analytics/stream</code>, through the gateway and Nginx. The dashboard reloads only the affected widgets over REST, and polls every 5 s when the stream is down.</p></div>
+</div>
+</div></section>
+
+
+<section class="band panel"><div class="wrap">
+<h2>User flows</h2>
+<p style="margin:-6px 0 20px;color:var(--mute)">What people do, step by step. Coloured labels are the Kafka events sent, in the same colours as the topics above.</p>
+<div class="flows">
+<div class="flow"><h3>Look at the dashboard</h3><span class="who">Anyone, no login</span><ol><li><b>dashboard</b> opens on <code>:8080</code>; filter by building or status</li><li><b>gateway</b> answers the public GETs: analytics, rooms, buildings, bookings</li><li><b>analytics</b> sends an SSE signal when data changes, and only those widgets reload</li></ol></div>
+<div class="flow"><h3>Set up a building and rooms</h3><span class="who">Admin</span><ol><li><b>Keycloak</b>: log in and get a token</li><li><b>gateway</b>: <code>POST /api/buildings</code>, then <code>POST /api/rooms</code></li><li><b>catalog</b> saves them and sends <span class="ev e1">ROOM_CREATED</span></li><li><b>booking, analytics, simulator, notification</b> each store a copy of the room</li></ol></div>
+<div class="flow"><h3>Book a room</h3><span class="who">User or admin</span><ol><li><b>gateway</b>: <code>POST /api/bookings</code></li><li><b>booking</b> checks overlap and capacity (409 if not OK) and saves it as CONFIRMED</li><li><b>booking</b> sends <span class="ev e2">BOOKING_CREATED</span></li><li><b>analytics</b> updates, the <b>simulator</b> plans people, <b>notification</b> e-mails “Booking confirmed”</li></ol></div>
+<div class="flow"><h3>Change or cancel a booking</h3><span class="who">User or admin</span><ol><li><b>gateway</b>: <code>PUT</code> or <code>DELETE /api/bookings/{id}</code></li><li><b>booking</b> updates it, or sets it CANCELLED</li><li><b>booking</b> sends <span class="ev e2">BOOKING_UPDATED</span> or <span class="ev e2">BOOKING_CANCELLED</span></li><li><b>analytics</b> and the dashboard update</li></ol></div>
+<div class="flow"><h3>Show up, or don’t</h3><span class="who">Automatic</span><ol><li><b>simulator</b> sends <span class="ev e3">SENSOR_READING</span> for each room every 5 s</li><li><b>booking</b>: people within 15 min of the start → CHECKED_IN; nobody (+2 min grace) → NO_SHOW</li><li><b>booking</b> sends <span class="ev e2">BOOKING_CHECKED_IN</span> or <span class="ev e2">BOOKING_NO_SHOW</span></li><li><b>analytics</b> updates booked vs used; <b>notification</b> e-mails a no-show warning</li></ol></div>
+<div class="flow"><h3>Remove a room</h3><span class="who">Admin</span><ol><li><b>gateway</b>: <code>DELETE /api/rooms/{id}</code></li><li><b>catalog</b> deletes it and sends <span class="ev e1">ROOM_DELETED</span></li><li><b>booking</b> cancels the room’s future bookings and sends <span class="ev e2">BOOKING_CANCELLED</span></li><li><b>notification</b> e-mails the organizers</li></ol></div>
+</div>
+<p style="margin-top:16px"><small>The dashboard only reads. Writes come through the API, for example <code>demo/demo.sh</code>, which runs these flows end to end.</small></p>
+</div></section>
+
+
+
+<section class="band"><div class="wrap">
+<h2>Who sends and who reads</h2>
+<table class="stack"><thead><tr><th>Part</th><th>Sends</th><th>Reads</th></tr></thead><tbody>
+<tr><td><b>catalog-service</b> <small>(buildings and rooms; only rooms are published)</small></td><td><span class="pill p1">catalog.rooms</span></td><td>nothing</td></tr>
+<tr><td><b>booking-service</b></td><td><span class="pill p2">bookings.events</span></td><td><span class="pill p1">catalog.rooms</span><span class="pill p3">sensors.occupancy</span></td></tr>
+<tr><td><b>analytics-service</b></td><td>SSE signals to the dashboard</td><td><span class="pill p1">catalog.rooms</span><span class="pill p2">bookings.events</span><span class="pill p3">sensors.occupancy</span></td></tr>
+<tr><td><b>sensor-simulator</b></td><td><span class="pill p3">sensors.occupancy</span></td><td><span class="pill p1">catalog.rooms</span><span class="pill p2">bookings.events</span></td></tr>
+<tr><td><b>notification-service</b></td><td>e-mails to MailHog (SMTP)</td><td><span class="pill p1">catalog.rooms</span><span class="pill p2">bookings.events</span></td></tr>
+</tbody></table>
+<p style="margin-top:14px"><small>Based on the repo’s main branch, 10 Dec 2026. Details: <a href="https://github.com/slienau/lap-roomflow-hackflow/blob/main/docs/architecture.md">architecture.md</a>.</small></p>
+</div></section>
+</body></html>
