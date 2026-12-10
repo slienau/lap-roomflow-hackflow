@@ -66,8 +66,9 @@ export function bookedVsUsed(palette: Palette): Widget {
             grid: { display: false },
             border: { color: palette.mist },
             // Every bar keeps its name (no autoSkip). With many rooms the names no longer fit side
-            // by side, so Chart.js tilts them as far as needed, up to vertical on a narrow window.
-            // Below 14 px per room even vertical names would touch, so they get a smaller font.
+            // by side, so Chart.js tilts them as far as needed; the axis height stops it at about 70°.
+            // When the chart is less than 14 px wide per room (canvas width / rooms, y axis
+            // included), even tilted names would touch, so they get a smaller font.
             ticks: {
               color: palette.charcoal,
               minRotation: 0,
