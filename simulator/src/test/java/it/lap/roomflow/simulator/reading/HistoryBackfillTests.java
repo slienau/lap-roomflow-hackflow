@@ -50,14 +50,22 @@ class HistoryBackfillTests {
     @Test
     void usesSomeSlotsOnlyPartly() {
         List<Integer> sizes = new ArrayList<>();
+        // Fixed ids: the share is decided from the booking id, so the outcome is the same in every run.
         for (int i = 0; i < 50; i++) {
-            Booking booking = booking("Study Group [history]", BookingStatus.CHECKED_IN, START, Duration.ofHours(1));
+            Booking booking = new Booking(new UUID(0x162L, i), ROOM.id(), START, START.plus(Duration.ofHours(1)), 20,
+                    BookingStatus.CHECKED_IN, "Study Group [history]");
             sizes.add(backfill().due(List.of(booking), rooms(), NOW).size());
         }
 
         long full = sizes.stream().filter(size -> size == 720).count();
         assertThat(full).isBetween(15L, 45L); // about 60 % use the whole slot
         assertThat(sizes).allMatch(size -> size >= 360 && size <= 720);
+    }
+
+    @Test
+    void capsUsedTimeNotReadingsSoAShorterIntervalKeepsTheHistory() {
+        assertThat(new HistoryBackfill(rules, Duration.ofSeconds(2)).maxReadings()).isEqualTo(64_800);
+        assertThat(new HistoryBackfill(rules, Duration.ofSeconds(10)).maxReadings()).isEqualTo(12_960);
     }
 
     @Test
@@ -113,8 +121,9 @@ class HistoryBackfillTests {
         HistoryBackfill backfill = backfill();
         List<SensorReading> readings = backfill.due(bookings, rooms(), NOW);
 
-        assertThat(readings.size()).isLessThanOrEqualTo(HistoryBackfill.MAX_READINGS)
-                .isGreaterThan(HistoryBackfill.MAX_READINGS - 720);
+        assertThat(backfill.maxReadings()).isEqualTo(25_920); // 36 hours at 5 s
+        assertThat(readings.size()).isLessThanOrEqualTo(backfill.maxReadings())
+                .isGreaterThan(backfill.maxReadings() - 720);
         // A booking over the cap gets none, not a part of its readings, and the next call adds nothing.
         assertThat(readings.stream().map(SensorReading::timestamp).distinct()).hasSize(readings.size());
         assertThat(backfill.due(bookings, rooms(), NOW)).isEmpty();

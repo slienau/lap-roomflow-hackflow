@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import it.lap.roomflow.booking.TestcontainersConfiguration;
 import it.lap.roomflow.booking.room.ContractExamples;
+import java.sql.Timestamp;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -41,6 +43,9 @@ class DemoHistorySeederTests {
     @Autowired
     private JsonMapper jsonMapper;
 
+    /** The plan depends on the weekday, so the tests seed for a fixed day instead of the day CI runs on. */
+    private static final Instant NOW = Instant.parse("2026-12-10T11:40:00Z");
+
     private long lastOutboxId;
 
     @BeforeEach
@@ -52,10 +57,12 @@ class DemoHistorySeederTests {
 
     @Test
     void seedsOnceWithOneCreatedAndOneDecisionEventPerBooking() {
-        int seeded = seeder.seed();
+        int seeded = seeder.seed(NOW);
 
-        assertThat(seeded).isPositive();
-        assertThat(seeder.seed()).as("second run").isZero();
+        assertThat(seeded).isEqualTo(DemoHistoryPlan.plan(NOW).size());
+        assertThat(seeder.seed(NOW)).as("second run").isZero();
+        assertThat(jdbc.sql("SELECT count(*) FROM booking WHERE created_at >= :now")
+                .param("now", Timestamp.from(NOW)).query(Long.class).single()).as("made after now").isZero();
         assertThat(count("SELECT count(*) FROM booking")).isEqualTo(seeded);
         assertThat(count("SELECT count(*) FROM booking WHERE title NOT LIKE '%[history]'")).isZero();
         assertThat(count("SELECT count(*) FROM booking WHERE status NOT IN ('CHECKED_IN', 'NO_SHOW')")).isZero();
@@ -75,13 +82,12 @@ class DemoHistorySeederTests {
         });
         // Written in the order of their timestamps, so consumers see the history as it happened.
         List<String> timestamps = events.stream().map(event -> event.get("timestamp").asString()).toList();
-        assertThat(timestamps).isSortedAccordingTo((a, b) -> java.time.Instant.parse(a)
-                .compareTo(java.time.Instant.parse(b)));
+        assertThat(timestamps).isSortedAccordingTo((a, b) -> Instant.parse(a).compareTo(Instant.parse(b)));
     }
 
     @Test
     void seededEventsHaveTheShapeOfTheContractExamples() {
-        seeder.seed();
+        seeder.seed(NOW);
 
         for (JsonNode event : newEvents()) {
             String example = switch (event.get("eventType").asString()) {
@@ -96,7 +102,7 @@ class DemoHistorySeederTests {
 
     @Test
     void seededEventsGoToBookingsEventsKeyedByRoom() {
-        seeder.seed();
+        seeder.seed(NOW);
 
         List<Map<String, Object>> rows = jdbc.sql("""
                         SELECT topic, event_key, payload FROM outbox WHERE id > :last ORDER BY id
@@ -121,7 +127,7 @@ class DemoHistorySeederTests {
                 .param("room", UUID.fromString("00000000-0000-4000-a000-000000000101"))
                 .update();
 
-        assertThat(seeder.seed()).isZero();
+        assertThat(seeder.seed(NOW)).isZero();
         assertThat(count("SELECT count(*) FROM booking")).isEqualTo(1);
         assertThat(count("SELECT bookings FROM demo_history")).isZero();
         assertThat(newEvents()).isEmpty();
@@ -137,8 +143,8 @@ class DemoHistorySeederTests {
         return jdbc.sql(sql).query(Long.class).single();
     }
 
-    private static java.time.Instant instant(JsonNode node, String field) {
-        return java.time.Instant.parse(node.get(field).asString());
+    private static Instant instant(JsonNode node, String field) {
+        return Instant.parse(node.get(field).asString());
     }
 
     /** The field paths of a JSON object, e.g. {@code booking.createdAt}. */

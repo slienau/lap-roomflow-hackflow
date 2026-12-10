@@ -4,6 +4,6 @@
 roomflow:
   no-show:
     sweep-interval: PT1H
-  # Tests start from an empty database; DemoHistorySeederTests switches the seed on itself.
+  # Tests start from an empty database; DemoHistorySeederTests calls the seeder directly with a fixed day.
   demo-history:
     enabled: false

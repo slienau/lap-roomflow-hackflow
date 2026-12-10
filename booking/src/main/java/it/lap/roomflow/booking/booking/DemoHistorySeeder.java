@@ -74,7 +74,12 @@ class DemoHistorySeeder implements ApplicationRunner {
 
     /** Seeds unless the marker exists; returns the number of bookings inserted. */
     int seed() {
-        Integer seeded = transactions.execute(status -> seedOnce(clock.instant().truncatedTo(ChronoUnit.SECONDS)));
+        return seed(clock.instant());
+    }
+
+    /** {@link #seed()} with the history ending the day before {@code now}; tests pass a fixed instant. */
+    int seed(Instant now) {
+        Integer seeded = transactions.execute(status -> seedOnce(now.truncatedTo(ChronoUnit.SECONDS)));
         return seeded == null ? 0 : seeded;
     }
 
