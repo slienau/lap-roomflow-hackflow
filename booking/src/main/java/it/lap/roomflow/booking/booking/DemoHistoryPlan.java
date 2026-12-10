@@ -17,8 +17,9 @@ import java.util.UUID;
  * {@link #DAYS} days ago would have booked. Pure and deterministic: the same day gives the same plan.
  *
  * <p>Bookings are planned by the day they were made. Weekdays pick up from a slow launch day to about five to eight
- * bookings, with ups and downs; weekends get none or one. Each booking starts a few hours to three days after it was
- * made, always before today (UTC), so today stays free for live data. Rooms are picked with uneven weights, lengths
+ * bookings, with ups and downs; weekends get none or one. Each booking starts a few hours to five days after it was
+ * made (two or three days ahead, moved to Monday when that is a weekend), always before today (UTC), so today stays
+ * free for live data. Rooms are picked with uneven weights, lengths
  * and fill levels depend on the kind of room, and no two bookings of a room overlap. About one in five is a no-show,
  * more on some days than on others.
  */
@@ -103,7 +104,7 @@ final class DemoHistoryPlan {
                 int base = WEEKDAY_GROWTH[Math.min(weekdaysSinceLaunch, WEEKDAY_GROWTH.length - 1)];
                 count = Math.max(1, base + random.nextInt(-2, 3));
                 if (count == previousCount) {
-                    count += random.nextBoolean() ? 1 : -1;
+                    count = Math.max(1, count + (random.nextBoolean() ? 1 : -1));
                 }
                 weekdaysSinceLaunch++;
             }
