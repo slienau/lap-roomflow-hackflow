@@ -136,7 +136,7 @@ Where the assignment leaves room, the team decided as follows. The binding versi
 ## Verifying it
 
 - CI runs `./mvnw verify` for every service (unit tests and Testcontainers integration tests against real PostgreSQL and Kafka), the dashboard build, `docker compose config`, and checks for event contracts and hard-coded configuration.
-- `CHECKIN_WINDOW=PT1M scripts/restart-test.sh --strict --fresh-images` builds every image without cache, starts the stack from scratch twice, then restarts every container in turn while producing events. It checks that nothing is lost: all consumer groups are back at lag 0, there are no new dead letters, and an attended booking whose check-in window ends while booking-service is down still ends `CHECKED_IN` ([infrastructure.md](docs/services/infrastructure.md#restart-tests)). It ran green at M2.
+- `CHECKIN_WINDOW=PT1M scripts/restart-test.sh --strict --fresh-images` builds every image without cache, starts the stack from scratch twice, then restarts every container in turn while producing events. It checks that nothing is lost: all consumer groups are back at lag 0, there are no new dead letters, and an attended booking whose check-in window ends while booking-service is down still ends `CHECKED_IN` ([infrastructure.md](docs/services/infrastructure.md#restart-tests)). It ran green at M2 and again before the hand-in (2026-12-10, `main` at acb9d24: 114 passed, 0 failed, 0 skipped).
 - `demo/demo.sh --no-pause` is the end-to-end check of the six demo steps.
 
 ## Documentation

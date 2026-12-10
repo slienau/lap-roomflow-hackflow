@@ -144,6 +144,7 @@ Only Booking changes a booking's status. Clients may only set `CANCELLED`; `CHEC
 | `NO_SHOW_PROBABILITY` | `0.2` | simulator | Chance that a booking gets no occupancy at all. |
 | `CAMPUS_TIMEZONE` | `Europe/Berlin` | analytics, dashboard, notification | Time zone for day buckets and notification e-mail timestamps. |
 | `DASHBOARD_REFRESH_INTERVAL` | `PT5S` | dashboard | How often the dashboard polls the API; clamped to 5 to 10 s. |
+| `KAFKA_RETRY_BACKOFF` | `PT2S` | booking, analytics, notification, simulator | Pause before the 2nd attempt of a failing record; booking, analytics and notification wait 5× as long before the 3rd, the simulator the same pause again. After the 3rd failed attempt the record goes to `<topic>.DLT`. |
 | `OUTBOX_POLL_INTERVAL` | `PT0.5S` | catalog, booking | How often the outbox relay looks for unsent events ([ADR 0004](./adr/0004-transactional-outbox.md)). |
 | `AUTH_ENABLED` | `true` | gateway | Turns JWT checks at the gateway on or off ([ADR 0007](./adr/0007-auth-at-the-gateway.md), [Keycloak extension](./services/keycloak.md)). `false` makes every request pass without a token. |
 | `KEYCLOAK_PUBLIC_URL` | `http://localhost:8180` | keycloak, gateway | Keycloak's public address: Keycloak puts it into every token as issuer, the gateway accepts only that issuer. |
