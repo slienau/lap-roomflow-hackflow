@@ -29,19 +29,35 @@ class HistoryBackfillTests {
     }
 
     @Test
-    void publishesOneAttendedReadingPerIntervalOfACheckedInHistoryBooking() {
+    void publishesOneAttendedReadingPerIntervalFromTheStartWhileTheRoomIsInUse() {
         Booking booking = booking("Java Lab Session [history]", BookingStatus.CHECKED_IN, START, Duration.ofHours(1));
 
         List<SensorReading> readings = backfill().due(List.of(booking), rooms(), NOW);
 
-        assertThat(readings).hasSize(720);
+        // The whole hour (720 readings) or, for a booking that ended early, half to nine tenths of it.
+        assertThat(readings).hasSizeBetween(360, 720);
         assertThat(readings.getFirst().timestamp()).isEqualTo(START);
-        assertThat(readings.getLast().timestamp()).isEqualTo(START.plus(Duration.ofHours(1)).minusSeconds(5));
+        for (int i = 0; i < readings.size(); i++) {
+            assertThat(readings.get(i).timestamp()).isEqualTo(START.plusSeconds(5L * i));
+        }
         assertThat(readings).allSatisfy(reading -> {
             assertThat(reading.roomId()).isEqualTo(ROOM.id());
             assertThat(reading.eventType()).isEqualTo(SensorEventType.SENSOR_READING);
             assertThat(reading.peopleCount()).isBetween(14, 20); // 70 to 100 % of 20 expected
         });
+    }
+
+    @Test
+    void usesSomeSlotsOnlyPartly() {
+        List<Integer> sizes = new ArrayList<>();
+        for (int i = 0; i < 50; i++) {
+            Booking booking = booking("Study Group [history]", BookingStatus.CHECKED_IN, START, Duration.ofHours(1));
+            sizes.add(backfill().due(List.of(booking), rooms(), NOW).size());
+        }
+
+        long full = sizes.stream().filter(size -> size == 720).count();
+        assertThat(full).isBetween(15L, 45L); // about 60 % use the whole slot
+        assertThat(sizes).allMatch(size -> size >= 360 && size <= 720);
     }
 
     @Test
@@ -82,22 +98,26 @@ class HistoryBackfillTests {
         Booking booking = booking("Study Group [history]", BookingStatus.CHECKED_IN, START, Duration.ofMinutes(45));
 
         assertThat(backfill.due(List.of(booking), roomId -> Optional.empty(), NOW)).isEmpty();
-        assertThat(backfill.due(List.of(booking), rooms(), NOW)).hasSize(540);
+        assertThat(backfill.due(List.of(booking), rooms(), NOW)).isNotEmpty();
     }
 
     @Test
     void stopsAtTheCap() {
         List<Booking> bookings = new ArrayList<>();
-        // 30 bookings of 1 hour = 21,600 readings at 5 s; the cap allows 27 of them (19,440 readings).
-        for (int day = 0; day < 30; day++) {
+        // 120 bookings of 1 hour give at least 120 x 360 = 43,200 readings at 5 s and up to 86,400.
+        for (int slot = 0; slot < 120; slot++) {
             bookings.add(booking("Lecture [history]", BookingStatus.CHECKED_IN,
-                    START.minus(Duration.ofDays(day)), Duration.ofHours(1)));
+                    START.minus(Duration.ofHours(slot)), Duration.ofHours(1)));
         }
 
-        List<SensorReading> readings = backfill().due(bookings, rooms(), NOW);
+        HistoryBackfill backfill = backfill();
+        List<SensorReading> readings = backfill.due(bookings, rooms(), NOW);
 
-        assertThat(readings).hasSize(27 * 720);
-        assertThat(readings.size()).isLessThanOrEqualTo(HistoryBackfill.MAX_READINGS);
+        assertThat(readings.size()).isLessThanOrEqualTo(HistoryBackfill.MAX_READINGS)
+                .isGreaterThan(HistoryBackfill.MAX_READINGS - 720);
+        // A booking over the cap gets none, not a part of its readings, and the next call adds nothing.
+        assertThat(readings.stream().map(SensorReading::timestamp).distinct()).hasSize(readings.size());
+        assertThat(backfill.due(bookings, rooms(), NOW)).isEmpty();
     }
 
     private static java.util.function.Function<UUID, Optional<Room>> rooms() {

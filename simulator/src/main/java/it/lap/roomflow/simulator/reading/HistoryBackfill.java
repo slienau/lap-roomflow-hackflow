@@ -25,8 +25,10 @@ import java.util.function.Function;
 /**
  * The historical readings of the demo history (docs/services/simulator.md#stretch-demo-history): for every booking
  * with {@code [history]} in its title that is {@code CHECKED_IN} and has ended, one reading per
- * {@code SIMULATOR_INTERVAL} in {@code [start, end)}, with that past instant as timestamp and the people count of the
- * attended rule. No-shows and other bookings get none: a real booking that has ended got live readings already.
+ * {@code SIMULATOR_INTERVAL} from its start for as long as the room was in use, with that past instant as timestamp
+ * and the people count of the attended rule. Most bookings use their whole slot; some end early, after half to nine
+ * tenths of it, so utilisation is not always 100 %. Both are decided from the booking id, like the no-show decision.
+ * No-shows and other bookings get none: a real booking that has ended got live readings already.
  *
  * <p>The state is rebuilt on every start, so the readings are published again after a restart. Their
  * {@code eventId} is a name-based UUID of (roomId, timestamp), so the consumers' {@code processed_event} tables drop
@@ -38,7 +40,9 @@ import java.util.function.Function;
 class HistoryBackfill {
 
     static final String MARK = "[history]";
-    static final int MAX_READINGS = 20_000;
+    static final int MAX_READINGS = 50_000;
+    /** Share of the history bookings that use their whole slot; the others end early. */
+    static final double FULL_USE_SHARE = 0.6;
 
     private static final Logger log = LoggerFactory.getLogger(HistoryBackfill.class);
 
@@ -84,12 +88,17 @@ class HistoryBackfill {
         return readings;
     }
 
-    /** One reading per interval in {@code [start, end)}; the counts are the same in every run. */
+    /** One reading per interval from the start while the room was in use; the same in every run. */
     List<SensorReading> readingsOf(Booking booking, Room room) {
         SplittableRandom random = new SplittableRandom(
                 booking.id().getMostSignificantBits() ^ booking.id().getLeastSignificantBits());
+        Instant usedUntil = booking.end();
+        if (random.nextDouble() >= FULL_USE_SHARE) {
+            Duration length = Duration.between(booking.start(), booking.end());
+            usedUntil = booking.start().plusMillis(Math.round(length.toMillis() * random.nextDouble(0.5, 0.9)));
+        }
         List<SensorReading> readings = new ArrayList<>();
-        for (Instant at = booking.start(); at.isBefore(booking.end()); at = at.plus(interval)) {
+        for (Instant at = booking.start(); at.isBefore(usedUntil); at = at.plus(interval)) {
             int peopleCount = rules.peopleCount(room, List.of(booking), at, random);
             readings.add(new SensorReading(eventId(room.id(), at), SensorEventType.SENSOR_READING, at, room.id(),
                     peopleCount));
