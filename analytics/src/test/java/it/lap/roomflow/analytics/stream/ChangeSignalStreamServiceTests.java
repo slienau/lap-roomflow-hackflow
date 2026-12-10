@@ -82,10 +82,12 @@ class ChangeSignalStreamServiceTests {
 
         service.shutdown();
         assertThat(service.activeClientCount()).isZero();
+        assertThat(earlyClient.isCompleted()).isTrue();
 
         RecordingSseEmitter lateClient = new RecordingSseEmitter();
         service.subscribe(lateClient);
         assertThat(service.activeClientCount()).isZero();
+        assertThat(lateClient.isCompleted()).isTrue();
         assertThat(lateClient.sentPayloads()).isEmpty();
 
         service.onReadModelChanged(new ReadModelChangedEvent(ChangeKind.OCCUPANCY));
@@ -98,9 +100,19 @@ class ChangeSignalStreamServiceTests {
     private static final class RecordingSseEmitter extends SseEmitter {
 
         private final List<Object> sent = new ArrayList<>();
+        private boolean completed;
 
         private RecordingSseEmitter() {
             super(0L);
+        }
+
+        @Override
+        public void complete() {
+            completed = true;
+        }
+
+        boolean isCompleted() {
+            return completed;
         }
 
         @Override

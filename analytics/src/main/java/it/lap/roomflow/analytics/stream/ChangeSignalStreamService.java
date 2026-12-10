@@ -120,6 +120,10 @@ public class ChangeSignalStreamService {
         }
         for (SseEmitter emitter : emitters) {
             synchronized (emitter) {
+                if (closing) {
+                    // shutdown() completes this emitter; never write to it after that.
+                    return;
+                }
                 try {
                     emitter.send(eventSupplier.get());
                 } catch (Exception ex) {
