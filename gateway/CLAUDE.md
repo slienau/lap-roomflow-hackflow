@@ -4,7 +4,7 @@ Single synchronous entry point: routes `/api/*` to catalog, booking and analytic
 
 - Build and test: `./mvnw verify` (no Docker needed: the tests use local stub servers for the services and for Keycloak)
 - Run in the stack: `docker compose up --build -d gateway` from the repo root
-- Try it: `curl -i localhost:8000/api/rooms`, `curl localhost:8000/api/docs/catalog`, `curl localhost:8000/actuator/health`
+- Try it: `curl -i localhost:8000/api/rooms`, `curl localhost:8000/api/docs/catalog`, `curl localhost:8000/actuator/health`, Swagger UI at http://localhost:8000/swagger-ui.html
 
 Token checks (`AUTH_ENABLED`, default `true`): `SecurityConfig`, `KeycloakRealmRoleConverter`, `ProblemDetailsAuthHandler`; rules in [`docs/services/keycloak.md`](../docs/services/keycloak.md#how-the-gateway-checks-tokens). Writes need a token: `curl -X POST … -H "Authorization: Bearer $TOKEN"` (token command in keycloak.md); `AUTH_ENABLED=false docker compose up -d gateway` switches the checks off.
 

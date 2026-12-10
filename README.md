@@ -19,6 +19,7 @@ Build and test all services (Java 21, Docker for Testcontainers): `./mvnw verify
 |---|---|
 | http://localhost:8080 | Dashboard |
 | http://localhost:8000/api | API gateway |
+| http://localhost:8000/swagger-ui.html | Swagger UI for catalog, booking and analytics (writes: *Authorize* with a `demo-admin` token, see [keycloak.md](docs/services/keycloak.md#keycloak-setup)) |
 | http://localhost:8090 | Kafka UI (topics, consumer groups, DLTs) |
 | http://localhost:8025 | MailHog (e-mails from notification-service, extension) |
 | http://localhost:8180 | Keycloak admin console, user `admin` (extension; tokens for the demo users in [keycloak.md](docs/services/keycloak.md#keycloak-setup)) |
@@ -121,7 +122,7 @@ Each step checks its own result and the script stops at the first one that is no
 
 **Charts on demo day:** there is no seeded history ([decision](docs/services/simulator.md#stretch-demo-history)), so a fresh stack starts with an empty no-show rate and empty 7-day charts, and step 6 deletes the room of the demo's only checked-in booking, which would leave the no-show rate at 100 %. [`demo/warmup.sh`](demo/warmup.sh) gives the dashboard a few minutes of real use first: run after the last `docker compose down -v` and before the demo, it books five `[attend]` bookings and one `[no-show]` booking in seed rooms, which the demo never deletes, and waits until all of them have ended (`--minutes N` makes the longest one last N minutes instead of 5). It books through the gateway with the demo's own helpers ([`demo/lib.sh`](demo/lib.sh)), so every number on the dashboard still comes from the simulator, Booking and Analytics. Bookings over time shows only today, because it counts bookings by the day they were created ([details](docs/services/dashboard.md#demo-warm-up)).
 
-Every request goes through the gateway at `http://localhost:8000/api`. The OpenAPI specification of each service is in [openapi/](openapi/) (exported with `scripts/export-openapi.sh`), and the live spec of each service is served at `http://localhost:8000/api/docs/<service>`.
+Every request goes through the gateway at `http://localhost:8000/api`. The OpenAPI specification of each service is in [openapi/](openapi/) (exported with `scripts/export-openapi.sh`), the live spec of each service is served at `http://localhost:8000/api/docs/<service>`, and Swagger UI at `http://localhost:8000/swagger-ui.html` lets you browse and try all three.
 
 ## How we interpreted the specification
 
