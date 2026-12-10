@@ -16,6 +16,12 @@ public class BookingNotificationService {
 
     private static final Logger log = LoggerFactory.getLogger(BookingNotificationService.class);
 
+    /**
+     * Title marker of the seeded demo history (docs/services/booking.md#demo-history): those bookings happened days
+     * ago, so nobody is told about them now.
+     */
+    static final String DEMO_HISTORY_MARK = "[history]";
+
     private final ProcessedEventRepository processedEventRepository;
     private final RoomRepository roomRepository;
     private final NotificationMailSender mailSender;
@@ -37,6 +43,11 @@ public class BookingNotificationService {
             return;
         }
         BookingEvent.BookingPayload booking = event.booking();
+        if (booking.title() != null && booking.title().contains(DEMO_HISTORY_MARK)) {
+            log.info("Ignored {} for demo-history bookingId={} eventId={}",
+                    event.eventType(), booking.id(), event.eventId());
+            return;
+        }
         String roomLabel = roomRepository.findNameById(booking.roomId())
                 .orElse(booking.roomId().toString());
         switch (event.eventType()) {

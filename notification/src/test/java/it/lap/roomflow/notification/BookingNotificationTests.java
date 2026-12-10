@@ -204,6 +204,32 @@ class BookingNotificationTests {
     }
 
     @Test
+    void sendsNoMailForDemoHistoryBookingsButStillRecordsTheirEvents() throws Exception {
+        UUID roomId = UUID.randomUUID();
+        UUID historyBookingId = UUID.randomUUID();
+        UUID createdEventId = UUID.randomUUID();
+        UUID noShowEventId = UUID.randomUUID();
+        UUID liveEventId = UUID.randomUUID();
+
+        kafkaTemplate.send("bookings.events", roomId.toString(),
+                bookingEventJson(createdEventId, "BOOKING_CREATED", historyBookingId, roomId,
+                        "ada.lovelace@campus.example", "Study Group [history]", "CONFIRMED", null)).get();
+        kafkaTemplate.send("bookings.events", roomId.toString(),
+                bookingEventJson(noShowEventId, "BOOKING_NO_SHOW", historyBookingId, roomId,
+                        "ada.lovelace@campus.example", "Study Group [history]", "NO_SHOW", null)).get();
+        // A live booking after them in the same partition: once its mail is there, the two before were handled.
+        kafkaTemplate.send("bookings.events", roomId.toString(),
+                bookingEventJson(liveEventId, "BOOKING_CREATED", UUID.randomUUID(), roomId,
+                        "ada.lovelace@campus.example", "Study Group", "CONFIRMED", null)).get();
+
+        await().atMost(TIMEOUT)
+                .untilAsserted(() -> assertThat(fetchMessages()).hasSize(1));
+        assertThat(fetchMessages().getFirst().subject()).isEqualTo("Booking confirmed: Study Group");
+        assertThat(countById("processed_event", "event_id", createdEventId)).isEqualTo(1);
+        assertThat(countById("processed_event", "event_id", noShowEventId)).isEqualTo(1);
+    }
+
+    @Test
     void fallsBackToRoomIdWhenRoomIsMissing() throws Exception {
         UUID unknownRoomId = UUID.randomUUID();
         UUID bookingEventId = UUID.randomUUID();
