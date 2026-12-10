@@ -3,10 +3,12 @@ package it.lap.roomflow.analytics.kpi;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import it.lap.roomflow.analytics.web.ProblemExamples;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.MediaType;
@@ -36,7 +38,8 @@ class KpiController {
             @ApiResponse(responseCode = "200", description = "KPI summary returned"),
             @ApiResponse(responseCode = "400", description = "Invalid query parameter",
                     content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
-                            schema = @Schema(implementation = ProblemDetail.class)))
+                            schema = @Schema(implementation = ProblemDetail.class),
+                            examples = @ExampleObject(value = ProblemExamples.KPIS_INVALID_BUILDING_ID)))
     })
     KpisResponse getKpis(
             @Parameter(description = "Optional building ID filter")

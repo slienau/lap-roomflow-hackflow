@@ -61,6 +61,27 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                out of range:
+                  description: out of range
+                  value:
+                    title: Bad Request
+                    status: 400
+                    detail: Request validation failed
+                    instance: /analytics/top-rooms
+                    errors:
+                    - field: limit
+                      message: must be less than or equal to 100
+                invalid buildingId:
+                  description: invalid buildingId
+                  value:
+                    title: Bad Request
+                    status: 400
+                    detail: Invalid parameter 'buildingId'
+                    instance: /analytics/top-rooms
+                    errors:
+                    - field: buildingId
+                      message: must be a valid UUID
   /analytics/stream:
     get:
       tags:
@@ -108,6 +129,14 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ProblemDetail'
+              example:
+                title: Bad Request
+                status: 400
+                detail: Invalid parameter 'buildingId'
+                instance: /analytics/occupancy
+                errors:
+                - field: buildingId
+                  message: must be a valid UUID
   /analytics/kpis:
     get:
       tags:
@@ -138,6 +167,14 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ProblemDetail'
+              example:
+                title: Bad Request
+                status: 400
+                detail: Invalid parameter 'buildingId'
+                instance: /analytics/kpis
+                errors:
+                - field: buildingId
+                  message: must be a valid UUID
   /analytics/bookings-per-day:
     get:
       tags:
@@ -180,6 +217,27 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                out of range:
+                  description: out of range
+                  value:
+                    title: Bad Request
+                    status: 400
+                    detail: Request validation failed
+                    instance: /analytics/bookings-per-day
+                    errors:
+                    - field: days
+                      message: must be greater than or equal to 1
+                invalid buildingId:
+                  description: invalid buildingId
+                  value:
+                    title: Bad Request
+                    status: 400
+                    detail: Invalid parameter 'buildingId'
+                    instance: /analytics/bookings-per-day
+                    errors:
+                    - field: buildingId
+                      message: must be a valid UUID
   /analytics/booked-vs-used:
     get:
       tags:
@@ -222,6 +280,27 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                out of range:
+                  description: out of range
+                  value:
+                    title: Bad Request
+                    status: 400
+                    detail: Request validation failed
+                    instance: /analytics/booked-vs-used
+                    errors:
+                    - field: days
+                      message: must be less than or equal to 365
+                invalid buildingId:
+                  description: invalid buildingId
+                  value:
+                    title: Bad Request
+                    status: 400
+                    detail: Invalid parameter 'buildingId'
+                    instance: /analytics/booked-vs-used
+                    errors:
+                    - field: buildingId
+                      message: must be a valid UUID
 components:
   schemas:
     ProblemDetail:

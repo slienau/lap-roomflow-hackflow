@@ -36,12 +36,22 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ProblemDetail'
+              example:
+                title: Bad Request
+                status: 400
+                detail: 'Failed to convert ''id'' with value: ''not-a-uuid'''
+                instance: /bookings/not-a-uuid
         '404':
           description: No booking with this id
           content:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ProblemDetail'
+              example:
+                title: Not Found
+                status: 404
+                detail: Booking 7a2b9c4d-1e3f-4a5b-8c6d-9e0f1a2b3c4d does not exist
+                instance: /bookings/7a2b9c4d-1e3f-4a5b-8c6d-9e0f1a2b3c4d
     put:
       tags:
       - Bookings
@@ -76,12 +86,48 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                validation:
+                  description: validation
+                  value:
+                    title: Bad Request
+                    status: 400
+                    detail: Request validation failed
+                    instance: /bookings/7a2b9c4d-1e3f-4a5b-8c6d-9e0f1a2b3c4d
+                    errors:
+                    - field: end
+                      message: must be after start
+                    - field: roomId
+                      message: must not change; to move a booking, cancel it and create a new one
+                unknown room:
+                  description: unknown room
+                  value:
+                    title: Bad Request
+                    status: 400
+                    detail: Room 00000000-0000-4000-a000-000000000101 does not exist or has been deleted
+                    instance: /bookings/7a2b9c4d-1e3f-4a5b-8c6d-9e0f1a2b3c4d
+                    errors:
+                    - field: roomId
+                      message: must be an existing room
+                    code: UNKNOWN_ROOM
+                invalid id:
+                  description: invalid id
+                  value:
+                    title: Bad Request
+                    status: 400
+                    detail: 'Failed to convert ''id'' with value: ''not-a-uuid'''
+                    instance: /bookings/not-a-uuid
         '404':
           description: No booking with this id
           content:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ProblemDetail'
+              example:
+                title: Not Found
+                status: 404
+                detail: Booking 7a2b9c4d-1e3f-4a5b-8c6d-9e0f1a2b3c4d does not exist
+                instance: /bookings/7a2b9c4d-1e3f-4a5b-8c6d-9e0f1a2b3c4d
         '409':
           description: 'Checked in this order: code ILLEGAL_STATUS_TRANSITION if the booking is not CONFIRMED, code CAPACITY_EXCEEDED
             if expectedAttendees exceeds the room''s current capacity, code BOOKING_OVERLAP if another CONFIRMED or CHECKED_IN
@@ -90,6 +136,33 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                illegal status transition:
+                  description: illegal status transition
+                  value:
+                    title: Conflict
+                    status: 409
+                    detail: Booking 7a2b9c4d-1e3f-4a5b-8c6d-9e0f1a2b3c4d is CANCELLED; only CONFIRMED bookings can be changed
+                      or cancelled
+                    instance: /bookings/7a2b9c4d-1e3f-4a5b-8c6d-9e0f1a2b3c4d
+                    code: ILLEGAL_STATUS_TRANSITION
+                capacity exceeded:
+                  description: capacity exceeded
+                  value:
+                    title: Conflict
+                    status: 409
+                    detail: Room A-101 Lecture Hall has a capacity of 120, but 150 attendees are expected
+                    instance: /bookings/7a2b9c4d-1e3f-4a5b-8c6d-9e0f1a2b3c4d
+                    code: CAPACITY_EXCEEDED
+                booking overlap:
+                  description: booking overlap
+                  value:
+                    title: Conflict
+                    status: 409
+                    detail: Room A-101 Lecture Hall is already booked from 2026-12-09T10:00:00Z to 2026-12-09T11:30:00Z (booking
+                      e43915ac-ed44-484b-ab41-6608dea360d2)
+                    instance: /bookings/7a2b9c4d-1e3f-4a5b-8c6d-9e0f1a2b3c4d
+                    code: BOOKING_OVERLAP
     delete:
       tags:
       - Bookings
@@ -112,18 +185,35 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ProblemDetail'
+              example:
+                title: Bad Request
+                status: 400
+                detail: 'Failed to convert ''id'' with value: ''not-a-uuid'''
+                instance: /bookings/not-a-uuid
         '404':
           description: No booking with this id
           content:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ProblemDetail'
+              example:
+                title: Not Found
+                status: 404
+                detail: Booking 7a2b9c4d-1e3f-4a5b-8c6d-9e0f1a2b3c4d does not exist
+                instance: /bookings/7a2b9c4d-1e3f-4a5b-8c6d-9e0f1a2b3c4d
         '409':
           description: 'code ILLEGAL_STATUS_TRANSITION: the booking is not CONFIRMED'
           content:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ProblemDetail'
+              example:
+                title: Conflict
+                status: 409
+                detail: Booking 7a2b9c4d-1e3f-4a5b-8c6d-9e0f1a2b3c4d is CANCELLED; only CONFIRMED bookings can be changed
+                  or cancelled
+                instance: /bookings/7a2b9c4d-1e3f-4a5b-8c6d-9e0f1a2b3c4d
+                code: ILLEGAL_STATUS_TRANSITION
   /bookings:
     get:
       tags:
@@ -171,6 +261,11 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ProblemDetail'
+              example:
+                title: Bad Request
+                status: 400
+                detail: 'Failed to convert ''from'' with value: ''yesterday'''
+                instance: /bookings
     post:
       tags:
       - Bookings
@@ -197,6 +292,40 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                validation:
+                  description: validation
+                  value:
+                    title: Bad Request
+                    status: 400
+                    detail: Request validation failed
+                    instance: /bookings
+                    errors:
+                    - field: end
+                      message: must be after start
+                    - field: organizer
+                      message: must be a well-formed email address
+                unreadable value:
+                  description: unreadable value
+                  value:
+                    title: Bad Request
+                    status: 400
+                    detail: Request validation failed
+                    instance: /bookings
+                    errors:
+                    - field: start
+                      message: has an invalid value
+                unknown room:
+                  description: unknown room
+                  value:
+                    title: Bad Request
+                    status: 400
+                    detail: Room 7a2b6c1e-1d0f-4b5e-9c3a-2f1e0d9c8b7a does not exist or has been deleted
+                    instance: /bookings
+                    errors:
+                    - field: roomId
+                      message: must be an existing room
+                    code: UNKNOWN_ROOM
         '409':
           description: 'A business rule rejects the booking, checked in this order: code CAPACITY_EXCEEDED if expectedAttendees
             exceeds the room''s capacity, code BOOKING_OVERLAP if another CONFIRMED or CHECKED_IN booking of the room overlaps
@@ -205,6 +334,24 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                capacity exceeded:
+                  description: capacity exceeded
+                  value:
+                    title: Conflict
+                    status: 409
+                    detail: Room A-101 Lecture Hall has a capacity of 120, but 150 attendees are expected
+                    instance: /bookings
+                    code: CAPACITY_EXCEEDED
+                booking overlap:
+                  description: booking overlap
+                  value:
+                    title: Conflict
+                    status: 409
+                    detail: Room A-101 Lecture Hall is already booked from 2026-12-09T10:00:00Z to 2026-12-09T11:30:00Z (booking
+                      e43915ac-ed44-484b-ab41-6608dea360d2)
+                    instance: /bookings
+                    code: BOOKING_OVERLAP
 components:
   schemas:
     BookingUpdateRequest:

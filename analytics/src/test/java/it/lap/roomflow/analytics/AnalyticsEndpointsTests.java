@@ -8,10 +8,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.jayway.jsonpath.JsonPath;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -215,6 +218,25 @@ class AnalyticsEndpointsTests {
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
                 .andExpect(jsonPath("$.paths['/analytics/kpis'].get").exists())
                 .andExpect(jsonPath("$.paths['/analytics/occupancy'].get").exists());
+    }
+
+    /** errors is a top-level member the ProblemDetail schema does not show; the examples do. */
+    @Test
+    void openApiSpecDocumentsEveryErrorResponseWithAnExample() throws Exception {
+        String spec = mockMvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        List<Map<String, Map<String, Object>>> responsesPerOperation = JsonPath.read(spec, "$.paths.*.*.responses");
+        List<Map<String, Object>> errorResponses = responsesPerOperation.stream()
+                .flatMap(responses -> responses.entrySet().stream())
+                .filter(response -> response.getKey().startsWith("4"))
+                .map(Map.Entry::getValue)
+                .toList();
+        assertThat(errorResponses).isNotEmpty().allSatisfy(response -> {
+            Map<String, Object> problem = JsonPath.read(response, "$.content['application/problem+json']");
+            assertThat(problem.keySet()).contains("schema").containsAnyOf("example", "examples");
+        });
     }
 
     @Test
