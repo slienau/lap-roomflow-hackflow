@@ -1,6 +1,6 @@
 # Work package: live dashboard updates (extension)
 
-**Owner:** _tbd_ · **Folders:** `./analytics` (stream), `./gateway` (pass-through), `./dashboard` (client, Nginx) · **Starts:** as soon as the issues it depends on are closed ([PLAN.md](../PLAN.md#extensions))
+**Owner:** Person 3 (Niladri) · **Folders:** `./analytics` (stream), `./gateway` (pass-through), `./dashboard` (client, Nginx) · **Starts:** as soon as the issues it depends on are closed ([PLAN.md](../PLAN.md#extensions))
 
 The assignment's third extension: "live dashboard updates through WebSocket or Server-Sent Events". Decision and trade-offs: [ADR 0010](../adr/0010-live-updates-as-change-signals.md).
 
@@ -125,8 +125,8 @@ Analytics:
 
 Gateway:
 
-- [ ] Signals arrive one by one through `http://localhost:8000`, not in a batch when the stream closes.
-- [ ] An idle stream stays open for at least 2 minutes through the gateway and Nginx, with a heartbeat every `STREAM_HEARTBEAT_INTERVAL`.
+- [x] Signals arrive one by one through `http://localhost:8000`, not in a batch when the stream closes.
+- [x] An idle stream stays open for at least 2 minutes through the gateway and Nginx, with a heartbeat every `STREAM_HEARTBEAT_INTERVAL`.
 - [x] With analytics stopped, `/api/analytics/stream` answers `503` Problem Details.
 
 Dashboard:
@@ -138,3 +138,5 @@ Dashboard:
 - [x] `demo/demo.sh` runs green with the extension on and with it off.
 
 Dashboard criteria verified on 2026-12-09 on a real stack (Windows + Docker Desktop, this package's dashboard with analytics from main), with requests read from the Nginx access log: [PR 134](https://github.com/slienau/lap-roomflow-hackflow/pull/134#issuecomment-7559125984).
+
+Gateway and Nginx streaming criteria verified on 2026-12-10 on the full `docker compose` stack: 4 chunked `occupancy-changed` signals received at 5 s intervals on `:8000` while open, and idle streams held open for 130 s through both `:8000` (gateway) and `:8080` (Nginx) with 8 `:heartbeat` frames every 15 s.

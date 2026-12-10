@@ -20,7 +20,7 @@ The assignment lists three extensions for large teams. Each one is its own work 
 |---|---|---|
 | Notification service with MailHog | [notification](./services/notification.md) | P3 (Niladri) |
 | Keycloak authentication at the gateway | [keycloak](./services/keycloak.md) | _tbd_ |
-| Live dashboard updates over Server-Sent Events | [live-updates](./services/live-updates.md) | _tbd_ |
+| Live dashboard updates over Server-Sent Events | [live-updates](./services/live-updates.md) | P3 (Niladri) |
 
 - **Start:** an extension issue can start as soon as the issues it depends on are closed. No milestone has to be reached first.
 - **Priority:** extensions carry no explicit weight. They never get priority over a red required item.
@@ -32,10 +32,10 @@ The assignment lists three extensions for large teams. Each one is its own work 
 |---|---|---|---|
 | P1 | Julia | [catalog](./services/catalog.md), [gateway](./services/gateway.md) | Catalog is small; gateway routing is part of the walking skeleton. |
 | P2 | Sebastian | [booking](./services/booking.md) | Critical path, most business rules. Strongest backend dev. |
-| P3 | Niladri | [analytics](./services/analytics.md), [notification](./services/notification.md) | Helps P2 with check-in/no-show tests on day 2 if ahead. |
+| P3 | Niladri | [analytics](./services/analytics.md), [notification](./services/notification.md), [live-updates](./services/live-updates.md) | Helps P2 with check-in/no-show tests on day 2 if ahead. |
 | P4 | Magnus | [dashboard + demo script](./services/dashboard.md) | Works against mock JSON until analytics is up. |
 | P5 | Matheus | [infrastructure](./services/infrastructure.md), [simulator](./services/simulator.md) | Owns compose and CI after the skeleton. |
-| _tbd_ | _tbd_ | **Extensions:** [keycloak](./services/keycloak.md), [live-updates](./services/live-updates.md) | [Notification](./services/notification.md) is owned by P3 (Niladri). Start rule: [Extensions](#extensions). |
+| _tbd_ | _tbd_ | **Extensions:** [keycloak](./services/keycloak.md) | [Notification](./services/notification.md) and [live-updates](./services/live-updates.md) are owned by P3 (Niladri). Start rule: [Extensions](#extensions). |
 
 Names were assigned after the walking skeleton (M0). Each owner is responsible for their package's acceptance criteria. Anyone may implement in any folder after talking to the owner.
 
