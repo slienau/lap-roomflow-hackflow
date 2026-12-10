@@ -3,6 +3,7 @@ package it.lap.roomflow.simulator.reading;
 import it.lap.roomflow.simulator.state.Booking;
 import it.lap.roomflow.simulator.state.BookingStatus;
 import it.lap.roomflow.simulator.state.Room;
+import it.lap.roomflow.simulator.state.SimulationState;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -21,10 +22,12 @@ import java.util.Set;
 import java.util.SplittableRandom;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.function.Predicate;
 
 /**
  * The historical readings of the demo history (docs/services/simulator.md#stretch-demo-history): for every booking
- * with {@code [history]} in its title that is {@code CHECKED_IN} and has ended, one reading per
+ * of the seeded history ({@link SimulationState#isSeededHistory}) that is {@code CHECKED_IN} and has ended, one
+ * reading per
  * {@code SIMULATOR_INTERVAL} from its start for as long as the room was in use, with that past instant as timestamp
  * and the people count of the attended rule. Most bookings use their whole slot; some end early, after half to nine
  * tenths of it, so utilisation is not always 100 %. Both are decided from the booking id, like the no-show decision.
@@ -61,12 +64,14 @@ class HistoryBackfill {
     }
 
     /**
-     * The readings of the {@code [history]} bookings that became due since the last call, oldest booking first.
-     * A booking whose room is not known yet stays due.
+     * The readings of the seeded-history bookings that became due since the last call, oldest booking first.
+     * A booking whose room is not known yet stays due. {@code seeded} tells the seed's bookings from live ones that
+     * a user titled "... [history]": those got live readings, and backfilling them would count their use twice.
      */
-    List<SensorReading> due(Collection<Booking> bookings, Function<UUID, Optional<Room>> rooms, Instant now) {
+    List<SensorReading> due(Collection<Booking> bookings, Function<UUID, Optional<Room>> rooms,
+                            Predicate<UUID> seeded, Instant now) {
         List<Booking> newlyDue = bookings.stream()
-                .filter(booking -> !handled.contains(booking.id()) && isHistory(booking)
+                .filter(booking -> !handled.contains(booking.id()) && isHistory(booking) && seeded.test(booking.id())
                         && booking.status() == BookingStatus.CHECKED_IN && !booking.end().isAfter(now))
                 .sorted(Comparator.comparing(Booking::start))
                 .toList();
@@ -116,7 +121,7 @@ class HistoryBackfill {
     }
 
     static boolean isHistory(Booking booking) {
-        return booking.title().contains(MARK);
+        return booking.title().endsWith(" " + MARK);
     }
 
     /** The same room and instant always give the same id, so a replay after a restart is a duplicate. */

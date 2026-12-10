@@ -24,6 +24,9 @@ class HistoryBackfillTests {
 
     private final ReadingRules rules = new ReadingRules(new SimulatorProperties(0.2));
 
+    /** The bookings in these tests were all checked in by the seed. */
+    private static final java.util.function.Predicate<UUID> SEEDED = bookingId -> true;
+
     private HistoryBackfill backfill() {
         return new HistoryBackfill(rules, Duration.ofSeconds(5));
     }
@@ -32,7 +35,7 @@ class HistoryBackfillTests {
     void publishesOneAttendedReadingPerIntervalFromTheStartWhileTheRoomIsInUse() {
         Booking booking = booking("Java Lab Session [history]", BookingStatus.CHECKED_IN, START, Duration.ofHours(1));
 
-        List<SensorReading> readings = backfill().due(List.of(booking), rooms(), NOW);
+        List<SensorReading> readings = backfill().due(List.of(booking), rooms(), SEEDED, NOW);
 
         // The whole hour (720 readings) or, for a booking that ended early, half to nine tenths of it.
         assertThat(readings).hasSizeBetween(360, 720);
@@ -54,7 +57,7 @@ class HistoryBackfillTests {
         for (int i = 0; i < 50; i++) {
             Booking booking = new Booking(new UUID(0x162L, i), ROOM.id(), START, START.plus(Duration.ofHours(1)), 20,
                     BookingStatus.CHECKED_IN, "Study Group [history]");
-            sizes.add(backfill().due(List.of(booking), rooms(), NOW).size());
+            sizes.add(backfill().due(List.of(booking), rooms(), SEEDED, NOW).size());
         }
 
         long full = sizes.stream().filter(size -> size == 720).count();
@@ -72,8 +75,8 @@ class HistoryBackfillTests {
     void givesTheSameEventIdsAndCountsAfterARestart() {
         Booking booking = booking("Study Group [history]", BookingStatus.CHECKED_IN, START, Duration.ofMinutes(45));
 
-        List<SensorReading> first = backfill().due(List.of(booking), rooms(), NOW);
-        List<SensorReading> afterRestart = backfill().due(List.of(booking), rooms(), NOW);
+        List<SensorReading> first = backfill().due(List.of(booking), rooms(), SEEDED, NOW);
+        List<SensorReading> afterRestart = backfill().due(List.of(booking), rooms(), SEEDED, NOW);
 
         assertThat(afterRestart).isEqualTo(first);
         assertThat(first.stream().map(SensorReading::eventId).distinct()).hasSize(first.size());
@@ -84,8 +87,8 @@ class HistoryBackfillTests {
         HistoryBackfill backfill = backfill();
         Booking booking = booking("Study Group [history]", BookingStatus.CHECKED_IN, START, Duration.ofMinutes(45));
 
-        assertThat(backfill.due(List.of(booking), rooms(), NOW)).isNotEmpty();
-        assertThat(backfill.due(List.of(booking), rooms(), NOW)).isEmpty();
+        assertThat(backfill.due(List.of(booking), rooms(), SEEDED, NOW)).isNotEmpty();
+        assertThat(backfill.due(List.of(booking), rooms(), SEEDED, NOW)).isEmpty();
     }
 
     @Test
@@ -97,7 +100,16 @@ class HistoryBackfillTests {
                 booking("Project Meeting [history]", BookingStatus.CHECKED_IN, NOW.minusSeconds(60),
                         Duration.ofHours(1)));
 
-        assertThat(backfill().due(bookings, rooms(), NOW)).isEmpty();
+        assertThat(backfill().due(bookings, rooms(), SEEDED, NOW)).isEmpty();
+    }
+
+    @Test
+    void skipsALiveBookingTitledLikeTheHistory() {
+        Booking live = booking("Retro [history]", BookingStatus.CHECKED_IN, START, Duration.ofHours(1));
+        Booking markInside = booking("[history] of computing", BookingStatus.CHECKED_IN, START, Duration.ofHours(1));
+
+        assertThat(backfill().due(List.of(live), rooms(), bookingId -> false, NOW)).isEmpty();
+        assertThat(backfill().due(List.of(markInside), rooms(), SEEDED, NOW)).isEmpty();
     }
 
     @Test
@@ -105,8 +117,8 @@ class HistoryBackfillTests {
         HistoryBackfill backfill = backfill();
         Booking booking = booking("Study Group [history]", BookingStatus.CHECKED_IN, START, Duration.ofMinutes(45));
 
-        assertThat(backfill.due(List.of(booking), roomId -> Optional.empty(), NOW)).isEmpty();
-        assertThat(backfill.due(List.of(booking), rooms(), NOW)).isNotEmpty();
+        assertThat(backfill.due(List.of(booking), roomId -> Optional.empty(), SEEDED, NOW)).isEmpty();
+        assertThat(backfill.due(List.of(booking), rooms(), SEEDED, NOW)).isNotEmpty();
     }
 
     @Test
@@ -119,14 +131,14 @@ class HistoryBackfillTests {
         }
 
         HistoryBackfill backfill = backfill();
-        List<SensorReading> readings = backfill.due(bookings, rooms(), NOW);
+        List<SensorReading> readings = backfill.due(bookings, rooms(), SEEDED, NOW);
 
         assertThat(backfill.maxReadings()).isEqualTo(25_920); // 36 hours at 5 s
         assertThat(readings.size()).isLessThanOrEqualTo(backfill.maxReadings())
                 .isGreaterThan(backfill.maxReadings() - 720);
         // A booking over the cap gets none, not a part of its readings, and the next call adds nothing.
         assertThat(readings.stream().map(SensorReading::timestamp).distinct()).hasSize(readings.size());
-        assertThat(backfill.due(bookings, rooms(), NOW)).isEmpty();
+        assertThat(backfill.due(bookings, rooms(), SEEDED, NOW)).isEmpty();
     }
 
     private static java.util.function.Function<UUID, Optional<Room>> rooms() {

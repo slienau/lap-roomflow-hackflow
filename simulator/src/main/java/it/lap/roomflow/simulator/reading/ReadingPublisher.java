@@ -55,7 +55,7 @@ class ReadingPublisher {
         Instant now = clock.instant();
         // Past readings of the demo history. Consumers keep each room's newest reading by its timestamp (booking:
         // GREATEST, analytics: measured_at), so these never replace a live one.
-        for (SensorReading reading : history.due(state.bookings(), state::room, now)) {
+        for (SensorReading reading : history.due(state.bookings(), state::room, state::isSeededHistory, now)) {
             publish(reading);
         }
         List<Room> rooms = state.activeRooms();

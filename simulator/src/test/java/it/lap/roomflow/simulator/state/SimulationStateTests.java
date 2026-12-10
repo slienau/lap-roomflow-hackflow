@@ -7,6 +7,7 @@ import tools.jackson.databind.json.JsonMapper;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -138,6 +139,20 @@ class SimulationStateTests {
 
     private RoomEvent roomEvent(String file) {
         return jsonMapper.readValue(contract(file), RoomEvent.class);
+    }
+
+    @Test
+    void recognisesTheSeededHistoryByItsLatePublication() {
+        // booking-checked-in.json: CHECKED_IN, timestamp 2026-12-09T10:02:30Z.
+        BookingEvent seeded = jsonMapper.readValue(contract("booking-checked-in.json")
+                .replace("Distributed Systems Lecture", "Study Group [history]"), BookingEvent.class);
+        Instant happened = seeded.timestamp();
+
+        state.apply(seeded, happened.plusSeconds(1));
+        assertThat(state.isSeededHistory(BOOKING_ID)).as("live, published at once").isFalse();
+
+        state.apply(seeded, happened.plus(Duration.ofDays(1)));
+        assertThat(state.isSeededHistory(BOOKING_ID)).as("published by the seed a day later").isTrue();
     }
 
     private BookingEvent bookingEvent(String file) {
