@@ -1,6 +1,6 @@
 # Work package: live dashboard updates (extension)
 
-**Owner:** _tbd_ · **Folders:** `./analytics` (stream), `./gateway` (pass-through), `./dashboard` (client, Nginx) · **Starts:** as soon as the issues it depends on are closed ([PLAN.md](../PLAN.md#extensions))
+**Owner:** Person 3 (Niladri) · **Folders:** `./analytics` (stream), `./gateway` (pass-through), `./dashboard` (client, Nginx) · **Starts:** as soon as the issues it depends on are closed ([PLAN.md](../PLAN.md#extensions))
 
 The assignment's third extension: "live dashboard updates through WebSocket or Server-Sent Events". Decision and trade-offs: [ADR 0010](../adr/0010-live-updates-as-change-signals.md).
 
