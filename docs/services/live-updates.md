@@ -141,5 +141,3 @@ Dashboard:
 - [x] `demo/demo.sh` runs green with the extension on and with it off.
 
 Dashboard criteria verified on 2026-12-09 on a real stack (Windows + Docker Desktop, this package's dashboard with analytics from main), with requests read from the Nginx access log: [PR 134](https://github.com/slienau/lap-roomflow-hackflow/pull/134#issuecomment-7559125984).
-
-Gateway and Nginx streaming criteria verified on 2026-12-10 on the full `docker compose` stack: 4 chunked `occupancy-changed` signals received at 5 s intervals on `:8000` while open, and idle streams held open for 130 s through both `:8000` (gateway) and `:8080` (Nginx) with 8 `:heartbeat` frames every 15 s.
