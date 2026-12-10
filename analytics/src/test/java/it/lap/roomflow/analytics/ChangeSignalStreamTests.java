@@ -131,6 +131,14 @@ class ChangeSignalStreamTests {
                 client.drainFrames(frames);
                 assertThat(frames).extracting(SseFrame::event).contains("occupancy-changed");
             });
+
+            // Quiet window of several signal intervals: a broken coalescing would deliver its remaining signals here.
+            await().during(Duration.ofMillis(1000)).atMost(Duration.ofSeconds(3)).untilAsserted(() -> {
+                client.drainFrames(frames);
+                assertThat(frames)
+                        .filteredOn(frame -> "occupancy-changed".equals(frame.event()))
+                        .hasSizeLessThan(eventIds.size());
+            });
         }
     }
 

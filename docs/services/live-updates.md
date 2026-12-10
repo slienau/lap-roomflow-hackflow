@@ -54,6 +54,7 @@ When analytics is down, the gateway answers `503` Problem Details as on every ro
 - **Coalescing.** A scheduled task runs every `STREAM_SIGNAL_INTERVAL` and sends one signal for each kind that was reported since its last run. The simulator's burst of one reading per room therefore gives one `occupancy-changed`, or two when analytics applies the burst across two runs (seen on a real stack: two signals 1 s apart per tick), and catching up after downtime gives at most one signal per kind and interval.
 - **Listeners never write to a connection.** A Kafka listener thread only marks a kind as changed; the scheduled task does the sending. A slow or broken client can therefore never delay or fail event processing. A connection that fails on sending is dropped.
 - **Connections live in memory.** Every service runs as one instance ([architecture](../architecture.md#cross-cutting-conventions)), so every open stream gets every signal and nothing is stored.
+- **Shutdown.** When analytics stops, it completes every open stream and stops sending. A client that connects while it is shutting down gets an empty, completed response instead of a new stream, so `docker compose stop analytics-service` never waits for an open connection.
 - **OpenAPI.** The endpoint is documented with media type `text/event-stream`; its description lists the three signals.
 - Spring MVC's `SseEmitter` fits the servlet stack. Check the current Spring docs through Context7 before writing the code ([ADR 0002](../adr/0002-spring-boot-for-all-services.md)).
 
